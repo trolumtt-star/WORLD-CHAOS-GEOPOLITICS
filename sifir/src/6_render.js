@@ -1,7 +1,7 @@
 /* ================= RENDERER / SCENE ================= */
 let renderer, scene, camera, composer, rpWorld, rpVM, bloomPass, gradePass, hemi, sun, flashL, muzzleL, PTL = [], cvs;
 const G = {};
-let CW = 0, CH = 0, curQ = -1;
+let CW = 0, CH = 0, curQ = '';
 const GRADE = {
   uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uGrain: { value: .05 }, uVig: { value: .55 }, uCA: { value: .006 }, uSat: { value: .86 }, uFlash: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -34,7 +34,7 @@ function initRender() {
   buildViewmodel(); buildGuns();
 }
 function setupPost() {
-  const q = Q(); curQ = SET.q;
+  const q = Q(); curQ = gfxSig();
   if (composer) { composer.dispose && composer.dispose(); composer = null; }
   renderer.shadowMap.enabled = q.shadow > 0; sun.castShadow = q.shadow > 0; flashL.castShadow = q.shadow > 1;
   sun.shadow.mapSize.set(q.shadow > 1 ? 2048 : 1024, q.shadow > 1 ? 2048 : 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -48,8 +48,9 @@ function setupPost() {
   composer.addPass(new OutputPass());
   CW = 0;
 }
+function refreshMaterials() { const seen = new Set(); const f = o => { const m = o.material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if (!seen.has(x)) { seen.add(x); x.needsUpdate = true; } }; scene.traverse(f); vmScene.traverse(f); }
 function resize() {
-  if (curQ !== SET.q) setupPost();
+  if (curQ !== gfxSig()) { setupPost(); refreshMaterials(); }
   const q = Q(), dpr = Math.min(devicePixelRatio || 1, q.dpr) * q.scale;
   const w = innerWidth, h = innerHeight;
   if (w !== CW || h !== CH || dpr !== resize.dpr) {
@@ -340,7 +341,7 @@ function render() {
     if (!P.alive) { P.deadT = (P.deadT || 0) + DT; cy = Math.max(.25, P.eye - P.deadT * 1.6); roll = Math.min(1.2, P.deadT * 1.5); }
   }
   if (P.shake > 0) { const s = P.shake * P.shake * .06; cx += rr(-s, s); cy += rr(-s, s); cz += rr(-s, s); cp += rr(-s, s) * .5; }
-  camera.position.set(cx, cy, cz); camera.rotation.set(cp, cyaw, roll); camera.fov = IS_TOUCH ? 78 : 72; camera.updateMatrixWorld(true);
+  camera.position.set(cx, cy, cz); camera.rotation.set(cp, cyaw, roll); camera.fov = SET.fov || 72; camera.updateMatrixWorld(true);
   computeEnv(zone, S.phase === 'menu' ? 18.6 : S.clock);
   // sun follows camera
   const sd = ENVC.sunD; sun.position.set(cx - sd[0] * 80, Math.max(20, -sd[1] * 80), cz - sd[2] * 80); sun.target.position.set(cx, 0, cz); sun.visible = zone === 'out';

@@ -121,6 +121,14 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 .fld input{font:600 18px Barlow,sans-serif;color:var(--ink);background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.25);padding:12px 14px;min-height:48px;outline:none;user-select:text;-webkit-user-select:text}
 .fld input:focus{border-color:var(--haz)}
 .mp h1.code{font:700 clamp(52px,12vw,88px)/1 Oswald,sans-serif;letter-spacing:.18em;color:var(--haz);margin:4px 0 8px}
+#fps{position:fixed;left:50%;top:4px;transform:translateX(-50%);font:600 12px/1 Oswald,sans-serif;letter-spacing:.08em;color:#9f9;text-shadow:0 1px 2px #000;z-index:3;pointer-events:none}
+.setp .pin{width:min(720px,100%)}
+.setrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.setrow span{font-size:15px}.setrow small{display:block;font-size:12px;color:var(--dim)}
+.setrow button{justify-content:center;min-height:42px;padding:8px 12px}
+.rng{display:flex;align-items:center;gap:10px}.rng b{min-width:52px;text-align:right;font:600 15px Oswald,sans-serif}
+.rng input{flex:1;accent-color:var(--haz);height:32px}
+@media(max-width:520px){.setrow{grid-template-columns:1fr}}
 #map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;border:2px solid var(--haz);box-shadow:0 10px 60px #000}
 /* TOUCH */
 #touch{position:fixed;inset:0;z-index:2}
@@ -177,6 +185,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
 <div id="tags"></div>
 <div id="sub"></div>
 <div id="locBig"></div>
+<div id="fps" hidden></div>
 <div id="menu" hidden>
   <div>
     <div class="hz"></div>
@@ -191,7 +200,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
         <button data-m="t">Ekip <span id="tv"></span></button>
         <button data-m="v">Radyo sesi <span id="vv"></span></button>
         <button data-m="mic">Mikrofon <span id="mv"></span></button>
-        <button data-m="s">Hassasiyet <span id="sv"></span></button>
+        <button data-m="set">Tüm ayarlar <span id="sv"></span></button>
         <button data-m="help">Nasıl oynanır</button>
       </div>
     </div>

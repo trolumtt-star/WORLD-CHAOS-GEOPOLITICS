@@ -127,7 +127,7 @@ function tbtn(k, down, el) {
 
 /* ================= MENU ================= */
 function refreshMenu() {
-  $('qv').textContent = QUALS[SET.q].name; $('tv').textContent = SET.team + ' kişi'; $('vv').textContent = SET.voice ? 'Açık' : 'Kapalı'; $('mv').textContent = VC.enabled ? 'Açık' : 'Kapalı'; $('sv').textContent = SET.sens.toFixed(1);
+  $('qv').textContent = Q().name; $('tv').textContent = SET.team + ' kişi'; $('vv').textContent = SET.voice ? 'Açık' : 'Kapalı'; $('mv').textContent = VC.enabled ? 'Açık' : 'Kapalı'; $('sv').textContent = '';
   let has = false; try { has = !!localStorage.getItem('sn_save'); } catch (e) { }
   $('mcont').hidden = !has && !CKPT;
   const n = Object.keys(FOUND).length; $('ends').textContent = n ? `Bulunan sonlar: ${n}/${Object.keys(ENDINGS).length} · ${Object.keys(FOUND).map(k => ENDINGS[k].t).join(' · ')}` : '10 farklı son seni bekliyor.';
@@ -143,7 +143,8 @@ document.addEventListener('click', e => {
   const m = b.dataset.m;
   if (m === 'new') startNewGame();
   else if (m === 'cont') ACT.load();
-  else if (m === 'q') { SET.q = (SET.q + 1) % 4; }
+  else if (m === 'q') { applyPreset((SET.q + 1) % 4); }
+  else if (m === 'set') { settingsPanel('menu'); return; }
   else if (m === 't') { SET.team = SET.team >= 6 ? 2 : SET.team + 1; }
   else if (m === 'v') { SET.voice = !SET.voice; }
   else if (m === 'mic') { toggleMic(); return; }
@@ -154,7 +155,7 @@ document.addEventListener('click', e => {
 });
 
 /* ================= LOOP ================= */
-let last = 0;
+let last = 0; const FPS = { n: 0, t: 0, v: 0 };
 function update(dt) {
   updateSubs(dt);
   if (S.phase === 'menu') { T += dt; return; }
@@ -176,6 +177,7 @@ function update(dt) {
 function loop(t) {
   requestAnimationFrame(loop);
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
+  FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
   try { update(DT); render(); hud(DT); drawTags(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
 }
 async function boot() {
@@ -189,7 +191,7 @@ async function boot() {
   try { await loadModels(p => { ld.textContent = 'KARAKTERLER YÜKLENİYOR %' + Math.round(p * 100); }); } catch (e) { console.error(e); ld.innerHTML = '<p>Karakter modelleri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p>'; return; }
   S = newState(); S.phase = 'menu'; resetPlayer(); P.zone = 'out';
   initAsh(); touchSetup(); if (IS_TOUCH) document.body.classList.add('touch');
-  setupPost();
+  setupPost(); if (AU.master) AU.master.gain.value = SET.vol;
   // warm up shaders for characters so the first mutant does not stutter
   try { const w = [new Char(RIG.stalker), new Char(RIG.crawler), new Char(RIG.friends[0])]; w.forEach((c, i) => c.update(.016, { x: 0, z: -900 - i * 3, yaw: 0, spd: 0 })); renderer.compile(scene, camera); w.forEach(c => c.dispose()); } catch (e) { }
   ld.hidden = true; $('menu').hidden = false; $('fade').style.opacity = 0; refreshMenu();
@@ -197,6 +199,6 @@ async function boot() {
 }
 (function grain() {
   const c = $('grain'); if (!c) return; const g = c.getContext('2d'), id = g.createImageData(c.width, c.height);
-  setInterval(() => { if (SET.q === 0 || composer) { c.style.display = composer ? 'none' : ''; return; } for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); }, 80);
+  setInterval(() => { if (!Q().grit || composer) { c.style.display = composer ? 'none' : ''; return; } for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); }, 80);
 })();
 

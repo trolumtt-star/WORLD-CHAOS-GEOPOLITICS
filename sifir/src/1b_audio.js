@@ -8,7 +8,7 @@ const AU = {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C({ latencyHint: 'playback' });
-    this.master = c.createGain(); this.master.gain.value = this.vol;
+    this.master = c.createGain(); this.master.gain.value = SET.vol != null ? SET.vol : this.vol;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = .005; comp.release.value = .2;
     this.master.connect(comp); comp.connect(c.destination);
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); let b = 0;

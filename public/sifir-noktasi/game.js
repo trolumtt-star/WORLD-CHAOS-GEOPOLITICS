@@ -221,7 +221,7 @@ const AU = {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C({ latencyHint: 'playback' });
-    this.master = c.createGain(); this.master.gain.value = this.vol;
+    this.master = c.createGain(); this.master.gain.value = SET.vol != null ? SET.vol : this.vol;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = .005; comp.release.value = .2;
     this.master.connect(comp); comp.connect(c.destination);
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); let b = 0;
@@ -1267,7 +1267,14 @@ const QUALS = [
   { name: 'Orta', scale: .85, mon: 10, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
   { name: 'Yüksek', scale: 1, mon: 14, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
   { name: 'Ultra', scale: 1, mon: 18, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
-const Q = () => QUALS[SET.q];
+// Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
+const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr'];
+function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
+if (SET['g_scale'] == null) applyPreset(SET.q);
+if (SET.fov == null) SET.fov = IS_TOUCH ? 78 : 72;
+if (SET.fps == null) SET.fps = false;
+const Q = () => { const b = QUALS[SET.q], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
+const gfxSig = () => GFX_KEYS.map(k => SET['g_' + k]).join('|');
 const $ = id => document.getElementById(id);
 
 /* ================= STATE ================= */
@@ -1871,11 +1878,55 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
+  settings: () => settingsPanel('pause'), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
+/* ---------- in-game settings ---------- */
+const OPTS = {
+  preset: { n: 'Hazır ayar', vals: [0, 1, 2, 3], lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
+  g_scale: { n: 'Çözünürlük', vals: [.5, .6, .7, .85, 1], lab: v => '%' + Math.round(v * 100), d: 'Düşürmek telefonda en çok hız kazandıran ayar.' },
+  g_dpr: { n: 'Keskinlik', vals: [1, 1.25, 1.5, 2], lab: v => v + 'x', d: 'Yüksek ekranlarda daha net, ama daha ağır.' },
+  g_shadow: { n: 'Gölgeler', vals: [0, 1, 2], lab: v => ['Kapalı', 'Güneş', 'Güneş + fener'][v] },
+  g_post: { n: 'Sinematik efektler', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Renk ayarı, vinyet, film greni, renk kayması.' },
+  g_bloom: { n: 'Işık parlaması', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Bazı telefonlarda ekranı karartabilir; olursa kapat.' },
+  g_grit: { n: 'Film greni', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı' },
+  g_ash: { n: 'Kül yağışı', vals: [0, 120, 260, 420, 650], lab: v => ['Yok', 'Az', 'Orta', 'Yoğun', 'Fırtına'][[0, 120, 260, 420, 650].indexOf(v)] || v },
+  g_fogk: { n: 'Görüş mesafesi', vals: [1.25, 1.1, 1, .88, .75], lab: v => ({ 1.25: 'Çok yakın', 1.1: 'Yakın', 1: 'Normal', .88: 'Uzak', .75: 'Çok uzak' })[v] || v },
+  voice: { n: 'Radyo seslendirme', vals: [true, false], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.voice, set: v => { SET.voice = v; } },
+  fps: { n: 'FPS göstergesi', vals: [false, true], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.fps, set: v => { SET.fps = v; } }
+};
+const SLIDERS = {
+  fov: { n: 'Görüş açısı', min: 60, max: 95, step: 1, lab: v => Math.round(v) + '°' },
+  sens: { n: 'Bakış hassasiyeti', min: .3, max: 2.5, step: .05, lab: v => (+v).toFixed(2) },
+  vol: { n: 'Ses seviyesi', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) }
+};
+let setFrom = null;
+function settingsPanel(from) {
+  if (from) setFrom = from;
+  const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k]; return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
+  const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
+  panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
+  <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
+  <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
+  <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
+  <div class="row"><button data-a="setBack">${setFrom === 'pause' ? 'Geri' : 'Tamam'}</button></div>`, 'setp');
+}
+function setOpt(k) {
+  const o = OPTS[k]; if (!o) return; const cur = o.get ? o.get() : SET[k]; const i = o.vals.indexOf(cur); const v = o.vals[(i + 1) % o.vals.length];
+  if (o.set) o.set(v); else { SET[k] = v; SET.custom = true; }
+  saveSet(); settingsPanel();
+  try { refreshMenu(); } catch (e) { }
+}
+document.addEventListener('input', e => {
+  const k = e.target && e.target.dataset && e.target.dataset.s; if (!k || !SLIDERS[k]) return;
+  SET[k] = +e.target.value; const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = SLIDERS[k].lab(SET[k]);
+  if (k === 'vol' && AU.master) AU.master.gain.value = SET.vol;
+  saveSet();
+});
 function pauseMenu() {
   if (!S || S.ui || S.phase === 'ending' || S.phase === 'menu') return;
-  panel(`<h2>${isMP() ? 'Menü <small class="dim">(oyun arkada devam ediyor · oda ' + NET.code + ')</small>' : 'Duraklatıldı'}</h2><div class="col"><button data-a="resume">Devam</button><button class="ghost" data-a="menu">Ana menü (kayıt: gün başı)</button></div>${helpHtml()}`);
+  panel(`<h2>${isMP() ? 'Menü <small class="dim">(oyun arkada devam ediyor · oda ' + NET.code + ')</small>' : 'Duraklatıldı'}</h2><div class="col"><button data-a="resume">Devam</button><button data-a="settings">Ayarlar · grafik, ses, kontrol</button><button class="ghost" data-a="menu">Ana menü (kayıt: gün başı)</button></div>${helpHtml()}`);
 }
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>
@@ -2638,7 +2689,7 @@ function tbtn(k, down, el) {
 
 /* ================= MENU ================= */
 function refreshMenu() {
-  $('qv').textContent = QUALS[SET.q].name; $('tv').textContent = SET.team + ' kişi'; $('vv').textContent = SET.voice ? 'Açık' : 'Kapalı'; $('mv').textContent = VC.enabled ? 'Açık' : 'Kapalı'; $('sv').textContent = SET.sens.toFixed(1);
+  $('qv').textContent = Q().name; $('tv').textContent = SET.team + ' kişi'; $('vv').textContent = SET.voice ? 'Açık' : 'Kapalı'; $('mv').textContent = VC.enabled ? 'Açık' : 'Kapalı'; $('sv').textContent = '';
   let has = false; try { has = !!localStorage.getItem('sn_save'); } catch (e) { }
   $('mcont').hidden = !has && !CKPT;
   const n = Object.keys(FOUND).length; $('ends').textContent = n ? `Bulunan sonlar: ${n}/${Object.keys(ENDINGS).length} · ${Object.keys(FOUND).map(k => ENDINGS[k].t).join(' · ')}` : '10 farklı son seni bekliyor.';
@@ -2654,7 +2705,8 @@ document.addEventListener('click', e => {
   const m = b.dataset.m;
   if (m === 'new') startNewGame();
   else if (m === 'cont') ACT.load();
-  else if (m === 'q') { SET.q = (SET.q + 1) % 4; }
+  else if (m === 'q') { applyPreset((SET.q + 1) % 4); }
+  else if (m === 'set') { settingsPanel('menu'); return; }
   else if (m === 't') { SET.team = SET.team >= 6 ? 2 : SET.team + 1; }
   else if (m === 'v') { SET.voice = !SET.voice; }
   else if (m === 'mic') { toggleMic(); return; }
@@ -2665,7 +2717,7 @@ document.addEventListener('click', e => {
 });
 
 /* ================= LOOP ================= */
-let last = 0;
+let last = 0; const FPS = { n: 0, t: 0, v: 0 };
 function update(dt) {
   updateSubs(dt);
   if (S.phase === 'menu') { T += dt; return; }
@@ -2687,6 +2739,7 @@ function update(dt) {
 function loop(t) {
   requestAnimationFrame(loop);
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
+  FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
   try { update(DT); render(); hud(DT); drawTags(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
 }
 async function boot() {
@@ -2700,7 +2753,7 @@ async function boot() {
   try { await loadModels(p => { ld.textContent = 'KARAKTERLER YÜKLENİYOR %' + Math.round(p * 100); }); } catch (e) { console.error(e); ld.innerHTML = '<p>Karakter modelleri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p>'; return; }
   S = newState(); S.phase = 'menu'; resetPlayer(); P.zone = 'out';
   initAsh(); touchSetup(); if (IS_TOUCH) document.body.classList.add('touch');
-  setupPost();
+  setupPost(); if (AU.master) AU.master.gain.value = SET.vol;
   // warm up shaders for characters so the first mutant does not stutter
   try { const w = [new Char(RIG.stalker), new Char(RIG.crawler), new Char(RIG.friends[0])]; w.forEach((c, i) => c.update(.016, { x: 0, z: -900 - i * 3, yaw: 0, spd: 0 })); renderer.compile(scene, camera); w.forEach(c => c.dispose()); } catch (e) { }
   ld.hidden = true; $('menu').hidden = false; $('fade').style.opacity = 0; refreshMenu();
@@ -2708,7 +2761,7 @@ async function boot() {
 }
 (function grain() {
   const c = $('grain'); if (!c) return; const g = c.getContext('2d'), id = g.createImageData(c.width, c.height);
-  setInterval(() => { if (SET.q === 0 || composer) { c.style.display = composer ? 'none' : ''; return; } for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); }, 80);
+  setInterval(() => { if (!Q().grit || composer) { c.style.display = composer ? 'none' : ''; return; } for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); }, 80);
 })();
 
 
@@ -2716,7 +2769,7 @@ async function boot() {
 /* ================= RENDERER / SCENE ================= */
 let renderer, scene, camera, composer, rpWorld, rpVM, bloomPass, gradePass, hemi, sun, flashL, muzzleL, PTL = [], cvs;
 const G = {};
-let CW = 0, CH = 0, curQ = -1;
+let CW = 0, CH = 0, curQ = '';
 const GRADE = {
   uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uGrain: { value: .05 }, uVig: { value: .55 }, uCA: { value: .006 }, uSat: { value: .86 }, uFlash: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -2749,7 +2802,7 @@ function initRender() {
   buildViewmodel(); buildGuns();
 }
 function setupPost() {
-  const q = Q(); curQ = SET.q;
+  const q = Q(); curQ = gfxSig();
   if (composer) { composer.dispose && composer.dispose(); composer = null; }
   renderer.shadowMap.enabled = q.shadow > 0; sun.castShadow = q.shadow > 0; flashL.castShadow = q.shadow > 1;
   sun.shadow.mapSize.set(q.shadow > 1 ? 2048 : 1024, q.shadow > 1 ? 2048 : 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -2763,8 +2816,9 @@ function setupPost() {
   composer.addPass(new OutputPass());
   CW = 0;
 }
+function refreshMaterials() { const seen = new Set(); const f = o => { const m = o.material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if (!seen.has(x)) { seen.add(x); x.needsUpdate = true; } }; scene.traverse(f); vmScene.traverse(f); }
 function resize() {
-  if (curQ !== SET.q) setupPost();
+  if (curQ !== gfxSig()) { setupPost(); refreshMaterials(); }
   const q = Q(), dpr = Math.min(devicePixelRatio || 1, q.dpr) * q.scale;
   const w = innerWidth, h = innerHeight;
   if (w !== CW || h !== CH || dpr !== resize.dpr) {
@@ -3055,7 +3109,7 @@ function render() {
     if (!P.alive) { P.deadT = (P.deadT || 0) + DT; cy = Math.max(.25, P.eye - P.deadT * 1.6); roll = Math.min(1.2, P.deadT * 1.5); }
   }
   if (P.shake > 0) { const s = P.shake * P.shake * .06; cx += rr(-s, s); cy += rr(-s, s); cz += rr(-s, s); cp += rr(-s, s) * .5; }
-  camera.position.set(cx, cy, cz); camera.rotation.set(cp, cyaw, roll); camera.fov = IS_TOUCH ? 78 : 72; camera.updateMatrixWorld(true);
+  camera.position.set(cx, cy, cz); camera.rotation.set(cp, cyaw, roll); camera.fov = SET.fov || 72; camera.updateMatrixWorld(true);
   computeEnv(zone, S.phase === 'menu' ? 18.6 : S.clock);
   // sun follows camera
   const sd = ENVC.sunD; sun.position.set(cx - sd[0] * 80, Math.max(20, -sd[1] * 80), cz - sd[2] * 80); sun.target.position.set(cx, 0, cz); sun.visible = zone === 'out';
