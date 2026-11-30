@@ -109,6 +109,37 @@ const AU = {
     T.push(this.bake('wind', 8, (oc, dst) => { const n = BROWN(oc, 8); const f = F(oc, 'lowpass', 320); const l = oc.createOscillator(), lg = oc.createGain(); l.frequency.value = .25; lg.gain.value = 120; chain(l, lg); lg.connect(f.frequency); l.start(); chain(n, f, G(oc, [[0, .0001], [.6, 1, 'l'], [7.4, 1, 'l'], [8, .0001, 'l']]), dst); n.start(); }));
     T.push(this.bake('static', 4, (oc, dst) => { const n = N(oc, 4); chain(n, F(oc, 'bandpass', 1700, .9), F(oc, 'lowpass', 3500), G(oc, [[0, .0001], [.2, .45, 'l'], [3.8, .45, 'l'], [4, .0001, 'l']]), dst); n.start(); }));
     T.push(this.bake('door', 1.3, (oc, dst) => { const o = O(oc, 'sawtooth', 70, 110, 1); const f = F(oc, 'bandpass', 900, 8); chain(o, f, G(oc, [[0, .0001], [.1, .25, 'l'], [.9, .2, 'l'], [1.1, .001]]), dst); o.start(); o.stop(1.2); const o2 = O(oc, 'sine', 60, 40, .2); const g2 = G(oc, [[0, .0001], [1.05, .0001], [1.06, .9, 'l'], [1.3, .001]]); chain(o2, g2, dst); o2.start(); o2.stop(1.3); }));
+    // --- horror pack: human-like screams, snarls, panting, chase music
+    const scream = (dur, f0, fpk, f1, rough) => (oc, dst, k) => {
+      const out = oc.createGain(); out.gain.value = .9; chain(out, SAT(oc, 3.2 + k), dst);
+      const kk = 1 + k * .09, o = oc.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * kk, 0); o.frequency.linearRampToValueAtTime(fpk * kk, dur * .25); o.frequency.linearRampToValueAtTime(fpk * .92 * kk, dur * .6); o.frequency.exponentialRampToValueAtTime(f1 * kk, dur);
+      const v = oc.createOscillator(), vg = oc.createGain(); v.frequency.value = rough + k * 4; vg.gain.value = fpk * .06; chain(v, vg); vg.connect(o.frequency);
+      const o2 = oc.createOscillator(); o2.type = 'square'; o2.frequency.setValueAtTime(f0 * kk * 1.503, 0); o2.frequency.linearRampToValueAtTime(fpk * kk * 1.49, dur * .25); o2.frequency.exponentialRampToValueAtTime(f1 * kk * 1.5, dur); vg.connect(o2.frequency);
+      const env = G(oc, [[0, .0001], [.06, 1, 'l'], [dur * .65, .85, 'l'], [dur, .0001]]);
+      const g2 = oc.createGain(); g2.gain.value = .25; o.connect(env); o2.connect(g2); g2.connect(env);
+      for (const [ff, q, gg] of [[850, 4, 1], [1250, 5, .8], [2650, 6, .45], [3600, 7, .2]]) { const bp = F(oc, 'bandpass', ff * (1 + k * .07), q), g = oc.createGain(); g.gain.value = gg; chain(env, bp, g, out); }
+      const n = N(oc, dur); chain(n, F(oc, 'bandpass', 2200, 1.2), G(oc, [[0, .0001], [.05, .7, 'l'], [dur, .0001]]), out);
+      o.start(); o.stop(dur); o2.start(); o2.stop(dur); v.start(); v.stop(dur); n.start();
+    };
+    T.push(this.bake('scream', 1.6, scream(1.5, 520, 980, 420, 31), 3));
+    T.push(this.bake('shriek', 1.1, scream(1, 900, 1500, 700, 47), 2));
+    T.push(this.bake('snarl', .8, voice(110, 70, .7, [[520, 3, 1], [1100, 4, .7], [2600, 5, .3]], .8, [19, 14], 26), 3));
+    T.push(this.bake('pant', 1.2, (oc, dst, k) => { for (let i = 0; i < 4; i++) { const t = i * .28; const n = N(oc, .3); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.6, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .22); chain(n, F(oc, 'bandpass', i % 2 ? 1100 + k * 200 : 700 + k * 150, 2.5), g, dst); n.start(); } }, 2));
+    T.push(this.bake('distant', 3.2, (oc, dst, k) => { const tmp = oc.createGain(); tmp.gain.value = .5; const lp = F(oc, 'lowpass', 1300); chain(tmp, lp, dst); echo(oc, lp, dst, [.4, .9, 1.5], .5, 800); scream(1.6, 480 + k * 60, 900, 380, 27)(oc, tmp, k); }, 3));
+    T.push(this.bake('stinger', 2.6, (oc, dst) => {
+      const out = oc.createGain(); out.gain.value = .7; chain(out, SAT(oc, 2.5), dst);
+      for (const f of [196, 207.6, 277, 293.7, 415, 440, 554, 587]) { const o = O(oc, 'sawtooth', f, f * .97, 2.4); chain(o, F(oc, 'lowpass', 2600), G(oc, [[0, .0001], [.015, .18, 'l'], [2.4, .0001]]), out); o.start(); o.stop(2.5); }
+      const b = O(oc, 'sine', 70, 28, 1.6); chain(b, G(oc, [[0, 1.4], [1.8, .001]]), out); b.start(); b.stop(2);
+      const n = N(oc, 1); chain(n, F(oc, 'highpass', 1500), G(oc, [[0, 1], [.35, .001]]), out); n.start();
+    }));
+    T.push(this.bake('chaseLoop', 8, (oc, dst) => {
+      const out = oc.createGain(); out.gain.value = .8; chain(out, SAT(oc, 1.6), dst);
+      for (const f of [55, 58.3]) { const o = O(oc, 'sawtooth', f); chain(o, F(oc, 'lowpass', 260), G(oc, [[0, .25], [8, .25, 'l']]), out); o.start(); o.stop(8); }
+      for (let t = 0; t < 8; t += .5) { const acc = (t * 2) % 4 === 0 || (t * 2) % 4 === 3; const o = oc.createOscillator(); o.frequency.setValueAtTime(acc ? 72 : 58, t); o.frequency.exponentialRampToValueAtTime(36, t + .25); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(acc ? 1.1 : .7, t + .006); g.gain.exponentialRampToValueAtTime(.001, t + .3); chain(o, g, out); o.start(t); o.stop(t + .35); }
+      for (let t = .25; t < 8; t += 1) { const n = N(oc, .2); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.18, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + .08); chain(n, F(oc, 'highpass', 5000), g, out); n.start(); }
+      for (const f of [880, 932, 1047]) { const o = O(oc, 'sawtooth', f); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.linearRampToValueAtTime(.05, 4); g.gain.linearRampToValueAtTime(.0001, 8); const l = oc.createOscillator(), lg = oc.createGain(); l.frequency.value = 5.5; lg.gain.value = 6; chain(l, lg); lg.connect(o.frequency); chain(o, F(oc, 'lowpass', 2200), g, out); o.start(); o.stop(8); l.start(); l.stop(8); }
+    }));
     await Promise.all(T);
     this.ready = true;
     if (this.wantWind && P.zone === 'out') this.ambience('out');
@@ -150,7 +181,10 @@ const AU = {
   hurt() { this.play('hurt', .7); }, heart(v) { this.play('heart', .9 * v); }, geiger(v) { this.play('geiger', .5 * v, (Math.random() - .5) * .3); },
   boom() { this.play('boom', 1.3, 0, 1); }, bang(v) { this.play('bang', .9 * (v == null ? 1 : v)); }, thud(v, p) { this.play('thud', .8 * v, p); }, splat(v, p) { this.play('splat', .7 * v, p); }, door() { this.play('door', .8); },
   screech(v, pan) { this.play('screech', .75 * v, pan); }, growl(v, pan, p) { this.play('growl', .8 * v, pan, (p || 1) * (.95 + Math.random() * .1)); },
-  clicks(v, pan) { this.play('clicks', .8 * v, pan); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
+  clicks(v, pan) { this.play('clicks', .8 * v, pan); },
+  scream(v, pan) { this.play(Math.random() < .35 ? 'shriek' : 'scream', 1.05 * v, pan); }, snarl(v, pan) { this.play('snarl', .9 * v, pan); }, pant(v) { this.play('pant', .45 * v); },
+  distant() { this.play('distant', .55, (Math.random() - .5) * 1.6); }, stinger() { this.play('stinger', 1, 0, 1); },
+  chase(on) { if (!this.ready) return; if (!this.chaseL) this.chaseL = this.loopBuf('chaseLoop', 0); if (this.chaseL) this.chaseL.g.gain.setTargetAtTime(on ? .55 : 0, this.ctx.currentTime, on ? .3 : 1.4); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
   siren(dur) {
     if (!this.on) return; const c = this.ctx, t = c.currentTime;
     for (const [det, pan] of [[0, -.4], [6, .4]]) {

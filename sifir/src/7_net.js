@@ -103,7 +103,7 @@ function hostSnap() {
   };
 }
 function hostSlow() {
-  return { t: 'w', inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0 };
+  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0 };
 }
 function netSendFull(pid) { if (!NET.sock || !NET.host) return; NET.sock.emit('to', { pid, m: { t: 'full', ph: S.phase, ck: snapshot() } }); NET.dirty = true; }
 function netHost(dt) {
@@ -182,7 +182,7 @@ function onHostMsg(m) {
       if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
       x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
-      if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && (prevState === 'idle' || prevState === 'sniff')) { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (x.type === 'screamer') AU.screech(s[0] * 1.2, s[1]); else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
+      if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
       if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.screech(s[0] * .7, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
     }
@@ -212,7 +212,7 @@ function onHostMsg(m) {
     for (const k in m.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], m.scrap[k]);
     resetBase();
     for (const t of TREES) if (t.col) t.col.dead = !!S.cut[t.id];
-    S.flags = m.flags; S.heard = m.heard; S.morale = m.morale; S.kills = m.kills;
+    S.drops = m.drops || []; S.flags = m.flags; S.heard = m.heard; S.morale = m.morale; S.kills = m.kills;
     if (m.heli && !HELI) HELI = { t: 0 };
     // yapılar
     const want = new Map(m.st.map(a => [a[0], a]));
@@ -257,7 +257,8 @@ function interpWorld(dt) {
     if (!m.alive) { m.dead += dt; continue; }
     m.ph += dt * Math.max(m.spd, .3) * (m.type === 'crawler' ? 3.4 : 2.3);
     m.voice -= dt;
-    if (m.voice <= 0) { m.voice = rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 45 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (m.state === 'chase') AU.growl(s[0], s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+    if (m.voice <= 0) { const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 50 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+    if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
   }
   for (const a of ALLY) { if (!a || a.tx_ == null) continue; a.x += (a.tx_ - a.x) * k; a.z += (a.tz_ - a.z) * k; a.yaw = lerpA(a.yaw, a.tyaw, k); a.ph += dt * (a.spd || 0) * 2.4; a.shootT = (a.shootT || 0) - dt; if (!a.alive) a.deadT = (a.deadT || 0) + dt; }
   for (const c of CARS) if (c !== P.car && c.tx_ != null) { c.x += (c.tx_ - c.x) * k; c.z += (c.tz_ - c.z) * k; c.yaw = lerpA(c.yaw, c.tyaw, k); }

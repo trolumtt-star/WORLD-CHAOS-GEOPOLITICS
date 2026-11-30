@@ -361,7 +361,7 @@ function startDay(first) {
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
   if (isMP() && !isClient()) { hev('day', { first: !!first, txt: S.phase === 'blast' ? 'İKİ GÜN SONRA' : '' }); for (const r of RP.values()) { r.zone = 'bunker'; r.alive = true; } }
   S.phase = 'day'; P.zone = 'bunker'; P.x = 497.5; P.z = -2.6; P.yaw = -Math.PI / 2 - .4; P.pitch = 0; P.car = null; P.flOn = false; P.maskOn = false; P.st = 100;
-  S.clock = 7; MONS = []; BOSS = null; S.radioOn = false;
+  S.clock = 7; MONS = []; BOSS = null; S.radioOn = false; S.drops = [];
   for (const a of ALLY) a.zone = 'bunker';
   placeAllies([[496, -3.2, Math.PI], [501, 3.2, 0], [498.5, 3.2, 0], [496, 3.2, 0], [498.5, -3.2, Math.PI]]);
   if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8]][NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; }

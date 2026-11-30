@@ -322,6 +322,37 @@ const AU = {
     T.push(this.bake('wind', 8, (oc, dst) => { const n = BROWN(oc, 8); const f = F(oc, 'lowpass', 320); const l = oc.createOscillator(), lg = oc.createGain(); l.frequency.value = .25; lg.gain.value = 120; chain(l, lg); lg.connect(f.frequency); l.start(); chain(n, f, G(oc, [[0, .0001], [.6, 1, 'l'], [7.4, 1, 'l'], [8, .0001, 'l']]), dst); n.start(); }));
     T.push(this.bake('static', 4, (oc, dst) => { const n = N(oc, 4); chain(n, F(oc, 'bandpass', 1700, .9), F(oc, 'lowpass', 3500), G(oc, [[0, .0001], [.2, .45, 'l'], [3.8, .45, 'l'], [4, .0001, 'l']]), dst); n.start(); }));
     T.push(this.bake('door', 1.3, (oc, dst) => { const o = O(oc, 'sawtooth', 70, 110, 1); const f = F(oc, 'bandpass', 900, 8); chain(o, f, G(oc, [[0, .0001], [.1, .25, 'l'], [.9, .2, 'l'], [1.1, .001]]), dst); o.start(); o.stop(1.2); const o2 = O(oc, 'sine', 60, 40, .2); const g2 = G(oc, [[0, .0001], [1.05, .0001], [1.06, .9, 'l'], [1.3, .001]]); chain(o2, g2, dst); o2.start(); o2.stop(1.3); }));
+    // --- horror pack: human-like screams, snarls, panting, chase music
+    const scream = (dur, f0, fpk, f1, rough) => (oc, dst, k) => {
+      const out = oc.createGain(); out.gain.value = .9; chain(out, SAT(oc, 3.2 + k), dst);
+      const kk = 1 + k * .09, o = oc.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * kk, 0); o.frequency.linearRampToValueAtTime(fpk * kk, dur * .25); o.frequency.linearRampToValueAtTime(fpk * .92 * kk, dur * .6); o.frequency.exponentialRampToValueAtTime(f1 * kk, dur);
+      const v = oc.createOscillator(), vg = oc.createGain(); v.frequency.value = rough + k * 4; vg.gain.value = fpk * .06; chain(v, vg); vg.connect(o.frequency);
+      const o2 = oc.createOscillator(); o2.type = 'square'; o2.frequency.setValueAtTime(f0 * kk * 1.503, 0); o2.frequency.linearRampToValueAtTime(fpk * kk * 1.49, dur * .25); o2.frequency.exponentialRampToValueAtTime(f1 * kk * 1.5, dur); vg.connect(o2.frequency);
+      const env = G(oc, [[0, .0001], [.06, 1, 'l'], [dur * .65, .85, 'l'], [dur, .0001]]);
+      const g2 = oc.createGain(); g2.gain.value = .25; o.connect(env); o2.connect(g2); g2.connect(env);
+      for (const [ff, q, gg] of [[850, 4, 1], [1250, 5, .8], [2650, 6, .45], [3600, 7, .2]]) { const bp = F(oc, 'bandpass', ff * (1 + k * .07), q), g = oc.createGain(); g.gain.value = gg; chain(env, bp, g, out); }
+      const n = N(oc, dur); chain(n, F(oc, 'bandpass', 2200, 1.2), G(oc, [[0, .0001], [.05, .7, 'l'], [dur, .0001]]), out);
+      o.start(); o.stop(dur); o2.start(); o2.stop(dur); v.start(); v.stop(dur); n.start();
+    };
+    T.push(this.bake('scream', 1.6, scream(1.5, 520, 980, 420, 31), 3));
+    T.push(this.bake('shriek', 1.1, scream(1, 900, 1500, 700, 47), 2));
+    T.push(this.bake('snarl', .8, voice(110, 70, .7, [[520, 3, 1], [1100, 4, .7], [2600, 5, .3]], .8, [19, 14], 26), 3));
+    T.push(this.bake('pant', 1.2, (oc, dst, k) => { for (let i = 0; i < 4; i++) { const t = i * .28; const n = N(oc, .3); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.6, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .22); chain(n, F(oc, 'bandpass', i % 2 ? 1100 + k * 200 : 700 + k * 150, 2.5), g, dst); n.start(); } }, 2));
+    T.push(this.bake('distant', 3.2, (oc, dst, k) => { const tmp = oc.createGain(); tmp.gain.value = .5; const lp = F(oc, 'lowpass', 1300); chain(tmp, lp, dst); echo(oc, lp, dst, [.4, .9, 1.5], .5, 800); scream(1.6, 480 + k * 60, 900, 380, 27)(oc, tmp, k); }, 3));
+    T.push(this.bake('stinger', 2.6, (oc, dst) => {
+      const out = oc.createGain(); out.gain.value = .7; chain(out, SAT(oc, 2.5), dst);
+      for (const f of [196, 207.6, 277, 293.7, 415, 440, 554, 587]) { const o = O(oc, 'sawtooth', f, f * .97, 2.4); chain(o, F(oc, 'lowpass', 2600), G(oc, [[0, .0001], [.015, .18, 'l'], [2.4, .0001]]), out); o.start(); o.stop(2.5); }
+      const b = O(oc, 'sine', 70, 28, 1.6); chain(b, G(oc, [[0, 1.4], [1.8, .001]]), out); b.start(); b.stop(2);
+      const n = N(oc, 1); chain(n, F(oc, 'highpass', 1500), G(oc, [[0, 1], [.35, .001]]), out); n.start();
+    }));
+    T.push(this.bake('chaseLoop', 8, (oc, dst) => {
+      const out = oc.createGain(); out.gain.value = .8; chain(out, SAT(oc, 1.6), dst);
+      for (const f of [55, 58.3]) { const o = O(oc, 'sawtooth', f); chain(o, F(oc, 'lowpass', 260), G(oc, [[0, .25], [8, .25, 'l']]), out); o.start(); o.stop(8); }
+      for (let t = 0; t < 8; t += .5) { const acc = (t * 2) % 4 === 0 || (t * 2) % 4 === 3; const o = oc.createOscillator(); o.frequency.setValueAtTime(acc ? 72 : 58, t); o.frequency.exponentialRampToValueAtTime(36, t + .25); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(acc ? 1.1 : .7, t + .006); g.gain.exponentialRampToValueAtTime(.001, t + .3); chain(o, g, out); o.start(t); o.stop(t + .35); }
+      for (let t = .25; t < 8; t += 1) { const n = N(oc, .2); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.18, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + .08); chain(n, F(oc, 'highpass', 5000), g, out); n.start(); }
+      for (const f of [880, 932, 1047]) { const o = O(oc, 'sawtooth', f); const g = oc.createGain(); g.gain.setValueAtTime(.0001, 0); g.gain.linearRampToValueAtTime(.05, 4); g.gain.linearRampToValueAtTime(.0001, 8); const l = oc.createOscillator(), lg = oc.createGain(); l.frequency.value = 5.5; lg.gain.value = 6; chain(l, lg); lg.connect(o.frequency); chain(o, F(oc, 'lowpass', 2200), g, out); o.start(); o.stop(8); l.start(); l.stop(8); }
+    }));
     await Promise.all(T);
     this.ready = true;
     if (this.wantWind && P.zone === 'out') this.ambience('out');
@@ -363,7 +394,10 @@ const AU = {
   hurt() { this.play('hurt', .7); }, heart(v) { this.play('heart', .9 * v); }, geiger(v) { this.play('geiger', .5 * v, (Math.random() - .5) * .3); },
   boom() { this.play('boom', 1.3, 0, 1); }, bang(v) { this.play('bang', .9 * (v == null ? 1 : v)); }, thud(v, p) { this.play('thud', .8 * v, p); }, splat(v, p) { this.play('splat', .7 * v, p); }, door() { this.play('door', .8); },
   screech(v, pan) { this.play('screech', .75 * v, pan); }, growl(v, pan, p) { this.play('growl', .8 * v, pan, (p || 1) * (.95 + Math.random() * .1)); },
-  clicks(v, pan) { this.play('clicks', .8 * v, pan); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
+  clicks(v, pan) { this.play('clicks', .8 * v, pan); },
+  scream(v, pan) { this.play(Math.random() < .35 ? 'shriek' : 'scream', 1.05 * v, pan); }, snarl(v, pan) { this.play('snarl', .9 * v, pan); }, pant(v) { this.play('pant', .45 * v); },
+  distant() { this.play('distant', .55, (Math.random() - .5) * 1.6); }, stinger() { this.play('stinger', 1, 0, 1); },
+  chase(on) { if (!this.ready) return; if (!this.chaseL) this.chaseL = this.loopBuf('chaseLoop', 0); if (this.chaseL) this.chaseL.g.gain.setTargetAtTime(on ? .55 : 0, this.ctx.currentTime, on ? .3 : 1.4); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
   siren(dur) {
     if (!this.on) return; const c = this.ctx, t = c.currentTime;
     for (const [det, pan] of [[0, -.4], [6, .4]]) {
@@ -1620,7 +1654,7 @@ function startDay(first) {
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
   if (isMP() && !isClient()) { hev('day', { first: !!first, txt: S.phase === 'blast' ? 'İKİ GÜN SONRA' : '' }); for (const r of RP.values()) { r.zone = 'bunker'; r.alive = true; } }
   S.phase = 'day'; P.zone = 'bunker'; P.x = 497.5; P.z = -2.6; P.yaw = -Math.PI / 2 - .4; P.pitch = 0; P.car = null; P.flOn = false; P.maskOn = false; P.st = 100;
-  S.clock = 7; MONS = []; BOSS = null; S.radioOn = false;
+  S.clock = 7; MONS = []; BOSS = null; S.radioOn = false; S.drops = [];
   for (const a of ALLY) a.zone = 'bunker';
   placeAllies([[496, -3.2, Math.PI], [501, 3.2, 0], [498.5, 3.2, 0], [496, 3.2, 0], [498.5, -3.2, Math.PI]]);
   if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8]][NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; }
@@ -1986,6 +2020,7 @@ function hearM(m, x, z, src, strong) {
     const s = spat(m.x, m.z);
     if (m.type === 'screamer' && (!m.screamed || T - m.screamed > 12)) { m.screamed = T; AU.screech(s[0] * 1.3, s[1]); setTimeout(() => noise(m.x, m.z, 45, null, true), 350); }
     else if (m.type === 'boss') AU.roar(.5 + s[0] * .5);
+    else if (m.state === 'chase' && s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); m.voice = rr(.8, 1.6); }
     else AU.growl(s[0] * .9, s[1], m.type === 'crawler' ? 1.5 : 1);
   }
 }
@@ -2124,8 +2159,55 @@ function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
   if (m.hp <= 0) killMon(m);
   else if (R() < .35) { const s = spat(m.x, m.z); AU.growl(s[0], s[1], 1.3); }
 }
+function spawnDrop(m) {
+  if (m.type === 'boss') return;
+  const big = m.type === 'brute', i = S.inv, L = [];
+  const r = () => R();
+  const cashR = { crawler: [5, 15], stalker: [8, 28], screamer: [12, 35], brute: [60, 150] }[m.type] || [5, 20];
+  if (r() < (big ? 1 : .7)) L.push({ k: 'cash', n: Math.round(rr(cashR[0], cashR[1])) });
+  if (r() < (big ? .6 : .22)) L.push({ k: R() < .6 ? 'food' : 'water', n: big ? 2 : 1 });
+  if (r() < (big ? .6 : .18)) { const a = pick(['p', 's', 'r']); L.push({ k: 'ammo', a, n: a === 'r' ? 15 : a === 's' ? 4 : 8 }); }
+  if (r() < (big ? .3 : .06)) L.push({ k: 'med', n: 1 });
+  if (r() < (big ? .35 : .035)) { const w = ['pistol', 'shotgun', 'rifle'].filter(w => !i.w[w]); if (w.length) L.push({ k: 'gun', w: pick(w) }); else L.push({ k: 'ammo', a: pick(['p', 's', 'r']), n: 20 }); }
+  if (!S.drops) S.drops = [];
+  L.forEach((d, j) => { const a = j / Math.max(1, L.length) * TAU + R(); S.drops.push(Object.assign({ id: 'dr' + Math.floor(T * 1000) + '_' + j + '_' + (m.id || 0), x: r2(m.x + Math.cos(a) * .6), z: r2(m.z + Math.sin(a) * .6), t: T }, d)); });
+  if (S.drops.length > 60) S.drops.splice(0, S.drops.length - 60);
+  NET.dirty = true;
+}
+const DROP_NAMES = { pistol: 'TABANCA', shotgun: 'POMPALI TÜFEK', rifle: 'PİYADE TÜFEĞİ' };
+function takeDrop(d) {
+  if (S.looted[d.id]) return; S.looted[d.id] = 1; const i = S.inv; let txt = '';
+  if (d.k === 'cash') { i.cash += d.n; txt = '+' + d.n + '₺'; }
+  else if (d.k === 'food') { i.food += d.n; txt = '+' + d.n + ' yiyecek'; }
+  else if (d.k === 'water') { i.water += d.n; txt = '+' + d.n + ' su'; }
+  else if (d.k === 'ammo') { i.ammo[d.a] += d.n; txt = '+' + d.n + ' ' + ({ p: '9mm mermi', s: 'fişek', r: 'tüfek mermisi' })[d.a]; }
+  else if (d.k === 'med') { i.med += 1; txt = '+1 ilk yardım'; }
+  else if (d.k === 'gun') { i.w[d.w] = 1; i.mag[d.w] = WEAP[d.w].mag; txt = 'SİLAH: ' + DROP_NAMES[d.w] + '!'; AU.metal(); }
+  AU.pickup(); vmAction('pickup', .35); toast(txt, d.k === 'gun' ? 4 : 1.6);
+  if (d._m) { flyToCam(d._m); }
+}
+function updateDrops() {
+  if (!S.drops || P.zone !== 'out' || P.car || !P.alive) return;
+  for (const d of S.drops) { if (S.looted[d.id]) continue; if (Math.abs(d.x - P.x) < 1.4 && Math.abs(d.z - P.z) < 1.4 && Math.hypot(d.x - P.x, d.z - P.z) < 1.3) takeDrop(d); }
+  if (!isClient()) { const n0 = S.drops.length; S.drops = S.drops.filter(d => !S.looted[d.id] && T - d.t < 300); if (S.drops.length !== n0) NET.dirty = true; }
+}
+let chaseOn = false, chaseLast = -99;
+function updateChase(dt) {
+  let near = 99;
+  if (P.zone === 'out' && P.alive) for (const m of MONS) if (m.alive && (m.state === 'chase' || m.state === 'attack') && m.type !== 'boss' || (m.alive && m.type === 'boss' && m.state === 'chase')) { const d = Math.hypot(m.x - P.x, m.z - P.z); if (d < near && (isClient() || m.src === P || d < 14)) near = d; }
+  const chased = near < 32;
+  if (chased) chaseLast = T;
+  if (chased && !chaseOn) { chaseOn = true; if (T - (S.lastStinger || -99) > 12) { S.lastStinger = T; AU.stinger(); shake(.35); } }
+  if (chaseOn && T - chaseLast > 4) chaseOn = false;
+  AU.chase(chaseOn);
+  if (chaseOn && P.sprint && R() < dt * .9) AU.pant(.8);
+  $('vig').classList.toggle('chase', chaseOn);
+  // distant screams in the ash
+  if (P.zone === 'out' && S.phase !== 'menu') { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(12, 30) : rr(30, 70); AU.distant(); } }
+}
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
+  if (!isClient()) spawnDrop(m);
   const s = spat(m.x, m.z); AU.screech(s[0] * .7, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
     S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
@@ -2389,8 +2471,9 @@ function updateMon(m, dt) {
     case 'sniff':
       m.t -= dt; if (m.t <= 0) { m.state = 'idle'; m.t = rr(2, 5); } break;
     case 'chase': {
-      sp = d.run;
+      sp = d.run * 1.1;
       const s = m.src;
+      if (s && m.type !== 'boss') { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (sd < 5 * m.sc && sd > d.reach) sp *= 1.35; }
       if (s && (s === P || s.alive)) { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (T - (s.lastNoiseT || -9) < 1.6 || sd < 3.5 * m.sc) { m.tx = s.x; m.tz = s.z; } }
       for (const t of tg) { const dd = Math.hypot(t.x - m.x, t.z - m.z); if (dd < d.reach * (P.car && t === P ? 1.6 : 1) && m.atkCd <= 0) { m.state = 'attack'; m.atkT = m.type === 'boss' ? .8 : .5; m.atkTgt = t; break; } }
       if (m.state === 'chase' && Math.hypot(m.tx - m.x, m.tz - m.z) < 1.2) { m.state = 'sniff'; m.t = rr(2.5, 5); }
@@ -2441,9 +2524,10 @@ function updateMon(m, dt) {
   m.spd = sp; m.ph += dt * Math.max(sp, .3) * (m.type === 'crawler' ? 3.4 : 2.3);
   m.atkAnim = Math.max(0, (m.atkAnim || 0) - dt);
   if (m.voice <= 0) {
-    m.voice = rr(2.5, 6); const s = spat(m.x, m.z);
-    if (s[2] < 45) { if (m.type === 'boss') AU.roar(s[0] * .6); else if (m.state === 'chase') AU.growl(s[0], s[1], m.type === 'crawler' ? 1.5 : m.type === 'screamer' ? 1.2 : 1); else AU.clicks(s[0] * 1.1, s[1]); }
+    const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z);
+    if (s[2] < 50) { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); }
   }
+  if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
 }
 function updateMonsters(dt) {
   if (isClient()) { interpWorld(dt); return; }
@@ -2695,7 +2779,7 @@ function refreshMenu() {
   const n = Object.keys(FOUND).length; $('ends').textContent = n ? `Bulunan sonlar: ${n}/${Object.keys(ENDINGS).length} · ${Object.keys(FOUND).map(k => ENDINGS[k].t).join(' · ')}` : '10 farklı son seni bekliyor.';
 }
 function toMenu() {
-  S.phase = 'menu'; S.ui = null; stopEngine(); RP.clear(); if (P.car) P.car = null; AU.ambience('menu'); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
+  S.phase = 'menu'; S.ui = null; stopEngine(); RP.clear(); if (P.car) P.car = null; AU.ambience('menu'); AU.chase(false); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
   MONS = []; BUILD.on = false; P.zone = 'out'; P.car = null;
   $('hud').hidden = true; $('touch').hidden = true; $('menu').hidden = false; $('count').hidden = true; setLetterbox(false); refreshMenu();
   try { document.exitPointerLock(); } catch (e) { }
@@ -2731,7 +2815,7 @@ function update(dt) {
   else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 2) { S.deadT2 = 0; ending('olum'); } }
   if (P.alive && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
   interpRP(dt);
-  updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt);
+  updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }
@@ -2919,6 +3003,29 @@ function carMesh(c) {
 const SMESH = new Map();
 function structMesh(st) { let m = SMESH.get(st); if (!m) { m = new THREE.Mesh(MESH[BT[st.type].m], MATS.prop); m.castShadow = m.receiveShadow = true; m.position.set(st.x, 0, st.z); m.rotation.y = st.rot ? Math.PI / 2 : 0; G.town.add(m); SMESH.set(st, m); } return m; }
 let ghostM = null;
+
+/* ---------- monster drops ---------- */
+const DMESH = new Map(); let BEAMGEO = null;
+const DROP_COL = { cash: 0x5aff7a, food: 0xfff0c0, water: 0x9ad8ff, ammo: 0xffd070, med: 0xff6a6a, gun: 0xffc020 };
+function syncDrops(zone) {
+  const want = new Set();
+  if (zone === 'out' && S.drops) for (const d of S.drops) {
+    if (S.looted[d.id]) continue; want.add(d.id);
+    let g = DMESH.get(d.id);
+    if (!g) {
+      if (!BEAMGEO) BEAMGEO = new THREE.CylinderGeometry(.035, .1, 2.2, 8, 1, true).translate(0, 1.1, 0);
+      g = new THREE.Group(); g.position.set(d.x, 0, d.z);
+      const geo = d.k === 'gun' ? GUN3[d.w] : MESH[{ cash: 'cash', food: 'can', water: 'bottle', ammo: 'shells', med: 'medkit' }[d.k]];
+      const mat = d.k === 'gun' ? MATS.gunMetal : worldMat({ rough: .5, det: .2, glow: true });
+      const it = new THREE.Mesh(geo, mat); it.castShadow = true; it.scale.setScalar(d.k === 'gun' ? 1.3 : d.k === 'cash' ? 3 : 2.2); if (d.k === 'gun') { it.rotation.set(0, R() * 3, Math.PI / 2); it.position.y = .06; }
+      g.add(it); g.userData.it = it;
+      const beam = new THREE.Mesh(BEAMGEO, new THREE.MeshBasicMaterial({ color: DROP_COL[d.k], transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+      g.add(beam); G.town.add(g); DMESH.set(d.id, g); d._m = it;
+    } else d._m = g.userData.it;
+    const it = g.userData.it; if (d.k !== 'gun') { it.position.y = .15 + Math.sin(T * 3 + d.x) * .05; it.rotation.y = T * 1.5; } if (it.material.userData && it.material.userData.glow) it.material.userData.glow.value = .35 + .25 * Math.sin(T * 5);
+  }
+  for (const [id, g] of DMESH) if (!want.has(id)) { G.town.remove(g); DMESH.delete(id); }
+}
 
 /* ---------- particles ---------- */
 let PMAT_A, PMAT_B, PTS_A, PTS_B;
@@ -3138,6 +3245,7 @@ function render() {
     if (BUILD.on) { if (!ghostM || ghostM.userData.t !== BUILD.type) { if (ghostM) scene.remove(ghostM); ghostM = new THREE.Mesh(MESH[BT[BUILD.type].m], new THREE.MeshBasicMaterial({ color: 0x66ff66, transparent: true, opacity: .45, depthWrite: false })); ghostM.userData.t = BUILD.type; scene.add(ghostM); } ghostM.visible = true; ghostM.position.set(BUILD.x, 0, BUILD.z); ghostM.rotation.y = BUILD.rot ? Math.PI / 2 : 0; ghostM.material.color.setHex(BUILD.ok ? 0x66ff66 : 0xff5544); } else if (ghostM) ghostM.visible = false;
     if (HELI) { HELIM.visible = true; HELI.t += DT; HELIM.position.set(10, Math.max(0, 12 - HELI.t * 3), -165); HELIM.rotation.y = .5; HELIM.rotor.rotation.y = T * 18; } else HELIM.visible = false;
   } else if (ghostM) ghostM.visible = false;
+  syncDrops(zone);
   for (const c of CARS) {
     const m = carMesh(c); const show = (zone === 'out') || (zone === 'house' && c.type === 'pickup');
     m.visible = show; if (!show) continue;
@@ -3278,7 +3386,7 @@ function hostSnap() {
   };
 }
 function hostSlow() {
-  return { t: 'w', inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0 };
+  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0 };
 }
 function netSendFull(pid) { if (!NET.sock || !NET.host) return; NET.sock.emit('to', { pid, m: { t: 'full', ph: S.phase, ck: snapshot() } }); NET.dirty = true; }
 function netHost(dt) {
@@ -3357,7 +3465,7 @@ function onHostMsg(m) {
       if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
       x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
-      if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && (prevState === 'idle' || prevState === 'sniff')) { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (x.type === 'screamer') AU.screech(s[0] * 1.2, s[1]); else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
+      if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
       if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.screech(s[0] * .7, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
     }
@@ -3387,7 +3495,7 @@ function onHostMsg(m) {
     for (const k in m.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], m.scrap[k]);
     resetBase();
     for (const t of TREES) if (t.col) t.col.dead = !!S.cut[t.id];
-    S.flags = m.flags; S.heard = m.heard; S.morale = m.morale; S.kills = m.kills;
+    S.drops = m.drops || []; S.flags = m.flags; S.heard = m.heard; S.morale = m.morale; S.kills = m.kills;
     if (m.heli && !HELI) HELI = { t: 0 };
     // yapılar
     const want = new Map(m.st.map(a => [a[0], a]));
@@ -3432,7 +3540,8 @@ function interpWorld(dt) {
     if (!m.alive) { m.dead += dt; continue; }
     m.ph += dt * Math.max(m.spd, .3) * (m.type === 'crawler' ? 3.4 : 2.3);
     m.voice -= dt;
-    if (m.voice <= 0) { m.voice = rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 45 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (m.state === 'chase') AU.growl(s[0], s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+    if (m.voice <= 0) { const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 50 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+    if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
   }
   for (const a of ALLY) { if (!a || a.tx_ == null) continue; a.x += (a.tx_ - a.x) * k; a.z += (a.tz_ - a.z) * k; a.yaw = lerpA(a.yaw, a.tyaw, k); a.ph += dt * (a.spd || 0) * 2.4; a.shootT = (a.shootT || 0) - dt; if (!a.alive) a.deadT = (a.deadT || 0) + dt; }
   for (const c of CARS) if (c !== P.car && c.tx_ != null) { c.x += (c.tx_ - c.x) * k; c.z += (c.tz_ - c.z) * k; c.yaw = lerpA(c.yaw, c.tyaw, k); }

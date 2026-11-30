@@ -152,6 +152,29 @@ const SMESH = new Map();
 function structMesh(st) { let m = SMESH.get(st); if (!m) { m = new THREE.Mesh(MESH[BT[st.type].m], MATS.prop); m.castShadow = m.receiveShadow = true; m.position.set(st.x, 0, st.z); m.rotation.y = st.rot ? Math.PI / 2 : 0; G.town.add(m); SMESH.set(st, m); } return m; }
 let ghostM = null;
 
+/* ---------- monster drops ---------- */
+const DMESH = new Map(); let BEAMGEO = null;
+const DROP_COL = { cash: 0x5aff7a, food: 0xfff0c0, water: 0x9ad8ff, ammo: 0xffd070, med: 0xff6a6a, gun: 0xffc020 };
+function syncDrops(zone) {
+  const want = new Set();
+  if (zone === 'out' && S.drops) for (const d of S.drops) {
+    if (S.looted[d.id]) continue; want.add(d.id);
+    let g = DMESH.get(d.id);
+    if (!g) {
+      if (!BEAMGEO) BEAMGEO = new THREE.CylinderGeometry(.035, .1, 2.2, 8, 1, true).translate(0, 1.1, 0);
+      g = new THREE.Group(); g.position.set(d.x, 0, d.z);
+      const geo = d.k === 'gun' ? GUN3[d.w] : MESH[{ cash: 'cash', food: 'can', water: 'bottle', ammo: 'shells', med: 'medkit' }[d.k]];
+      const mat = d.k === 'gun' ? MATS.gunMetal : worldMat({ rough: .5, det: .2, glow: true });
+      const it = new THREE.Mesh(geo, mat); it.castShadow = true; it.scale.setScalar(d.k === 'gun' ? 1.3 : d.k === 'cash' ? 3 : 2.2); if (d.k === 'gun') { it.rotation.set(0, R() * 3, Math.PI / 2); it.position.y = .06; }
+      g.add(it); g.userData.it = it;
+      const beam = new THREE.Mesh(BEAMGEO, new THREE.MeshBasicMaterial({ color: DROP_COL[d.k], transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+      g.add(beam); G.town.add(g); DMESH.set(d.id, g); d._m = it;
+    } else d._m = g.userData.it;
+    const it = g.userData.it; if (d.k !== 'gun') { it.position.y = .15 + Math.sin(T * 3 + d.x) * .05; it.rotation.y = T * 1.5; } if (it.material.userData && it.material.userData.glow) it.material.userData.glow.value = .35 + .25 * Math.sin(T * 5);
+  }
+  for (const [id, g] of DMESH) if (!want.has(id)) { G.town.remove(g); DMESH.delete(id); }
+}
+
 /* ---------- particles ---------- */
 let PMAT_A, PMAT_B, PTS_A, PTS_B;
 const PCAP = 3200;
@@ -370,6 +393,7 @@ function render() {
     if (BUILD.on) { if (!ghostM || ghostM.userData.t !== BUILD.type) { if (ghostM) scene.remove(ghostM); ghostM = new THREE.Mesh(MESH[BT[BUILD.type].m], new THREE.MeshBasicMaterial({ color: 0x66ff66, transparent: true, opacity: .45, depthWrite: false })); ghostM.userData.t = BUILD.type; scene.add(ghostM); } ghostM.visible = true; ghostM.position.set(BUILD.x, 0, BUILD.z); ghostM.rotation.y = BUILD.rot ? Math.PI / 2 : 0; ghostM.material.color.setHex(BUILD.ok ? 0x66ff66 : 0xff5544); } else if (ghostM) ghostM.visible = false;
     if (HELI) { HELIM.visible = true; HELI.t += DT; HELIM.position.set(10, Math.max(0, 12 - HELI.t * 3), -165); HELIM.rotation.y = .5; HELIM.rotor.rotation.y = T * 18; } else HELIM.visible = false;
   } else if (ghostM) ghostM.visible = false;
+  syncDrops(zone);
   for (const c of CARS) {
     const m = carMesh(c); const show = (zone === 'out') || (zone === 'house' && c.type === 'pickup');
     m.visible = show; if (!show) continue;

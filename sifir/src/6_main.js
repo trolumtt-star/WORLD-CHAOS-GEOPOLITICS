@@ -133,7 +133,7 @@ function refreshMenu() {
   const n = Object.keys(FOUND).length; $('ends').textContent = n ? `Bulunan sonlar: ${n}/${Object.keys(ENDINGS).length} · ${Object.keys(FOUND).map(k => ENDINGS[k].t).join(' · ')}` : '10 farklı son seni bekliyor.';
 }
 function toMenu() {
-  S.phase = 'menu'; S.ui = null; stopEngine(); RP.clear(); if (P.car) P.car = null; AU.ambience('menu'); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
+  S.phase = 'menu'; S.ui = null; stopEngine(); RP.clear(); if (P.car) P.car = null; AU.ambience('menu'); AU.chase(false); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
   MONS = []; BUILD.on = false; P.zone = 'out'; P.car = null;
   $('hud').hidden = true; $('touch').hidden = true; $('menu').hidden = false; $('count').hidden = true; setLetterbox(false); refreshMenu();
   try { document.exitPointerLock(); } catch (e) { }
@@ -169,7 +169,7 @@ function update(dt) {
   else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 2) { S.deadT2 = 0; ending('olum'); } }
   if (P.alive && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
   interpRP(dt);
-  updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt);
+  updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }
