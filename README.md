@@ -11,7 +11,8 @@ Birinci şahıs, 2–6 kişilik nükleer kıyamet + kör mutant korku oyunu. Ayn
 - **Oyna (tarayıcı):** `https://world-chaos-geopolitics.onrender.com/sifir-noktasi/`
 - **Android APK:** `https://github.com/trolumtt-star/WORLD-CHAOS-GEOPOLITICS/releases/download/sifir-noktasi/sifir-noktasi.apk` (GitHub Actions › "Sifir Noktasi APK" otomatik derler)
 - **Arkadaşlarla:** Arkadaşlarla Oyna › Oda kur › 5 harfli kodu at. Odayı kuranın cihazı dünyayı yönetir; o çıkarsa oyun bir başkasına geçer (gün başından devam).
-- **Kod:** `sifir/src/*.js` + `sifir/template.html` → `node sifir/build.mjs` (→ `public/sifir-noktasi/index.html`). Sunucu tarafı: `server/sifir/SifirHub.js`.
+- **Kod:** `sifir/src/*.js` + `sifir/template.html` → `node sifir/build.mjs` (→ `public/sifir-noktasi/`). Grafik motoru Three.js r160 (gerçek zamanlı gölge, PBR, iskeletli animasyon). Sunucu tarafı: `server/sifir/SifirHub.js`.
+- **Krediler:** Three.js (MIT, `vendor/THREE-LICENSE.txt`). Karakter modelleri ve animasyonları three.js örnek modellerinden (Soldier, Michelle; Mixamo).
 
 ---
 

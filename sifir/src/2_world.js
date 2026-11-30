@@ -21,10 +21,11 @@ function colQuery(x0, z0, x1, z1, out) {
 }
 const QB = [];
 let CX = 0, CZ = 0, CHIT = null;
-function collide(x, z, r) {
+function collide(x, z, r, y) {
   CHIT = null;
   colQuery(x - r, z - r, x + r, z + r, QB);
   for (let it = 0; it < 2; it++) for (const c of QB) {
+    if (y > 0 && c.y1 < y + .25) continue;
     const nx = clamp(x, c.x0, c.x1), nz = clamp(z, c.z0, c.z1);
     const dx = x - nx, dz = z - nz, d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
@@ -203,11 +204,9 @@ function buildHouse(g, ru) {
   box(g, null, 13.6, 1, -4, .7, 2, 2.6, k(C('#566068'))); for (let i = 0; i < 4; i++) box(g, null, 13.55, .3 + i * .5, -4, .65, .04, 2.5, k(C('#3a3a3a'))); colAdd(13.2, -5.3, 14, -2.7, 2);
   for (let i = 0; i < 6; i++) box(g, null, rr(9, 12.5), .35, -5.5, .5, .7, .5, k(C('#5a6a7a')));
   colAdd(8.7, -5.9, 12.8, -5.1, .7);
-  // basement/bunker door at hallway end
-  box(g, null, 0, 1.15, -5.92, 1.3, 2.3, .14, ru ? C('#3d4448') : C('#5b666c'));
-  for (let y = .3; y < 2.2; y += .4) box(g, null, 0, y, -5.83, 1.25, .1, .02, C('#d8b23a'), ru ? .1 : .6);
-  box(g, null, .45, 1.1, -5.82, .1, .25, .06, C('#222'));
-  box(g, null, 0, 2.45, -5.85, .3, .08, .06, C('#ff3a2a'), 3);
+  // basement/bunker door frame (the door itself is an animated object)
+  box(g, null, 0, 2.38, -5.95, 1.5, .14, .2, C('#3a3f42')); for (const s of [-1, 1]) box(g, null, s * .7, 1.15, -5.95, .1, 2.3, .2, C('#3a3f42'));
+  box(g, null, 0, 2.55, -5.85, .3, .08, .06, C('#ff3a2a'), 3);
   colAdd(-1, -6.1, 1, -5.8, 3);
   if (!ru) { addLight(-4.5, 2.7, 3, [1.1, .95, .75], .02, 'house'); addLight(4.5, 2.7, 3, [1.1, .95, .75], .02, 'house'); addLight(-4.5, 2.7, -3, [1, .9, .7], .02, 'house'); addLight(11, 2.7, 0, [.9, .9, .9], .05, 'house'); addLight(0, 2.7, -3, [1, .85, .7], .03, 'house'); }
 }
@@ -224,8 +223,7 @@ function buildBunker(g) {
   M4.trs(TM, ox, 2.3, -4.6, 0, 0, Math.PI / 2, 1); cyl(g, TM, 0, -6, 0, .08, .08, 12, 8, C('#4e5d63'));
   M4.trs(TM, ox, 2.1, -4.6, 0, 0, Math.PI / 2, 1); cyl(g, TM, 0, -6, 0, .05, .05, 12, 8, C('#8a4a2a'));
   // door
-  box(g, null, ox - 5.85, 1.1, 0, .12, 2.2, 1.3, C('#4c565c')); for (let y = .3; y < 2.2; y += .4) box(g, null, ox - 5.78, y, 0, .02, .08, 1.25, C('#d8b23a'), .3);
-  M4.trs(TM, ox - 5.75, 1.1, .3, 0, 0, Math.PI / 2, 1); cyl(g, TM, 0, 0, 0, .18, .18, .05, 12, C('#8a1d1d'));
+  for (const s of [-1, 1]) box(g, null, ox - 5.85, 1.15, s * .72, .2, 2.3, .1, C('#3a3f42'));
   box(g, null, ox - 5.8, 2.35, 0, .05, .1, .3, C('#3aff6a'), 3);
   // cots
   for (const [x, z] of [[-3.5, -4], [-1, -4], [1.5, -4], [-3.5, 4], [-1, 4], [1.5, 4]]) {

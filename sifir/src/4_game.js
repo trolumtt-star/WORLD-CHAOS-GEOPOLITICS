@@ -1,13 +1,13 @@
 /* ================= SETTINGS ================= */
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
-const SET = { q: IS_TOUCH ? 0 : 2, team: 4, voice: true, mic: false, sens: 1, vol: .9 };
+const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vol: .9 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('sn_set') || '{}')); } catch (e) { }
 const saveSet = () => { try { localStorage.setItem('sn_set', JSON.stringify(SET)); } catch (e) { } };
 const QUALS = [
-  { name: 'Düşük', scale: .6, mon: 7, ash: 140, dpr: 1, grit: 0, fogk: 1.15 },
-  { name: 'Orta', scale: .8, mon: 11, ash: 280, dpr: 1.3, grit: 1, fogk: 1.05 },
-  { name: 'Yüksek', scale: 1, mon: 15, ash: 450, dpr: 1.6, grit: 1, fogk: 1 },
-  { name: 'Ultra', scale: 1, mon: 20, ash: 700, dpr: 2, grit: 1, fogk: .92 }];
+  { name: 'Düşük', scale: .7, mon: 7, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
+  { name: 'Orta', scale: .85, mon: 10, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
+  { name: 'Yüksek', scale: 1, mon: 14, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
+  { name: 'Ultra', scale: 1, mon: 18, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
 const Q = () => QUALS[SET.q];
 const $ = id => document.getElementById(id);
 
@@ -40,8 +40,9 @@ const WEAP = {
 const MDEF = {
   stalker: { hp: 160, walk: 1.1, run: 5.0, dmg: 22, reach: 1.9, hear: 1, sc: 1 },
   crawler: { hp: 75, walk: 1.5, run: 6.4, dmg: 14, reach: 1.5, hear: 1.2, sc: 1 },
+  brute: { hp: 480, walk: .8, run: 3.4, dmg: 40, reach: 2.9, hear: .9, sc: 2.3 },
   screamer: { hp: 95, walk: .9, run: 4.3, dmg: 12, reach: 1.6, hear: 1.4, sc: 1 },
-  boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 4.6, hear: 2.2, sc: 3.1 }
+  boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 }
 };
 const ITEMS = {
   can: { name: 'Konserve', mesh: 'can', give: i => i.food += 2 },
@@ -121,15 +122,18 @@ function spat(x, z) { // gain & pan for a world sound
   const pan = d > .1 ? (dx * rx + dz * rz) / d : 0;
   return [clamp(1 / (1 + d * d * .012), 0, 1), pan * .85, d];
 }
-function part(x, y, z, vx, vy, vz, life, c, s, grav) { if (PARTS.length > 900) PARTS.shift(); PARTS.push({ x, y, z, vx, vy, vz, l: life, m: life, c, s, g: grav == null ? 9 : grav }); }
-function blood(x, y, z, n) { for (let i = 0; i < n; i++) part(x, y, z, rr(-2, 2), rr(0, 3), rr(-2, 2), rr(.4, .9), [rr(.35, .55), .02, .02], rr(4, 9)); }
-function sparks(x, y, z, n) { for (let i = 0; i < n; i++) part(x, y, z, rr(-3, 3), rr(0, 3), rr(-3, 3), rr(.15, .4), [1, .75, .35], rr(2, 4), 6); }
-function dust(x, y, z, n, c) { for (let i = 0; i < n; i++) part(x + rr(-.3, .3), y, z + rr(-.3, .3), rr(-1, 1), rr(.2, 1.5), rr(-1, 1), rr(.6, 1.4), c || [.45, .42, .38], rr(6, 14), 1); }
+function part(x, y, z, vx, vy, vz, life, c, s, grav, add, grow, a) { if (PARTS.length > 1400) PARTS.shift(); PARTS.push({ x, y, z, vx, vy, vz, l: life, m: life, c, s, g: grav == null ? 9 : grav, add, grow, a }); }
+function blood(x, y, z, n) {
+  for (let i = 0; i < n; i++) part(x, y, z, rr(-2.2, 2.2), rr(-.5, 3), rr(-2.2, 2.2), rr(.5, 1.1), [rr(.18, .32), .005, .005], rr(1.5, 4), 9.8);
+  for (let i = 0; i < 3; i++) part(x, y, z, rr(-.5, .5), rr(-.2, .4), rr(-.5, .5), rr(.4, .8), [.22, .01, .01], rr(12, 22), .3, false, true, .55);
+}
+function sparks(x, y, z, n) { for (let i = 0; i < n; i++) part(x, y, z, rr(-3.5, 3.5), rr(0, 3.5), rr(-3.5, 3.5), rr(.12, .35), [1, .7, .3], rr(1, 2.2), 7, true); }
+function dust(x, y, z, n, c) { for (let i = 0; i < n; i++) part(x + rr(-.3, .3), y, z + rr(-.3, .3), rr(-.8, .8), rr(.2, 1.2), rr(-.8, .8), rr(.8, 1.8), c || [.42, .4, .36], rr(15, 35), .6, false, true, .5); }
 
 /* ================= WORLD SETUP ================= */
 let ASH = [];
 function buildAll() {
-  buildPropMeshes(); buildRigs(); buildVM();
+  buildPropMeshes(); buildRigs();
   const gT = new Geo(); buildTown(gT); BATCH.town = chunkify(gT, 50, -270, -270); gT.a = null;
   const n0 = COL.length; const gH = new Geo(); R = mulberry(99); buildHouse(gH, false); BATCH.house = mk(gH);
   for (let i = n0; i < COL.length; i++) COL[i].pre = 1;
@@ -146,7 +150,7 @@ function setupInts() {
   PROPS = HOUSE_ITEMS.map((h, i) => ({ id: 'hp' + i, k: h[0], x: h[1], y: h[2], z: h[3], rot: R() * 3, zone: 'house' }));
   for (const p of PROPS) addInt({
     id: p.id, zone: 'house', x: p.x, y: p.y, z: p.z, r: 1.7, hold: .35, label: () => ITEMS[p.k].name + ' al',
-    cond: () => !S.taken[p.id], fn: () => takeProp(p, true)
+    cond: () => !S.taken[p.id], fn: () => { vmAction('pickup', .45); takeProp(p, true); }
   });
   addInt({ id: 'hdoor', zone: 'house', x: 0, z: -5.4, r: 2, label: () => 'SIĞINAĞA İN', fn: () => enterBunker() });
   addInt({ id: 'hfront', zone: 'house', x: 0, z: 5.5, r: 1.6, label: () => 'Kapı kilitli. Vakit yok, sığınağa in!', fn: () => { } });
@@ -175,8 +179,14 @@ function setupInts() {
   addInt({ id: 'heli', zone: 'out', x: 10, z: -165, r: 7, label: () => 'HELİKOPTER: Kararını ver', cond: () => S.flags.bossDead, fn: openFinal });
   addInt({ id: 'car', zone: 'out', x: 0, z: 0, r: 3, dyn: 1, label: () => 'Araca bin', cond: () => false, fn: () => { } });
 }
+let PROMPT_P = null;
+function flyToCam(m) {
+  if (!m || !m.parent) return; const c = m.clone(); c.material = m.material; m.parent.add(c); const t0 = T, p0 = c.position.clone();
+  const step = () => { const k = (T - t0) / .3; if (k >= 1 || !c.parent) { c.parent && c.parent.remove(c); return; } c.position.lerpVectors(p0, _flyTarget.set(P.x, P.eye - .2, P.z), k * k); c.scale.setScalar(1.45 * (1 - k * .8)); requestAnimationFrame(step); }; step();
+}
+const _flyTarget = new THREE.Vector3();
 function takeProp(p, quiet) {
-  if (S.taken[p.id]) return; S.taken[p.id] = 1; ITEMS[p.k].give(S.inv); AU.pickup();
+  if (S.taken[p.id]) return; S.taken[p.id] = 1; ITEMS[p.k].give(S.inv); AU.pickup(); flyToCam(p.mesh);
   if (!quiet || p.k) toast('+ ' + ITEMS[p.k].name);
 }
 function lootTable(t) {
@@ -194,13 +204,13 @@ function lootTable(t) {
 }
 function loot(L) {
   if (L.kind === 'note') { S.looted[L.id] = 1; readNote(L.note); return; }
-  S.looted[L.id] = 1; const got = lootTable(L.table); noise(P.x, P.z, L.kind === 'locker' ? 14 : 4, P);
+  S.looted[L.id] = 1; vmAction('pickup', .5); const got = lootTable(L.table); noise(P.x, P.z, L.kind === 'locker' ? 14 : 4, P);
   AU.pickup(); if (L.kind === 'locker') AU.metal();
   toast(got.length ? 'Buldun: ' + got.join(', ') : 'Boş... Başkası gelmiş.', 3);
 }
 function gatherScrap(s) {
   const left = S.scrap[s.id] == null ? s.left : S.scrap[s.id];
-  if (left <= 0) return; S.scrap[s.id] = left - 1; S.inv.metal += 2; AU.metal(); noise(P.x, P.z, 11, P); toast('+2 metal (' + S.inv.metal + ')', 2);
+  if (left <= 0) return; S.scrap[s.id] = left - 1; S.inv.metal += 2; AU.metal(); vmAction('pickup', .5); noise(P.x, P.z, 11, P); toast('+2 metal (' + S.inv.metal + ')', 2);
 }
 
 /* ================= ZONE TRANSITIONS ================= */
@@ -212,7 +222,7 @@ function fade(cb, txt) {
 function placeAllies(pts) { if (isClient()) { for (const a of ALLY) if (a && a.alive) a.zone = P.zone; return; } let i = 0; for (const a of ALLY) if (a.alive) { const p = pts[i++ % pts.length]; a.x = p[0]; a.z = p[1]; a.yaw = p[2] || 0; a.zone = P.zone; a.path = null; } }
 function enterBunker() {
   if (S.phase !== 'scramble') return;
-  AU.bang(.4); P.zone = 'bunker'; P.x = 497; P.z = 1.2; P.yaw = -Math.PI / 2; P.pitch = 0;
+  openDoor('house'); AU.bang(.4); P.zone = 'bunker'; P.x = 497; P.z = 1.2; P.yaw = -Math.PI / 2; P.pitch = 0;
   toast('Sığınaktasın. Diğerlerini bekle... ya da kapıyı kapat.', 4);
 }
 function bunkerDoorLabel() {
@@ -224,7 +234,9 @@ function bunkerDoor() {
   if (S.phase === 'scramble') { if (S.count > 3) { if (isClient()) { csend({ t: 'act', a: 'shut' }); return; } S.count = .01; btoast((MYNAME || 'Biri') + ' kapıyı kilitledi.', 3); } return; }
   if (S.day < 5) { AU.geiger(1); toast('Dozimetre deli gibi tıkırdıyor. Radyoyu dinle, bekle.', 3); return; }
   if (S.phase !== 'day') return;
+  openDoor('bunker');
   fade(() => {
+    openDoor('out');
     P.zone = 'out'; P.x = 0; P.z = -4.6; P.yaw = Math.PI; P.pitch = 0;
     placeAllies([[-.6, -5.2], [.6, -5.2], [0, -5.6], [-.8, -4.4], [.8, -4.4]]);
     AU.bang(.6);
@@ -233,7 +245,9 @@ function bunkerDoor() {
   });
 }
 function toBunker() {
+  openDoor('out');
   fade(() => {
+    openDoor('bunker');
     P.zone = 'bunker'; P.x = 495.6; P.z = 0; P.yaw = -Math.PI / 2; P.pitch = 0; P.flOn = P.flOn && false; P.maskOn = false;
     for (const a of ALLY) if (a.alive) a.zone = 'bunker';
     placeAllies([[496, -3.2, Math.PI], [498.5, -3.2, Math.PI], [501, 3.2, 0], [496, 3.2, 0], [498.5, 3.2, 0]]);
@@ -482,7 +496,7 @@ function updateSiege(dt) {
   if (s.next <= 0 && s.wave < 4) {
     s.wave++; s.next = 32; const a0 = R() * TAU;
     const n = 4 + s.wave * 2;
-    for (let i = 0; i < n; i++) { const a = a0 + rr(-.7, .7), d = rr(48, 60); const m = spawnMon(i % 4 === 0 ? 'crawler' : i % 5 === 1 ? 'screamer' : 'stalker', Math.sin(a) * d, Math.cos(a) * d); if (m) { m.state = 'invest'; m.tx = rr(-4, 4); m.tz = rr(-2, 8); } }
+    for (let i = 0; i < n; i++) { const a = a0 + rr(-.7, .7), d = rr(48, 60); const m = spawnMon(i === 0 && s.wave >= 3 ? 'brute' : i % 4 === 0 ? 'crawler' : i % 5 === 1 ? 'screamer' : 'stalker', Math.sin(a) * d, Math.cos(a) * d); if (m) { m.state = 'invest'; m.tx = rr(-4, 4); m.tz = rr(-2, 8); } }
     AU.roar(.4); btoast('Dalga ' + s.wave + ' / 4', 2);
   }
   if (R() < dt * .3) noise(rr(-3, 3), rr(-4, 4), 60, null);

@@ -1,216 +1,224 @@
-/* ================= CHARACTER RIGS ================= */
-const RIG = {};
-function rigHuman(skin, shirt, pants, hair, opts) {
-  opts = opts || {};
-  const r = { hipsY: .95, headY: .64, sh: .27, shY: .56, ua: .32, ul: .46, lw: .11 };
-  r.torso = mkf(g => {
-    box(g, null, 0, .3, 0, .42, .62, .24, shirt); box(g, null, 0, .58, 0, .46, .1, .26, shade(shirt, .9));
-    box(g, null, 0, .02, 0, .4, .1, .23, pants);
-    if (opts.vest) { box(g, null, 0, .33, 0, .45, .45, .28, opts.vest); for (let i = 0; i < 3; i++) box(g, null, -.12 + i * .12, .25, -.15, .09, .12, .05, shade(opts.vest, .7)); }
-    if (opts.pack) { box(g, null, 0, .35, .19, .34, .42, .16, opts.pack); box(g, null, 0, .58, .2, .3, .06, .14, shade(opts.pack, .8)); }
-  });
-  r.head = mkf(g => {
-    cyl(g, null, 0, 0, 0, .055, .055, .08, 6, skin);
-    sph(g, null, 0, .15, 0, .105, .125, .115, 9, 7, skin);
-    sph(g, null, 0, .2, .015, .112, .09, .12, 9, 5, hair);
-    box(g, null, -.04, .16, -.1, .025, .012, .01, C('#1a1412')); box(g, null, .04, .16, -.1, .025, .012, .01, C('#1a1412'));
-    box(g, null, 0, .13, -.115, .02, .04, .02, shade(skin, .92));
-    if (opts.helmet) sph(g, null, 0, .2, 0, .13, .1, .135, 9, 5, opts.helmet);
-    if (opts.mask) { sph(g, null, 0, .1, -.07, .08, .07, .06, 7, 5, C('#262a26')); M4.trs(TM, 0, .06, -.12, 1.2, 0, 0, 1); cyl(g, TM, 0, 0, 0, .035, .035, .05, 7, C('#4a5240')); }
-  });
-  r.uarm = mkf(g => box(g, null, 0, -.16, 0, .11, .34, .11, shirt));
-  r.larm = mkf(g => { box(g, null, 0, -.14, 0, .095, .28, .095, shade(shirt, .93)); box(g, null, 0, -.31, -.01, .08, .1, .06, skin); });
-  r.uleg = mkf(g => box(g, null, 0, -.23, 0, .15, .47, .16, pants));
-  r.lleg = mkf(g => { box(g, null, 0, -.22, 0, .13, .46, .14, shade(pants, .92)); box(g, null, 0, -.47, -.05, .13, .08, .25, C('#1d1a17')); });
-  return r;
-}
-function rigMonster(kind) {
-  const skin = kind === 'crawler' ? C('#8f8576') : kind === 'screamer' ? C('#a39478') : kind === 'boss' ? C('#7d7266') : C('#9c8f84');
-  const rot = C('#5a1a14'), dark = C('#2b1d18');
-  const r = kind === 'crawler' ? { hipsY: .55, headY: .62, sh: .2, shY: .55, ua: .36, ul: .3, lean: -1.3 }
-    : kind === 'screamer' ? { hipsY: 1.02, headY: .66, sh: .3, shY: .56, ua: .4, ul: .5, lean: -.35 }
-      : { hipsY: 1.3, headY: .86, sh: .25, shY: .78, ua: .6, ul: .64, lean: -.68 };
-  const tl = r.headY;
-  r.torso = mkf(g => {
-    const w = kind === 'screamer' ? .5 : .34;
-    box(g, null, 0, tl * .5, 0, w, tl * .95, .22, skin);
-    for (let i = 0; i < 5; i++) { box(g, null, 0, tl * (.45 + i * .09), -.11, w * .9, .03, .02, shade(skin, .55)); }
-    for (let i = 0; i < 7; i++) sph(g, null, rr(-w / 2, w / 2), tl * rr(.1, .9), rr(-.12, .12), rr(.03, .08), rr(.03, .08), .03, 5, 4, R() < .5 ? rot : dark);
-    for (let i = 0; i < 5; i++) box(g, null, 0, tl * (.15 + i * .17), .115, .05, .07, .05, shade(skin, .7));
-    if (kind === 'screamer') for (let i = 0; i < 6; i++) sph(g, null, rr(-.2, .2), tl * rr(.3, .9), rr(-.13, .13), .06, .06, .06, 6, 4, C('#d8c35a'), .5);
-    box(g, null, 0, 0, 0, w * .9, .12, .2, shade(skin, .7));
-  });
-  r.head = mkf(g => {
-    const hs = kind === 'screamer' ? 1.5 : 1;
-    cyl(g, null, 0, 0, 0, .05, .045, .1, 6, skin);
-    sph(g, null, 0, .16 * hs, 0, .11 * hs, .17 * hs, .13 * hs, 9, 7, skin);
-    // empty eye sockets (stitched dark), no eyes
-    box(g, null, -.045 * hs, .2 * hs, -.115 * hs, .05, .02, .02, C('#140c0a')); box(g, null, .045 * hs, .2 * hs, -.115 * hs, .05, .02, .02, C('#140c0a'));
-    // gaping mouth
-    box(g, null, 0, .07 * hs, -.1 * hs, .14 * hs, .12 * hs, .06, C('#7a0a06'), 1.4);
-    for (let i = 0; i < 6; i++) { box(g, null, -.06 * hs + i * .024 * hs, .12 * hs, -.13 * hs, .012, .04, .012, C('#d8d0b0')); box(g, null, -.06 * hs + i * .024 * hs, .02 * hs, -.13 * hs, .012, .04, .012, C('#d8d0b0')); }
-    for (let i = 0; i < 5; i++) box(g, null, rr(-.08, .08), rr(.1, .3), rr(-.05, .1), .01, rr(.05, .12), .01, rot);
-  });
-  r.uarm = mkf(g => { box(g, null, 0, -r.ua / 2, 0, .08, r.ua, .08, skin); sph(g, null, 0, -r.ua * .4, 0, .06, .08, .06, 5, 4, rot); });
-  r.larm = mkf(g => { box(g, null, 0, -r.ua * .5, 0, .065, r.ua, .065, shade(skin, .92)); for (let i = 0; i < 4; i++) { M4.trs(TM, -.03 + i * .02, -r.ua - .02, 0, -.3, 0, 0, 1); box(g, TM, 0, -.07, 0, .012, .16, .012, C('#2a221c')); } });
-  r.uleg = mkf(g => box(g, null, 0, -r.ul / 2, 0, .11, r.ul, .12, shade(skin, .9)));
-  r.lleg = mkf(g => { box(g, null, 0, -r.ul / 2, 0, .09, r.ul, .1, shade(skin, .85)); box(g, null, 0, -r.ul, -.06, .1, .05, .22, shade(skin, .7)); });
-  if (kind === 'boss') {
-    r.sacs = [[0, .55, -.14], [-.13, .42, .14], [.13, .42, .14]];
-    r.sac = mkf(g => sph(g, null, 0, 0, 0, .09, .1, .07, 8, 6, C('#7aff4a'), 2.2));
-  }
-  return r;
-}
-function buildRigs() {
-  const F = [
-    ['Kerem', C('#c99a78'), C('#3a4a6a'), C('#2e2e33'), C('#2a1a10'), { pack: C('#5a4a2a') }],
-    ['Selin', C('#e0b598'), C('#7a2a3a'), C('#252528'), C('#5a2a14'), {}],
-    ['Burak', C('#b88866'), C('#4a5a3a'), C('#3a3328'), C('#111'), { pack: C('#3a3a3a') }],
-    ['Deniz', C('#d8a888'), C('#2a5a6a'), C('#2a2a2a'), C('#8a6a3a'), {}],
-    ['Mert', C('#a87858'), C('#5a5a5a'), C('#2a2522'), C('#1a1410'), { pack: C('#6a3a2a') }],
-  ];
-  RIG.friends = F.map(f => Object.assign(rigHuman(f[1], f[2], f[3], f[4], f[5]), { name: f[0] }));
-  RIG.players = [
-    rigHuman(C('#d0a080'), C('#c8a02a'), C('#2a2a30'), C('#1a1410'), { pack: C('#3a3a2a') }),
-    rigHuman(C('#b98a68'), C('#2a7a8a'), C('#33302a'), C('#2a1a10'), { pack: C('#5a2a2a') }),
-    rigHuman(C('#e2b496'), C('#8a3a7a'), C('#2a2a2a'), C('#6a3a1a'), {}),
-    rigHuman(C('#a8785a'), C('#d8d0c0'), C('#3a3a40'), C('#111'), { pack: C('#2a4a2a') }),
-    rigHuman(C('#c89878'), C('#c85a2a'), C('#2a2522'), C('#3a2a1a'), {}),
-    rigHuman(C('#d8a888'), C('#3a3a8a'), C('#2a2a2a'), C('#8a7a3a'), { pack: C('#4a3a2a') })];
-  RIG.soldier = rigHuman(C('#c09070'), C('#4a5238'), C('#3e4430'), C('#222'), { vest: C('#2e3326'), helmet: C('#3a4030'), mask: 1 });
-  RIG.trader = rigHuman(C('#b08060'), C('#6a5a48'), C('#2f2a25'), C('#4a4a4a'), { vest: C('#5a3a22') });
-  RIG.doctor = rigHuman(C('#e0b090'), C('#d8d8d0'), C('#3a3a40'), C('#222'), {});
-  RIG.stalker = rigMonster('stalker'); RIG.crawler = rigMonster('crawler'); RIG.screamer = rigMonster('screamer'); RIG.boss = rigMonster('boss');
-}
-const _m = [M4.n(), M4.n(), M4.n(), M4.n(), M4.n(), M4.n()], _w = M4.n();
-// pose: {lean, twist, hx,hy,hz, aL,aLz,fL,aR,aRz,fR, lL,kL,lR,kR, rx}
-function drawRig(r, x, y, z, yaw, p, s, tint, ea) {
-  s = s || 1;
-  const root = M4.trs(_m[0], x, y, z, p.rx || 0, yaw, p.rz || 0, s);
-  const hips = M4.mul(_m[1], root, M4.trs(_w, 0, r.hipsY, 0, 0, 0, 0, 1));
-  const torso = M4.mul(_m[2], hips, M4.trs(_w, 0, 0, 0, (r.lean || 0) + (p.lean || 0), p.twist || 0, 0, 1));
-  draw(r.torso, torso, tint, ea);
-  draw(r.head, M4.mul(_m[3], torso, M4.trs(_w, 0, r.headY, 0, p.hx || 0, p.hy || 0, p.hz || 0, 1)), tint, ea);
-  if (r.sacs && p.sacs) for (let i = 0; i < 3; i++) if (p.sacs[i] > 0) { const q = r.sacs[i]; draw(r.sac, M4.mul(_m[3], torso, M4.trs(_w, q[0], q[1], q[2], 0, 0, 0, 1 + Math.sin(T * 6 + i) * .12)), null, .5 + Math.sin(T * 5 + i) * .4); }
-  for (const sd of [-1, 1]) {
-    const a = sd < 0 ? p.aL : p.aR, az = sd < 0 ? p.aLz : p.aRz, f = sd < 0 ? p.fL : p.fR;
-    const ua = M4.mul(_m[4], torso, M4.trs(_w, sd * r.sh, r.shY, 0, a || 0, 0, sd * ((az || 0) + .08), 1));
-    draw(r.uarm, ua, tint, ea);
-    draw(r.larm, M4.mul(_m[5], ua, M4.trs(_w, 0, -r.ua, 0, f || 0, 0, 0, 1)), tint, ea);
-    const l = sd < 0 ? p.lL : p.lR, k = sd < 0 ? p.kL : p.kR;
-    const ul = M4.mul(_m[4], hips, M4.trs(_w, sd * .1, 0, 0, l || 0, 0, sd * .03, 1));
-    draw(r.uleg, ul, tint, ea);
-    draw(r.lleg, M4.mul(_m[5], ul, M4.trs(_w, 0, -r.ul, 0, k || 0, 0, 0, 1)), tint, ea);
-  }
-}
-// world position of a point in torso space
-function rigPoint(r, x, z, yaw, s, lx, ly, lz, extraLean) {
-  const a = (r.lean || 0) + (extraLean || 0), ca = Math.cos(a), sa = Math.sin(a);
-  const y2 = ly * ca - lz * sa, z2 = ly * sa + lz * ca;
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
-  return [x + (cy * lx + sy * z2) * s, (r.hipsY + y2) * s, z + (-sy * lx + cy * z2) * s];
-}
-const POSE = {};
-function poseWalk(o, ph, amp, armAmp) {
-  const s = Math.sin(ph), c = Math.cos(ph);
-  o.lL = s * amp; o.lR = -s * amp; o.kL = -Math.max(0, -c) * amp * 1.3 - .05; o.kR = -Math.max(0, c) * amp * 1.3 - .05;
-  o.aL = -s * armAmp; o.aR = s * armAmp; o.fL = .25 + Math.max(0, s) * .3; o.fR = .25 + Math.max(0, -s) * .3;
-  return o;
+/* ================= SKINNED CHARACTERS (glTF + skeletal animation) ================= */
+const MODELS = {};
+async function loadModels(prog) {
+  const L = new GLTFLoader(), done = {};
+  const load = (u, k) => new Promise((res, rej) => L.load(u, res, ev => { done[k] = ev.total ? ev.loaded / ev.total : .5; prog && prog((done.s || 0) * .4 + (done.m || 0) * .6); }, rej));
+  const [S, M] = await Promise.all([load('assets/Soldier.glb', 's'), load('assets/Michelle.glb', 'm')]);
+  const restOf = gl => { const m = {}; gl.scene.traverse(o => { if (o.isBone) m[o.name] = o.quaternion.clone(); }); return m; };
+  const RS = restOf(S), RM = restOf(M);
+  const get = n => S.animations.find(a => a.name === n);
+  const clean = c => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter(t => t.name.endsWith('.quaternion') || t.name === 'mixamorigHips.position'));
+  const retarget = c => {
+    const tracks = [], q = new THREE.Quaternion();
+    for (const t of c.tracks) {
+      const [bone, prop] = t.name.split('.'); if (prop !== 'quaternion' || !RS[bone] || !RM[bone]) continue;
+      const inv = RS[bone].clone().invert(), dr = RM[bone], v = t.values.slice();
+      for (let i = 0; i < v.length; i += 4) { q.set(v[i], v[i + 1], v[i + 2], v[i + 3]).premultiply(inv).premultiply(dr); v[i] = q.x; v[i + 1] = q.y; v[i + 2] = q.z; v[i + 3] = q.w; }
+      tracks.push(new THREE.QuaternionKeyframeTrack(t.name, t.times, v));
+    }
+    return new THREE.AnimationClip(c.name, c.duration, tracks);
+  };
+  const prep = (scene) => { scene.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); } }); };
+  prep(S.scene); prep(M.scene);
+  MODELS.soldier = { scene: S.scene, yawFix: 0, clips: { idle: clean(get('Idle')), walk: clean(get('Walk')), run: clean(get('Run')) }, walkSpd: 1.45, runSpd: 4.4 };
+  MODELS.michelle = { scene: M.scene, yawFix: Math.PI, clips: { idle: retarget(get('Idle')), walk: retarget(get('Walk')), run: retarget(get('Run')) }, walkSpd: 1.35, runSpd: 4.2 };
 }
 
-/* ================= VIEWMODELS ================= */
-const VM = {};
-function buildVM() {
-  const sleeve = C('#2e3338'), skin = C('#c49a7a'), glove = C('#3a3530');
-  const arm = (g, hx, hy, hz, ex, ey, ez) => { // forearm from elbow to hand
-    const dx = hx - ex, dy = hy - ey, dz = hz - ez, L = Math.hypot(dx, dy, dz);
-    const yaw = Math.atan2(-dx, -dz), pit = Math.asin(dy / L);
-    M4.trs(TM, (hx + ex) / 2, (hy + ey) / 2, (hz + ez) / 2, pit, yaw, 0, 1);
-    box(g, TM, 0, 0, 0, .07, .07, L, sleeve);
-    box(g, null, hx, hy, hz, .055, .065, .085, skin); box(g, null, hx, hy - .02, hz - .045, .05, .025, .02, shade(skin, .85));
+// descriptors (kept small so the network layer can reference them by index)
+const RIG = {};
+function buildRigs() {
+  RIG.friends = [
+    { name: 'Kerem', model: 'soldier', tint: 0xffffff }, { name: 'Selin', model: 'michelle', tint: 0xffffff },
+    { name: 'Burak', model: 'soldier', tint: 0x9fae86 }, { name: 'Deniz', model: 'michelle', tint: 0xc8d4ff }, { name: 'Mert', model: 'soldier', tint: 0x8c8c99 }];
+  RIG.players = [{ model: 'soldier', tint: 0xe8cf8a }, { model: 'michelle', tint: 0xffd0c0 }, { model: 'soldier', tint: 0x8ab8c8 }, { model: 'michelle', tint: 0xd0ffd0 }, { model: 'soldier', tint: 0xd09a8a }, { model: 'soldier', tint: 0xb0b0ff }];
+  RIG.soldier = { name: 'Asker', model: 'soldier', tint: 0x6f7d5a, gun: 'rifle' };
+  RIG.trader = { model: 'soldier', tint: 0xb08a66 }; RIG.doctor = { model: 'michelle', tint: 0xffffff };
+  RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
+  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
+}
+
+/* ---------- mutant skin shader ---------- */
+const MUT_GLSL = `
+float mh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float mnoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+float a=mix(mix(mh3(i),mh3(i+vec3(1,0,0)),f.x),mix(mh3(i+vec3(0,1,0)),mh3(i+vec3(1,1,0)),f.x),f.y);
+float b=mix(mix(mh3(i+vec3(0,0,1)),mh3(i+vec3(1,0,1)),f.x),mix(mh3(i+vec3(0,1,1)),mh3(i+vec3(1,1,1)),f.x),f.y);return mix(a,b,f.z);}`;
+function mutantMat(src, kind, ns) {
+  const m = src.clone();
+  m.userData.blood = { value: .15 };
+  const tone = kind === 'boss' ? [.46, .43, .38] : kind === 'brute' ? [.55, .49, .44] : kind === 'crawler' ? [.62, .6, .55] : [.66, .63, .58];
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uBlood = m.userData.blood; sh.uniforms.uNS = { value: ns }; sh.uniforms.uTone = { value: new THREE.Vector3(...tone) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;\nuniform float uBlood;\nuniform float uNS;\nuniform vec3 uTone;\n' + MUT_GLSL)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 mp = vBP * uNS;
+        float n1 = mnoise(mp * 3.0), n2 = mnoise(mp * 11.0 + 3.1), n3 = mnoise(mp * 1.7 + 7.0), n4 = mnoise(mp * 5.3 + 11.0);
+        float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+        vec3 skin = mix(uTone, uTone * vec3(.85, .95, .82), n1) * (.45 + lum * 1.1);
+        float vein = 1.0 - smoothstep(.0, .05, abs(n2 - .5));
+        skin = mix(skin, vec3(.25, .09, .14), vein * .6);
+        skin = mix(skin, vec3(.2, .15, .1), smoothstep(.56, .78, n3) * .55);
+        float bl = smoothstep(.66 - uBlood * .45, .74 - uBlood * .45, n4);
+        skin = mix(skin, vec3(.22, .01, .01), bl * .95);
+        diffuseColor.rgb = skin;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(roughnessFactor, .45, 1.0), .18, bl);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = 0.0;');
   };
-  VM.fist = mkf(g => { arm(g, .21, -.29, -.42, .3, -.5, -.08); arm(g, -.21, -.29, -.42, -.3, -.5, -.08); });
-  VM.axe = mkf(g => {
-    arm(g, .24, -.28, -.42, .34, -.45, -.05);
-    M4.trs(TM, .24, -.28, -.42, .35, 0, .15, 1); cyl(g, TM, 0, -.08, 0, .016, .016, .62, 6, C('#7a5432'));
-    box(g, TM, .05, .46, 0, .14, .1, .022, C('#8d9091')); box(g, TM, .13, .46, 0, .03, .14, .02, C('#b9bcbd'));
-  });
-  VM.pistol = mkf(g => {
-    arm(g, .17, -.21, -.38, .3, -.42, -.05); arm(g, .12, -.22, -.39, -.15, -.45, -.08);
-    box(g, null, .16, -.14, -.48, .035, .05, .2, C('#1d1d1f')); box(g, null, .16, -.115, -.48, .028, .02, .19, C('#2a2a2c'));
-    M4.trs(TM, .16, -.19, -.4, .25, 0, 0, 1); box(g, TM, 0, 0, 0, .03, .1, .045, C('#2a2523'));
-    box(g, null, .16, -.105, -.57, .006, .012, .006, C('#ff4a3a'), 1);
-  });
-  VM.shotgun = mkf(g => {
-    box(g, null, .14, -.15, -.6, .045, .05, .8, C('#1f1f20')); box(g, null, .14, -.185, -.55, .04, .03, .6, C('#2a2a2a'));
-    box(g, null, .14, -.19, -.66, .06, .06, .2, C('#5a3a20'));
-    box(g, null, .14, -.18, -.18, .05, .08, .28, C('#6b4423')); M4.trs(TM, .14, -.22, -.08, -.3, 0, 0, 1); box(g, TM, 0, 0, 0, .05, .1, .2, C('#6b4423'));
-    arm(g, .15, -.21, -.24, .3, -.44, .05); arm(g, .12, -.22, -.66, -.12, -.46, -.25);
-  });
-  VM.rifle = mkf(g => {
-    box(g, null, .13, -.14, -.5, .05, .07, .5, C('#262826')); box(g, null, .13, -.135, -.86, .018, .018, .3, C('#151515'));
-    box(g, null, .13, -.09, -.45, .03, .03, .2, C('#151515'));
-    M4.trs(TM, .13, -.24, -.48, .25, 0, 0, 1); box(g, TM, 0, 0, 0, .035, .16, .07, C('#3a2a1a'));
-    box(g, null, .13, -.17, -.66, .065, .06, .22, C('#4a3a26'));
-    box(g, null, .13, -.17, -.15, .045, .08, .25, C('#4a3a26'));
-    arm(g, .14, -.2, -.33, .3, -.44, .02); arm(g, .12, -.21, -.66, -.12, -.46, -.25);
-  });
-  VM.flash = mkf(g => { arm(g, -.2, -.26, -.45, -.33, -.45, -.08); M4.trs(TM, -.2, -.22, -.47, -Math.PI / 2, 0, 0, 1); cyl(g, TM, 0, 0, 0, .022, .022, .16, 8, C('#222')); cyl(g, TM, 0, .16, 0, .022, .034, .04, 8, C('#333')); cyl(g, TM, 0, .2, 0, .03, .03, .004, 8, C('#fff8dd'), 3); });
-  VM.muzzle = mkf(g => sph(g, null, 0, 0, 0, .05, .05, .12, 6, 4, C('#ffd27a'), 6));
-  VM.face = mkf(g => {
-    const sk = C('#c2beb0');
-    sph(g, null, 0, 0, 0, .16, .22, .14, 12, 9, sk);
-    for (let i = 0; i < 14; i++) box(g, null, rr(-.12, .12), rr(-.15, .18), rr(-.12, -.05), .006, rr(.04, .1), .006, C('#6a2a2a'));
-    box(g, null, -.06, .07, -.135, .06, .02, .02, C('#120a08')); box(g, null, .06, .07, -.135, .06, .02, .02, C('#120a08'));
-    box(g, null, 0, -.08, -.12, .18, .16, .04, C('#8a0806'), 2.5);
-    for (let i = 0; i < 9; i++) { box(g, null, -.08 + i * .02, -.01, -.145, .01, .05, .01, C('#e0d8b8')); box(g, null, -.08 + i * .02, -.15, -.145, .01, .05, .01, C('#e0d8b8')); }
-    for (const s of [-1, 1]) { M4.trs(TM, s * .14, -.1, -.1, 0, 0, s * .4, 1); box(g, TM, 0, 0, 0, .04, .2, .04, sk); }
-  });
-  // vehicles
-  VM.pickup = mkf(g => {
-    const b = C('#8a3a2a');
-    box(g, null, 0, .75, 0, 1.9, .6, 4.6, b); box(g, null, 0, 1.35, .3, 1.8, .7, 1.6, b);
-    box(g, null, 0, 1.4, -.5, 1.7, .55, .04, C('#16191c')); box(g, null, 0, 1.4, 1.1, 1.7, .5, .04, C('#16191c'));
-    for (const s of [-1, 1]) box(g, null, s * .9, 1.4, .3, .04, .5, 1.4, C('#16191c'));
-    box(g, null, 0, .9, 1.9, 1.9, .3, 1.4, shade(b, .8));
-    for (const s of [-1, 1]) box(g, null, s * .7, .82, -2.31, .35, .15, .02, C('#fff6d0'), 3);
-    box(g, null, 0, .55, -2.32, 1.95, .2, .1, C('#999'));
-    box(g, null, -.4, 1.05, -.35, .6, .15, .4, C('#222'));
-    M4.trs(TM, -.4, 1.2, -.2, -.9, 0, 0, 1); cyl(g, TM, 0, 0, 0, .17, .17, .03, 12, C('#111'));
-    for (const [dx, dz] of [[-.95, -1.4], [.95, -1.4], [-.95, 1.4], [.95, 1.4]]) { M4.trs(TM, dx, .4, dz, 0, 0, Math.PI / 2, 1); cyl(g, TM, 0, -.14, 0, .4, .4, .28, 10, C('#151515')); }
-  });
-  VM.armored = mkf(g => {
-    const b = C('#3e4a32');
-    box(g, null, 0, 1, 0, 2.3, 1.1, 5.2, b); box(g, null, 0, 1.9, .4, 2.1, .9, 2.8, b);
-    for (let i = 0; i < 6; i++) box(g, null, 0, .9, -2.2 + i * .9, 2.36, .2, .7, shade(b, .8));
-    box(g, null, 0, 1.95, -1, 1.6, .18, .04, C('#0a0a0a')); for (const s of [-1, 1]) box(g, null, s * 1.06, 1.95, .2, .04, .16, 1.2, C('#0a0a0a'));
-    for (const s of [-1, 1]) box(g, null, s * .8, 1, -2.62, .3, .15, .02, C('#fff6d0'), 3);
-    box(g, null, 0, .55, -2.7, 2.3, .4, .3, C('#2a2a2a'));
-    box(g, null, -.45, 1.5, -.7, .6, .15, .4, C('#222'));
-    M4.trs(TM, -.45, 1.65, -.55, -.9, 0, 0, 1); cyl(g, TM, 0, 0, 0, .17, .17, .03, 12, C('#111'));
-    cyl(g, null, 0, 2.35, .6, .4, .35, .3, 10, shade(b, .9)); box(g, null, 0, 2.5, -.1, .1, .1, 1.2, C('#1a1a1a'));
-    for (const [dx, dz] of [[-1.1, -1.7], [1.1, -1.7], [-1.1, 0], [1.1, 0], [-1.1, 1.7], [1.1, 1.7]]) { M4.trs(TM, dx, .5, dz, 0, 0, Math.PI / 2, 1); cyl(g, TM, 0, -.17, 0, .5, .5, .34, 10, C('#141414')); }
-  });
-  const interior = (b, hy, armored) => mkf(g => {
-    const k = armored ? 1.25 : 1, y = armored ? .45 : 0;
-    box(g, null, 0, .95 + y, -1.75 * k, 1.9 * k, .35, 1.5, b);
-    box(g, null, 0, 1.08 + y, -.62 * k, 1.75 * k, .22, .35, C('#1c1c1e'));
-    box(g, null, -.2, 1.2 + y, -.6 * k, .5, .03, .2, C('#3a3a3a'));
-    M4.trs(TM, -.42, 1.24 + y, -.42 * k, -1.05, 0, 0, 1); cyl(g, TM, 0, 0, 0, .19, .19, .025, 14, C('#111'), 0, false); cyl(g, TM, 0, 0, 0, .03, .03, .05, 6, C('#222'));
-    for (const s of [-1, 1]) { M4.trs(TM, s * .88 * k, 1.45 + y, -.55 * k, .45, 0, 0, 1); box(g, TM, 0, 0, 0, .07, .62, .07, shade(b, .6)); box(g, null, s * .93 * k, .95 + y, .2, .06, .55, 1.6, shade(b, .8)); box(g, null, s * .9 * k, 1.45 + y, .9, .06, .6, .08, shade(b, .6)); }
-    box(g, null, 0, 1.78 + y, .25, 1.8 * k, .05, 1.35, shade(b, .5));
-    box(g, null, 0, 1.45 + y, .95, 1.8 * k, .5, .05, C('#16191c'));
-    if (armored) { box(g, null, 0, 1.55 + y, -.75 * k, 1.9 * k, .22, .06, shade(b, .7)); box(g, null, 0, 2.05 + y, -.75 * k, 1.9 * k, .25, .06, shade(b, .7)); }
-    box(g, null, 0, .9 + y, 2, 1.9 * k, .3, 1.8, shade(b, .8));
-  });
-  VM.pickupIn = interior(C('#8a3a2a'), 0, false); VM.armoredIn = interior(C('#3e4a32'), 0, true);
-  VM.heli = mkf(g => {
-    const b = C('#3d4636');
-    sph(g, null, 0, 2, 0, 1.7, 1.6, 3.4, 12, 8, b); box(g, null, 0, 2.4, 5.5, .5, .5, 6, b); box(g, null, 0, 3.6, 8.3, .2, 2, 1, b);
-    sph(g, null, 0, 2.4, -2.4, 1.2, .9, 1.3, 10, 6, C('#7aa0b0'), .3);
-    for (const s of [-1, 1]) { box(g, null, s * 1.3, .3, 0, .12, .12, 4.5, C('#222')); box(g, null, s * 1.3, .9, -1, .1, 1.2, .1, C('#222')); box(g, null, s * 1.3, .9, 1, .1, 1.2, .1, C('#222')); }
-    cyl(g, null, 0, 3.5, 0, .25, .2, .6, 8, C('#222'));
-    box(g, null, 0, 1.2, 3.3, .3, .2, .3, C('#ff2a2a'), 3);
-  });
-  VM.rotor = mkf(g => { box(g, null, 0, 0, 0, 13, .06, .4, C('#1a1a1a')); box(g, null, 0, 0, 0, .4, .06, 13, C('#1a1a1a')); });
+  m.customProgramCacheKey = () => 'mut' + m.type;
+  return m;
+}
+
+/* ---------- bone helpers ---------- */
+const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _qi = new THREE.Quaternion();
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function worldRot(bone, qw) { bone.parent.getWorldQuaternion(_q2); _q3.copy(_q2).invert().multiply(qw).multiply(_q2); bone.quaternion.premultiply(_q3); bone.updateMatrixWorld(true); }
+function rotBone(bone, axis, ang) { if (!bone || !ang) return; _q1.setFromAxisAngle(axis, ang); worldRot(bone, _q1); }
+function pointBone(bone, child, dir, w) {
+  if (!bone || !child || w <= 0) return;
+  bone.getWorldPosition(_va); child.getWorldPosition(_vb); _vb.sub(_va); const l = _vb.length(); if (l < 1e-5) return; _vb.divideScalar(l);
+  _q1.setFromUnitVectors(_vb, dir); if (w < 1) _q1.slerp(_qi.identity(), 1 - w); worldRot(bone, _q1);
+}
+
+class Char {
+  constructor(desc) {
+    const M = MODELS[desc.model];
+    this.desc = desc; this.mut = desc.mut || null;
+    this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
+    this.model = SkeletonUtils.clone(M.scene); this.model.rotation.y = M.yawFix;
+    this.root.add(this.model); this.sc = desc.scale || 1; this.root.scale.setScalar(this.sc);
+    this.mats = []; this.B = {};
+    this.model.traverse(o => {
+      if (o.isBone) this.B[o.name.replace('mixamorig', '')] = o;
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        if (this.mut) {
+          if (/visor/i.test(o.name)) { o.material = new THREE.MeshStandardMaterial({ color: 0x0b0a0a, roughness: .25, metalness: .4 }); }
+          else { const bb = o.geometry.boundingBox, h = bb ? bb.max.y - bb.min.y : 1.8; o.material = mutantMat(o.material, this.mut, 1.8 / Math.max(.5, h)); this.mats.push(o.material); }
+        } else { o.material = o.material.clone(); if (desc.tint != null) o.material.color.setHex(desc.tint); }
+      }
+    });
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.A = {}; for (const k of ['idle', 'walk', 'run']) { const a = this.mixer.clipAction(M.clips[k]); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); a.time = Math.random() * M.clips[k].duration; this.A[k] = a; }
+    this.walkSpd = M.walkSpd; this.runSpd = M.runSpd;
+    const B = this.B;
+    if (this.mut === 'stalker') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.2; B[s + 'ForeArm'].scale.y = 1.15; } B.Neck.scale.y = 1.4; B.Spine2.scale.x = .88; }
+    if (this.mut === 'crawler') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.25; B[s + 'ForeArm'].scale.y = 1.2; } B.Neck.scale.y = 1.3; }
+    if (this.mut === 'screamer') { B.Head.scale.setScalar(1.3); B.Spine1.scale.set(1.25, 1, 1.25); }
+    if (this.mut === 'brute') { B.Spine2.scale.set(1.3, 1.05, 1.35); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.3, 1.1, 1.3); B[s + 'ForeArm'].scale.set(1.2, 1.15, 1.2); } B.Head.scale.setScalar(.8); }
+    if (this.mut === 'boss') {
+      B.Spine.scale.y = 1.15; B.Head.scale.setScalar(.85); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.15, 1.3, 1.15); B[s + 'ForeArm'].scale.y = 1.25; }
+      this.sacs = [];
+      const sacMat = new THREE.MeshStandardMaterial({ color: 0x5aff3a, emissive: 0x3aff1a, emissiveIntensity: 2.4, roughness: .3 });
+      for (const [x, y, z] of [[0, 18, 14], [-13, 12, -16], [13, 12, -16]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), sacMat.clone()); s.position.set(x, y, z); B.Spine2.add(s); this.sacs.push(s); }
+    }
+    this.gun = null; this.t = Math.random() * 100; this.deadT = -1; this.lastUse = 0;
+    scene.add(this.root);
+  }
+  setGun(kind) {
+    if (this.gunKind === kind) return; this.gunKind = kind;
+    if (this.gun) { this.root.parent.remove(this.gun); this.gun = null; }
+    if (kind && GUN3[kind]) { this.gun = new THREE.Mesh(GUN3[kind], MATS.gunMetal); this.gun.castShadow = true; scene.add(this.gun); }
+  }
+  dispose() { scene.remove(this.root); if (this.gun) scene.remove(this.gun); for (const m of this.mats) m.dispose(); }
+  // s: {x,z,yaw,spd,crouch,aim,pitch,atk,dead,stun,blood,twitch}
+  update(dt, s) {
+    this.t += dt; const r = this.root, B = this.B, sc = this.sc;
+    r.visible = true; this.lastUse = T;
+    r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0);
+    if (s.dead != null && s.dead >= 0) {
+      if (this.deadT < 0) { this.deadT = 0; this.fallDir = Math.random() < .55 ? 1 : -1; this.fallSide = (Math.random() - .5) * .6; }
+      this.deadT += dt; const k = smooth(0, .7, this.deadT);
+      if (this.deadT < .8) this.mixer.update(dt * .5);
+      r.rotation.x = this.fallDir * 1.48 * k; r.rotation.z = this.fallSide * k; r.position.y = (s.y || 0) + .14 * sc * k;
+      if (this.gun) this.gun.visible = false;
+      return;
+    }
+    this.deadT = -1;
+    // locomotion weights
+    const sp = (s.spd || 0) / sc, wRun = smooth(2.6, 4.2, sp), wWalk = smooth(.15, 1.2, sp) * (1 - wRun), wIdle = Math.max(0, 1 - wRun - wWalk);
+    const slow = this.mut === 'brute' || this.mut === 'boss' ? .75 : 1;
+    this.A.idle.setEffectiveWeight(wIdle); this.A.walk.setEffectiveWeight(wWalk); this.A.run.setEffectiveWeight(wRun);
+    this.A.walk.timeScale = clamp(sp / this.walkSpd, .5, 1.8) * slow; this.A.run.timeScale = clamp(sp / this.runSpd, .7, 1.5) * slow;
+    this.A.idle.timeScale = this.mut ? 1.6 : 1;
+    this.mixer.update(dt);
+    this.model.position.y = 0;
+    r.updateMatrixWorld(true);
+    const yaw = s.yaw, right = _vc.set(Math.cos(yaw), 0, -Math.sin(yaw)).clone(), fwd = V3(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V3(0, 1, 0);
+    const t = this.t;
+    if (this.mut === 'crawler') this.poseCrawl(s, right, fwd, up);
+    else if (this.mut) {
+      const hunch = this.mut === 'stalker' ? .55 : this.mut === 'boss' ? .4 : this.mut === 'brute' ? .35 : .3;
+      rotBone(B.Spine, right, -hunch * .5); rotBone(B.Spine1, right, -hunch * .4); rotBone(B.Spine2, right, -hunch * .3); rotBone(B.Neck, right, hunch * .7);
+      const reach = s.atk != null ? 0 : (s.spd > 2 ? .55 : .2);
+      if (reach > 0) for (const sd of ['Left', 'Right']) { const d = fwd.clone().multiplyScalar(1).add(up.clone().multiplyScalar(-.25 + Math.sin(t * 7 + (sd === 'Left' ? 0 : 2)) * .1)).normalize(); pointBone(B[sd + 'Arm'], B[sd + 'ForeArm'], d, reach); }
+    }
+    if (s.atk != null) { // monster attack: raise and slash
+      const a = s.atk; const d = fwd.clone().multiplyScalar(.7).add(up.clone().multiplyScalar(1.3 - a * 2.4)).normalize();
+      for (const sd of ['Left', 'Right']) { pointBone(B[sd + 'Arm'], B[sd + 'ForeArm'], d, .95); pointBone(B[sd + 'ForeArm'], B[sd + 'Hand'], d, .8); }
+      rotBone(B.Spine1, right, -(1 - a) * .3);
+    }
+    if (s.crouch && !this.mut) {
+      this.model.position.y = -.33 / 1;
+      const dThigh = fwd.clone().multiplyScalar(.85).add(up.clone().multiplyScalar(-.55)).normalize(), dShin = fwd.clone().multiplyScalar(-.35).add(up.clone().multiplyScalar(-.94)).normalize();
+      for (const sd of ['Left', 'Right']) { pointBone(B[sd + 'UpLeg'], B[sd + 'Leg'], dThigh, .8); pointBone(B[sd + 'Leg'], B[sd + 'Foot'], dShin, .8); }
+      rotBone(B.Spine, right, -.25);
+    }
+    if (s.aim) {
+      const p = s.pitch || 0, aim = fwd.clone().multiplyScalar(Math.cos(p)).add(up.clone().multiplyScalar(Math.sin(p))).normalize();
+      const rd = aim.clone().add(right.clone().multiplyScalar(.12)).add(up.clone().multiplyScalar(-.18)).normalize(), ld = aim.clone().add(right.clone().multiplyScalar(.55)).add(up.clone().multiplyScalar(-.25)).normalize();
+      pointBone(B.RightArm, B.RightForeArm, rd, .9); pointBone(B.RightForeArm, B.RightHand, aim, .9);
+      pointBone(B.LeftArm, B.LeftForeArm, ld, .85); pointBone(B.LeftForeArm, B.LeftHand, aim.clone().add(right.clone().multiplyScalar(.4)).normalize(), .85);
+    }
+    if (!this.mut && s.pitch) { rotBone(B.Spine2, right, s.pitch * .35); rotBone(B.Neck, right, s.pitch * .45); }
+    if (s.stun > 0) rotBone(B.Spine1, right, s.stun * 2.2);
+    if (this.mut && B.Head) { // twitchy head
+      const tw = Math.sin(t * 13.1) * Math.sin(t * 3.7) * .18 + (Math.sin(t * 1.3) > .96 ? .5 : 0);
+      rotBone(B.Head, fwd, tw); rotBone(B.Head, up, Math.sin(t * 2.3) * (s.sniff ? .7 : .15));
+      if (s.sniff) rotBone(B.Neck, right, -.35);
+    }
+    if (this.mats.length && s.blood != null) for (const m of this.mats) m.userData.blood.value = s.blood;
+    if (this.sacs && s.sacs) this.sacs.forEach((o, i) => { o.visible = s.sacs[i] > 0; o.scale.setScalar(1 + Math.sin(t * 6 + i) * .12); o.material.emissiveIntensity = 1.8 + Math.sin(t * 5 + i) * .8; });
+    if (this.gun) {
+      const show = !!s.aim; this.gun.visible = show;
+      if (show) { B.RightHand.getWorldPosition(_va); this.gun.position.copy(_va); this.gun.rotation.set(s.pitch || 0, s.yaw, 0, 'YXZ'); }
+    }
+  }
+  poseCrawl(s, right, fwd, up) {
+    // hunched, almost on all fours: deep forward bend, arms clawing the ground
+    const B = this.B, t = this.t, ph = (s.ph || t * 2), mv = clamp((s.spd || 0) / 3, .2, 1);
+    this.model.position.y = -.32;
+    rotBone(B.Spine, right, -.75); rotBone(B.Spine1, right, -.45); rotBone(B.Spine2, right, -.25);
+    rotBone(B.Neck, right, .9); rotBone(B.Head, right, .45);
+    for (const [sd, o] of [['Left', 0], ['Right', Math.PI]]) {
+      const c = Math.sin(ph * 1.3 + o) * .5 * mv;
+      pointBone(B[sd + 'Arm'], B[sd + 'ForeArm'], up.clone().multiplyScalar(-.8).add(fwd.clone().multiplyScalar(.45 + c)).add(right.clone().multiplyScalar(sd === 'Left' ? -.3 : .3)).normalize(), .95);
+      pointBone(B[sd + 'ForeArm'], B[sd + 'Hand'], up.clone().multiplyScalar(-.9).add(fwd.clone().multiplyScalar(.35 + c * .4)).normalize(), .9);
+      pointBone(B[sd + 'UpLeg'], B[sd + 'Leg'], up.clone().multiplyScalar(-.55).add(fwd.clone().multiplyScalar(.75 - c * .6)).add(right.clone().multiplyScalar(sd === 'Left' ? -.2 : .2)).normalize(), .85);
+      pointBone(B[sd + 'Leg'], B[sd + 'Foot'], up.clone().multiplyScalar(-.85).add(fwd.clone().multiplyScalar(-.5)).normalize(), .85);
+    }
+  }
+  bonePos(name, out) { const b = this.B[name]; return b ? b.getWorldPosition(out || new THREE.Vector3()) : null; }
+}
+const CHARS = new Map();
+function charFor(ent, desc) { let c = ent._ch; if (!c || c.desc !== desc) { if (c) c.dispose(); c = new Char(desc); ent._ch = c; CHARS.set(ent, c); } return c; }
+function sweepChars() { for (const [e, c] of CHARS) { if (c.lastUse !== T) { c.root.visible = false; if (c.gun) c.gun.visible = false; if (T - c.lastUse > 20) { c.dispose(); CHARS.delete(e); e._ch = null; } } } }
+
+/* ================= GUN MESHES (3rd person, built from primitives) ================= */
+const GUN3 = {};
+function mergeGeos(list) {
+  // list of [geometry, matrix]; merge into one non-indexed geometry with normals
+  let n = 0; const parts = list.map(([g, m]) => { const q = g.index ? g.toNonIndexed() : g; q.applyMatrix4(m); n += q.attributes.position.count; return q; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+  parts.forEach((q, i) => { pos.set(q.attributes.position.array, o * 3); nor.set(q.attributes.normal.array, o * 3); const c = list[i][2] || [1, 1, 1]; for (let k = 0; k < q.attributes.position.count; k++) col.set(c, (o + k) * 3); o += q.attributes.position.count; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere(); return g;
+}
+const MX = (x, y, z, rx, ry, rz, sx, sy, sz) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), V3(sx || 1, sy || 1, sz || 1));
+function buildGuns() {
+  const BX = (w, h, d) => new THREE.BoxGeometry(w, h, d), CY = (r, l, s) => new THREE.CylinderGeometry(r, r, l, s || 10).rotateX(Math.PI / 2);
+  const dk = [.08, .08, .085], wd = [.32, .17, .08];
+  GUN3.pistol = mergeGeos([[BX(.03, .035, .18), MX(0, .02, -.06), dk], [BX(.028, .1, .04), MX(0, -.03, .01, .25), dk]]);
+  GUN3.rifle = mergeGeos([[BX(.045, .07, .32), MX(0, 0, -.12), dk], [CY(.011, .4), MX(0, .015, -.45), dk], [BX(.05, .055, .2), MX(0, 0, -.32), wd], [BX(.035, .14, .05), MX(0, -.09, -.1, -.3), [.35, .16, .06]], [BX(.04, .08, .25), MX(0, -.02, .14), wd]]);
+  GUN3.shotgun = mergeGeos([[BX(.05, .065, .22), MX(0, 0, -.08), dk], [CY(.012, .6), MX(0, .015, -.45), dk], [CY(.022, .18), MX(0, -.015, -.38), wd], [BX(.045, .09, .3), MX(0, -.03, .16), wd]]);
+  GUN3.axe = mergeGeos([[CY(.016, .7), MX(0, 0, -.2), wd], [BX(.02, .14, .1), MX(0, .04, -.55), [.6, .62, .64]]]);
 }

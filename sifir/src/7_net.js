@@ -90,7 +90,7 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
 function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? 1 : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
@@ -179,7 +179,7 @@ function onHostMsg(m) {
     for (const a of m.m) {
       let x = byId.get(a[0]);
       const type = MTYPES[a[1]];
-      if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
+      if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
       x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && (prevState === 'idle' || prevState === 'sniff')) { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (x.type === 'screamer') AU.screech(s[0] * 1.2, s[1]); else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
@@ -244,7 +244,7 @@ function onEvent(m) {
 function onRelay(pid, m) {
   if (!m) return; const r = RP.get(pid); if (!r || r.zone !== P.zone) return;
   const s = spat(r.x, r.z);
-  if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 7, 0); }
+  if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 14, 0, true); }
   else if (m.k === 'shout') { AU.tone('sawtooth', 220, 160, .5, .4 * s[0], s[1], .5, .03, 0, [6, 8]); say(r.name, 'HEEEEY!', 1.2); }
   else if (m.k === 'swing') AU.swing();
 }
@@ -281,17 +281,16 @@ function rpPose(r) {
 }
 
 /* ---------- name tags ---------- */
-const _v4 = new Float32Array(4);
+const _tv = new THREE.Vector3();
 function drawTags() {
   const box = $('tags'); if (!box) return;
   if (!NET.on || S.phase === 'menu') { if (box.innerHTML) box.innerHTML = ''; return; }
   let html = '';
   for (const r of RP.values()) {
     if (r.zone !== P.zone || r.car >= 0) continue;
-    const x = r.x, y = 2.05, z = r.z;
-    const cx = PV[0] * x + PV[4] * y + PV[8] * z + PV[12], cy = PV[1] * x + PV[5] * y + PV[9] * z + PV[13], cw = PV[3] * x + PV[7] * y + PV[11] * z + PV[15];
-    if (cw < .2) continue; const d = Math.hypot(x - P.x, z - P.z); if (d > 45) continue;
-    const sx = (cx / cw * .5 + .5) * innerWidth, sy = (1 - (cy / cw * .5 + .5)) * innerHeight;
+    const x = r.x, y = 2.05, z = r.z; const d = Math.hypot(x - P.x, z - P.z); if (d > 45) continue;
+    _tv.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); if (_tv.z > -.3) continue; _tv.applyMatrix4(camera.projectionMatrix);
+    const sx = (_tv.x * .5 + .5) * innerWidth, sy = (1 - (_tv.y * .5 + .5)) * innerHeight;
     html += `<div class="tag${r.alive ? '' : ' dead'}" style="transform:translate(${sx | 0}px,${sy | 0}px)">${r.talk || T - r.talkT < .4 ? '◉ ' : ''}${escH(r.name)}${r.alive ? '' : ' (baygın)'}</div>`;
   }
   if (box.innerHTML !== html) box.innerHTML = html;

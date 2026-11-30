@@ -35,9 +35,10 @@ const lerpA = (a, b, t) => { let d = ((b - a + Math.PI) % TAU + TAU) % TAU - Mat
 function canAct() { return S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege'; }
 function look() {
   const k = .0023 * SET.sens;
+  VMS.lmx = (VMS.lmx || 0) + INP.mx; VMS.lmy = (VMS.lmy || 0) + INP.my;
   if (P.car) { P.lookYaw = clamp(P.lookYaw - INP.mx * k, -2.2, 2.2); }
-  else if (S.phase !== 'intro' && S.phase !== 'dead') P.yaw -= INP.mx * k;
-  if (S.phase !== 'intro' && S.phase !== 'dead') P.pitch = clamp(P.pitch - INP.my * k, -1.45, 1.45);
+  else if (S.phase !== 'intro' && S.phase !== 'dead' && P.alive) P.yaw -= INP.mx * k;
+  if (S.phase !== 'intro' && S.phase !== 'dead' && P.alive) P.pitch = clamp(P.pitch - INP.my * k, -1.45, 1.45);
   INP.mx = 0; INP.my = 0;
 }
 function updatePlayer(dt) {
@@ -52,7 +53,10 @@ function updatePlayer(dt) {
   const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const tvx = (f[0] * mz + rx * mx) * spd, tvz = (f[1] * mz + rz * mx) * spd;
   const a = Math.min(1, dt * 10); P.vx = lerp(P.vx || 0, tvx, a); P.vz = lerp(P.vz || 0, tvz, a);
-  collide(P.x + P.vx * dt, P.z + P.vz * dt, .32); P.x = CX; P.z = CZ;
+  // jump + gravity
+  if (INP.jump) { INP.jump = false; if ((P.y || 0) <= .001 && !P.crouch && P.st > 8) { P.vy = 4.6; P.st -= 8; AU.step(.6, P.zone === 'out'); } }
+  if ((P.y || 0) > 0 || (P.vy || 0) > 0) { P.vy = (P.vy || 0) - 13.5 * dt; P.y = (P.y || 0) + P.vy * dt; if (P.y <= 0) { const imp = -P.vy; P.y = 0; P.vy = 0; if (imp > 3) { AU.thud(.45, 0); shake(.15); noise(P.x, P.z, 7, P); } } }
+  collide(P.x + P.vx * dt, P.z + P.vz * dt, .32, P.y || 0); P.x = CX; P.z = CZ;
   const sp = Math.hypot(P.vx, P.vz);
   P.st = clamp(P.st + (P.sprint && sp > 1 ? -16 : 11) * dt, 0, 100);
   P.eye = lerp(P.eye, P.crouch ? 1.05 : 1.65, dt * 10);
@@ -99,6 +103,7 @@ function fire(W) {
   if (S.inv.mag[P.w] <= 0) { AU.click(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
   S.inv.mag[P.w]--; P.cd = W.rate; P.recoil = 1; P.muzzle = .06;
   P.pitch = clamp(P.pitch + W.kick, -1.4, 1.4); P.yaw += rr(-1, 1) * W.kick * .35;
+  if (W.ammo !== 's') ejectShell(W.ammo);
   AU.shot(W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r'); relay({ k: 'shot', a: W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r' }); shake(W.ammo === 's' ? .25 : .08);
   noise(P.x, P.z, W.noise, P, true);
   for (let i = 0; i < (W.pellets || 1); i++) {
@@ -115,34 +120,35 @@ function raySphere(ox, oy, oz, dx, dy, dz, c, r) {
   const th = Math.sqrt(r * r - d2); let t = tca - th; if (t < 0) t = tca + th; return t < 0 ? Infinity : t;
 }
 function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
-  const tw = rayCol(ox, oy, oz, dx, dy, dz, range);
-  let best = tw, hm = null, part_ = 0, sac = -1;
+  const tw = rayCol(ox, oy, oz, dx, dy, dz, range); CHIT_SHOT = CHIT;
+  if (dy < -.001) { const tg = -oy / dy; if (tg > 0 && tg < tw) { CHIT_SHOT = { x0: -1e9, x1: 1e9, z0: -1e9, z1: 1e9, y1: 0 }; } }
+  const tw2 = dy < -.001 ? Math.min(tw, -oy / dy) : tw;
+  let best = tw2, hm = null, part_ = 0, sac = -1;
   for (const m of MONS) {
     if (!m.alive) continue;
     if (Math.abs(m.x - ox) > range + 5 || Math.abs(m.z - oz) > range + 5) continue;
-    const r = RIG[m.type], s = m.sc, hs = m.type === 'screamer' ? 1.5 : 1;
-    if (m.type === 'boss') for (let i = 0; i < 3; i++) if (m.sacs[i] > 0) {
-      const q = r.sacs[i], p = rigPoint(r, m.x, m.z, m.yaw, s, q[0], q[1], q[2], m.leanX);
-      const t = raySphere(ox, oy, oz, dx, dy, dz, p, .14 * s); if (t < best) { best = t; hm = m; part_ = 3; sac = i; }
+    const s = m.sc, hs = m.type === 'screamer' ? 1.3 : 1, mp = monParts(m);
+    if (m.type === 'boss' && mp.sacs) for (let i = 0; i < 3; i++) if (m.sacs[i] > 0) {
+      const t = raySphere(ox, oy, oz, dx, dy, dz, mp.sacs[i], .13 * s); if (t < best) { best = t; hm = m; part_ = 3; sac = i; }
     }
-    const b = rigPoint(r, m.x, m.z, m.yaw, s, 0, r.headY * .45, 0, m.leanX);
-    const h = rigPoint(r, m.x, m.z, m.yaw, s, 0, r.headY + .16 * hs, 0, m.leanX);
-    let t = raySphere(ox, oy, oz, dx, dy, dz, b, (m.type === 'boss' ? .36 : .3) * s * (m.type === 'crawler' ? 1.3 : 1)); if (t < best) { best = t; hm = m; part_ = 1; sac = -1; }
-    t = raySphere(ox, oy, oz, dx, dy, dz, h, .15 * s * hs); if (t < best) { best = t; hm = m; part_ = 2; sac = -1; }
-    t = raySphere(ox, oy, oz, dx, dy, dz, [m.x, r.hipsY * .5 * s, m.z], .24 * s); if (t < best) { best = t; hm = m; part_ = 1; sac = -1; }
+    let t = raySphere(ox, oy, oz, dx, dy, dz, mp.chest, .3 * s * (m.type === 'crawler' ? 1.2 : 1)); if (t < best) { best = t; hm = m; part_ = 1; sac = -1; }
+    t = raySphere(ox, oy, oz, dx, dy, dz, mp.head, .15 * s * hs); if (t < best) { best = t; hm = m; part_ = 2; sac = -1; }
+    t = raySphere(ox, oy, oz, dx, dy, dz, mp.hips, .25 * s); if (t < best) { best = t; hm = m; part_ = 1; sac = -1; }
   }
   const hx = ox + dx * best, hy = oy + dy * best, hz = oz + dz * best;
-  if (tracer) for (let i = 1; i < 6; i++) { const t = best * i / 6; part(ox + dx * t, oy + dy * t - .05, oz + dz * t, 0, 0, 0, .06, [1, .85, .5], 2.2, 0); }
+  if (tracer) for (let i = 1; i < 8; i++) { const t = Math.min(best, 40) * i / 8; part(ox + dx * t, oy + dy * t - .05, oz + dz * t, 0, 0, 0, .05, [1, .8, .45], 1.6, 0, true); }
   if (hm) {
     if (hm.type === 'boss') {
       if (part_ === 3 && isClient()) { csend({ t: 'hit', id: hm.id, sac, d: dmg }); blood(hx, hy, hz, 8); for (let i = 0; i < 5; i++) part(hx, hy, hz, rr(-2, 2), rr(0, 3), rr(-2, 2), .7, [.4, 1, .2], 6); }
       else if (part_ === 3) { hm.sacs[sac] -= dmg; blood(hx, hy, hz, 8); for (let i = 0; i < 5; i++) part(hx, hy, hz, rr(-2, 2), rr(0, 3), rr(-2, 2), .7, [.4, 1, .2], 6); if (hm.sacs[sac] <= 0) { AU.roar(1); shake(.8); toast('Kese patladı! (' + hm.sacs.filter(v => v > 0).length + ' kaldı)', 3); } if (hm.sacs.every(v => v <= 0)) killMon(hm); else { hm.state = 'chase'; hm.src = shooter; } }
       else { sparks(hx, hy, hz, 4); if (shooter === P && T - (S.bossTip || 0) > 8) { S.bossTip = T; toast('Kurşun işlemiyor! Yeşil parlayan KESELERİ vur.', 3); } }
     } else hitMon(hm, dmg * (part_ === 2 ? 2.3 : 1), shooter ? shooter.x : ox, shooter ? shooter.z : oz, shooter, hx, hy, hz);
-  } else if (best < range) { sparks(hx, hy, hz, 3); dust(hx, hy, hz, 2); }
+  } else if (best < range) { sparks(hx, hy, hz, 4); dust(hx, hy, hz, 3); if (CHIT_SHOT) bulletHole(hx, hy, hz, CHIT_SHOT); if (R() < .5) debris(hx - dx * .05, hy, hz - dz * .05, 1 + (R() * 2 | 0)); if (hy < .1) dust(hx, .05, hz, 4); }
 }
+let CHIT_SHOT = null;
 function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
   if (!m.alive) return;
+  m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
   m.hp -= dmg; m.stun = .2;
   blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6));
@@ -179,7 +185,7 @@ function selectWeapon(w) {
   if (P.w !== w) { P.w = w; P.rel = 0; AU.click(); P.swing = 0; }
 }
 function cycleWeapon(d) { const L = ['fist', 'axe', 'pistol', 'shotgun', 'rifle'].filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
-function useMed() { if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
+function useMed() { if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
 function toggleFlash() { if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
 function shout() { if (!canAct()) return; relay({ k: 'shout' }); AU.tone('sawtooth', 240, 170, .5, .35, 0, .5, .03, 0, [6, 8]); AU.noise(.5, .25, 0, 1200, 600, 2, 'bandpass', .5, .03); noise(P.x, P.z, 26, P, true); say('Sen', 'HEEEEY! BURADAYIM!', 1.5); }
@@ -224,7 +230,7 @@ function updateDrive(dt) {
   const maxF = c.type === 'armored' ? 15 : 20;
   if (th > 0) c.spd += th * dt * (c.spd < 0 ? 14 : 7.5); else if (th < 0) c.spd += th * dt * (c.spd > 0 ? 16 : 5); else c.spd *= (1 - dt * .7);
   c.spd = clamp(c.spd, -6, maxF);
-  c.yaw -= st * dt * clamp(c.spd / 5, -1, 1) * 1.5;
+  c.yaw -= st * dt * clamp(c.spd / 5, -1, 1) * 1.5; c.steer = st; c.acc = th;
   const f = fwd(c.yaw);
   collide(c.x + f[0] * c.spd * dt, c.z + f[1] * c.spd * dt, 1.6);
   if (CHIT) { const imp = Math.abs(c.spd); if (imp > 3) { c.hp -= imp * (c.type === 'armored' ? .8 : 2.4); AU.bang(Math.min(1, imp / 12)); shake(imp / 25); sparks(c.x + f[0] * 2, 1, c.z + f[1] * 2, 8); if (CHIT.st && !isClient()) damageStruct(CHIT.st, imp * 8); } c.spd *= -.3; }
@@ -361,7 +367,7 @@ function allyShoot(a, m, d) {
   a.cd = a.sold ? rr(.16, .3) : rr(.55, 1); a.shootT = .6; a.shots = (a.shots || 0) + 1;
   const s = spat(a.x, a.z); AU.shot(a.sold ? 'r' : 'p', s[0] * .75, s[1]); noise(a.x, a.z, 30, a);
   const acc = (a.sold ? .72 : .48) * (.8 + S.morale / 500) * (d < 8 ? 1.2 : 1);
-  const f = fwd(a.yaw); part(a.x + f[0] * .6, 1.4, a.z + f[1] * .6, 0, 0, 0, .05, [1, .8, .4], 6, 0);
+  const f = fwd(a.yaw); part(a.x + f[0] * .7, 1.35, a.z + f[1] * .7, 0, 0, 0, .06, [1, .8, .4], 14, 0, true);
   if (m.type === 'boss') { if (R() < .3) { const i = m.sacs.findIndex(v => v > 0); if (i >= 0) { m.sacs[i] -= 10; if (m.sacs.every(v => v <= 0)) killMon(m); } } return; }
   if (R() < acc) hitMon(m, a.sold ? 26 : 18, a.x, a.z, a, m.x, 1.2 * m.sc, m.z);
   if (R() < .08) bsay(a.name, pick(['Ateş ediyorum!', 'Geri çekil!', 'Bir tane daha!', 'Vurdum!']), 1.4);
@@ -377,7 +383,7 @@ function spawnMon(type, x, z) {
   if (isClient()) return null;
   if (blocked(x, z, type === 'boss' ? 1.5 : .6)) return null;
   const d = MDEF[type];
-  const m = { type, x, z, yaw: R() * TAU, hp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
+  const m = { type, x, z, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
   m.id = ++MID;
   if (type === 'boss') { const k = isMP() ? 1 + RP.size * .5 : 1; m.sacs = [260 * k, 260 * k, 260 * k]; }
   MONS.push(m); return m;
@@ -490,7 +496,7 @@ function director(dt) {
   const a = R() * TAU, d = rr(36, 62), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
   if (nearestHumanDist(x, z) < 30) return;
   if (x < -245 || x > 325 || z < -245 || z > 325) return;
-  const r = R(); spawnMon(r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer', x, z);
+  const r = R(); spawnMon(S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer', x, z);
   // rare scripted scare
   S.scareT = (S.scareT == null ? rr(90, 200) : S.scareT) - 1.4;
   if (S.scareT <= 0 && !P.car && C0 === P) {
@@ -537,8 +543,8 @@ function updateSurvival(dt) {
 function initAsh() { ASH = []; for (let i = 0; i < QUALS[3].ash; i++) ASH.push([rr(-16, 16), rr(0, 14), rr(-16, 16), rr(.3, 1.2)]); }
 function updateParts(dt) {
   for (let i = PARTS.length - 1; i >= 0; i--) { const p = PARTS[i]; p.l -= dt; if (p.l <= 0) { PARTS.splice(i, 1); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < .02) { p.y = .02; p.vy *= -.2; p.vx *= .5; p.vz *= .5; } }
-  for (const f of FIRES) if (f.zone === P.zone && Math.abs(f.x - P.x) < 40 && Math.abs(f.z - P.z) < 40 && R() < dt * 10) part(f.x + rr(-.2, .2), f.y, f.z + rr(-.2, .2), rr(-.3, .3), rr(1, 2.5), rr(-.3, .3), rr(.5, 1.3), [1, .45 + R() * .35, .1], rr(2, 5), -.5);
-  if (P.zone === 'bunker' && R() < dt * 3) part(rr(495, 505), rr(.5, 2.4), rr(-4, 4), rr(-.05, .05), rr(-.03, .03), rr(-.05, .05), 4, [.8, .7, .5], 1.5, 0);
+  for (const f of FIRES) if (f.zone === P.zone && Math.abs(f.x - P.x) < 40 && Math.abs(f.z - P.z) < 40 && R() < dt * 10) part(f.x + rr(-.2, .2), f.y, f.z + rr(-.2, .2), rr(-.3, .3), rr(1, 2.5), rr(-.3, .3), rr(.5, 1.3), [1, .45 + R() * .35, .1], rr(2, 5), -.5, true);
+  if (P.zone === 'bunker' && R() < dt * 4) part(rr(495, 505), rr(.5, 2.4), rr(-4, 4), rr(-.05, .05), rr(-.03, .03), rr(-.05, .05), 5, [.9, .8, .6], .8, 0, false, false, .5);
 }
 
 /* ================= INTERACTION ================= */
