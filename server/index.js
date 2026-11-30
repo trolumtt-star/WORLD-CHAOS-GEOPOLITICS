@@ -6,6 +6,7 @@ import { Server } from 'socket.io';
 
 import { CONFIG } from './config.js';
 import { Lobby } from './lobby/Lobby.js';
+import { attachSifir } from './sifir/SifirHub.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -22,6 +23,9 @@ const server = http.createServer(app);
 // APK (capacitor://localhost, https://localhost) farklı origin'den bağlandığı için CORS açık
 const io = new Server(server, { cors: { origin: '*' }, pingInterval: 10000, pingTimeout: 20000 });
 const lobby = new Lobby(io);
+// Sıfır Noktası (ayrı oyun): /sifir-noktasi/ sayfası + "/sn" oda sistemi
+attachSifir(io);
+app.get(['/sifir', '/sifir-noktasi'], (_req, res) => res.redirect('/sifir-noktasi/'));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, rooms: lobby.list() }));
 

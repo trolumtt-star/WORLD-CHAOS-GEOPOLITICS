@@ -5,6 +5,7 @@ name: Android APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['sifir/**', 'public/sifir-noktasi/**', 'server/sifir/**', '.github/workflows/sifir-apk.yml']
   workflow_dispatch:
     inputs:
       server_url:

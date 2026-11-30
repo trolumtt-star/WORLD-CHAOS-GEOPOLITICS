@@ -1,0 +1,423 @@
+/* ================= MULTIPLAYER (Socket.io "/sn") ================= */
+// Kurucu (host) dünyayı simüle eder; diğerleri kendi karakterini oynatır, gerisini kurucudan alır.
+const NET = { on: false, host: true, pid: null, code: null, sock: null, slot: 0, ai: 1, lobby: null, sendT: 0, slowT: 0, dirty: true, base: null, known: null, stid: 0, ckSent: '', status: '' };
+const RP = new Map(); // uzaktaki insan oyuncular
+let MID = 0;
+const isClient = () => NET.on && !NET.host;
+const isMP = () => NET.on;
+try { NET.pid = localStorage.getItem('sn_pid'); } catch (e) { }
+if (!NET.pid) { NET.pid = 'p' + Math.random().toString(36).slice(2, 10); try { localStorage.setItem('sn_pid', NET.pid); } catch (e) { } }
+let MYNAME = ''; try { MYNAME = localStorage.getItem('sn_name') || ''; } catch (e) { }
+const r2 = v => Math.round(v * 100) / 100;
+
+function serverUrl() {
+  if (window.SN_SERVER) return window.SN_SERVER;
+  const h = location.hostname;
+  if (/^https?:/.test(location.protocol) && (/onrender\.com$/.test(h) || location.port === '3000')) return location.origin;
+  return 'https://world-chaos-geopolitics.onrender.com';
+}
+function loadIO(url) {
+  return new Promise((res, rej) => {
+    if (window.__SN_FAKE_IO) return res(window.__SN_FAKE_IO);
+    if (window.io) return res(window.io);
+    const s = document.createElement('script'); s.src = url + '/vendor/socket.io.min.js';
+    s.onload = () => window.io ? res(window.io) : rej(new Error('yok')); s.onerror = () => rej(new Error('Sunucuya ulaşılamadı'));
+    document.head.appendChild(s);
+  });
+}
+async function netConnect() {
+  if (NET.sock) return NET.sock;
+  const url = serverUrl();
+  NET.status = 'Sunucuya bağlanılıyor... (sunucu uyuyorsa 1 dakika sürebilir)'; mpPanel();
+  const ioF = await loadIO(url);
+  const s = ioF(url + '/sn', { transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 800 });
+  NET.sock = s;
+  s.on('connect', () => { NET.status = ''; if (NET.code) s.emit('join', { code: NET.code, pid: NET.pid, name: MYNAME }, r => { if (!r.ok) netLost(r.err); }); });
+  s.on('disconnect', () => { if (NET.on) toast('Bağlantı koptu, yeniden bağlanılıyor...', 3); });
+  s.on('lobby', d => { NET.lobby = d; NET.ai = d.ai; for (const p of d.players) if (p.pid === NET.pid) { NET.host = p.host; NET.slot = p.slot; } if (S.ui === 'panel' && $('panel').querySelector('.mp')) mpPanel(); });
+  s.on('start', d => onStart(d));
+  s.on('h', m => onHostMsg(m));
+  s.on('c', ({ pid, m }) => onClientMsg(pid, m));
+  s.on('r', ({ pid, m }) => onRelay(pid, m));
+  s.on('voice', ({ pid, a }) => onVoice(pid, a));
+  s.on('pjoin', d => { RP.set(d.pid, mkRP(d)); btoast(d.name + ' oyuna katıldı', 3); netSendFull(d.pid); });
+  s.on('pleave', d => { const p = RP.get(d.pid); RP.delete(d.pid); if (p) btoast(p.name + ' oyundan ayrıldı', 3); });
+  s.on('host', d => { NET.host = true; toast('Kurucu ayrıldı. Oyunu sen devraldın!', 5); if (d.ck) { loadSnap(d.ck); } else if (d.started && S.phase !== 'menu') { startDay(false); } });
+  return new Promise((res, rej) => { if (s.connected) return res(s); s.once('connect', () => res(s)); s.once('connect_error', e => { NET.status = 'Bağlanamadı: ' + (e && e.message || 'sunucu kapalı'); mpPanel(); }); });
+}
+function netLost(err) { toast(err || 'Odadan düşüldü', 4); NET.code = null; NET.on = false; mpPanel(); }
+function mkRP(p) { return { pid: p.pid, name: p.name || 'Oyuncu', slot: p.slot || 0, x: 0, z: 0, tx: 0, tz: 0, yaw: 0, tyaw: 0, pitch: 0, zone: 'house', cr: 0, w: 'fist', fl: 0, hp: 100, alive: true, isRemote: true, lastNoiseT: -9, spd: 0, ph: 0, car: -1, talkT: -9, shotT: -9 }; }
+const humansOut = () => { const L = []; if (P.zone === 'out' && P.alive) L.push(P); for (const r of RP.values()) if (r.zone === 'out' && r.alive) L.push(r); return L; };
+function nearestHumanDist(x, z) { let d = 1e9; for (const h of humansOut()) d = Math.min(d, Math.hypot(h.x - x, h.z - z)); return d; }
+const humansAlive = () => (P.alive ? 1 : 0) + [...RP.values()].filter(r => r.alive).length;
+
+/* ---------- broadcast helpers ---------- */
+function hsend(m, vol) { if (NET.on && NET.host && NET.sock) NET.sock.emit(vol ? 'hv' : 'h', m); }
+function csend(m, vol) { if (NET.on && !NET.host && NET.sock) NET.sock.emit(vol ? 'cv' : 'c', m); }
+function relay(m) { if (NET.on && NET.sock) NET.sock.emit('r', m); }
+function bsay(who, txt, d, cls) { say(who, txt, d, cls); hsend({ t: 'e', k: 'say', who, txt, d, cls }); }
+function btoast(t, d) { toast(t, d); hsend({ t: 'e', k: 'toast', txt: t, d }); }
+function blocBig(t) { locBig(t); hsend({ t: 'e', k: 'loc', txt: t }); }
+function hev(k, o) { hsend(Object.assign({ t: 'e', k }, o || {})); }
+
+/* ---------- inventory / world diffs (client -> host) ---------- */
+const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash'], FLAGK = ['mask', 'radio', 'flash', 'cards'], AMK = ['p', 's', 'r'];
+function invSnap(i) { return { n: NUMK.map(k => i[k]), a: AMK.map(k => i.ammo[k]), f: FLAGK.map(k => i[k]), w: Object.assign({}, i.w), notes: i.notes.slice() }; }
+function resetBase() { NET.base = invSnap(S.inv); NET.known = { taken: Object.assign({}, S.taken), looted: Object.assign({}, S.looted), cut: Object.assign({}, S.cut), scrap: Object.assign({}, S.scrap) }; }
+function clientDiff() {
+  if (!NET.base) resetBase();
+  const c = invSnap(S.inv), b = NET.base, d = {}; let any = false;
+  NUMK.forEach((k, j) => { const v = c.n[j] - b.n[j]; if (v) { d[k] = v; any = true; } });
+  AMK.forEach((k, j) => { const v = c.a[j] - b.a[j]; if (v) { (d.ammo = d.ammo || {})[k] = v; any = true; } });
+  FLAGK.forEach((k, j) => { if (c.f[j] && !b.f[j]) { (d.set = d.set || {})[k] = 1; any = true; } });
+  for (const w in c.w) if (c.w[w] && !b.w[w]) { (d.w = d.w || {})[w] = 1; any = true; }
+  for (const n of c.notes) if (!b.notes.includes(n)) { (d.notes = d.notes || []).push(n); any = true; }
+  for (const key of ['taken', 'looted', 'cut']) for (const k in S[key]) if (!NET.known[key][k]) { (d[key] = d[key] || []).push(k); NET.known[key][k] = 1; any = true; }
+  for (const k in S.scrap) if (S.scrap[k] !== NET.known.scrap[k]) { (d.scrap = d.scrap || {})[k] = S.scrap[k]; NET.known.scrap[k] = S.scrap[k]; any = true; }
+  NET.base = c;
+  return any ? d : null;
+}
+function applyDiff(d) {
+  const i = S.inv;
+  for (const k of NUMK) if (d[k]) i[k] = Math.max(0, i[k] + d[k]);
+  if (d.ammo) for (const k of AMK) if (d.ammo[k]) i.ammo[k] = Math.max(0, i.ammo[k] + d.ammo[k]);
+  if (d.set) for (const k in d.set) if (FLAGK.includes(k)) i[k] = 1;
+  if (d.w) for (const k in d.w) if (k in i.w) i.w[k] = 1;
+  if (d.notes) for (const n of d.notes) if (!i.notes.includes(n) && n >= 1 && n <= 3) i.notes.push(n);
+  for (const key of ['taken', 'looted', 'cut']) if (d[key]) for (const k of d[key]) { S[key][k] = 1; if (key === 'cut') { const t = TREES.find(t => t.id === k); if (t && t.col) t.col.dead = true; } }
+  if (d.scrap) for (const k in d.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], +d.scrap[k]);
+  NET.dirty = true;
+}
+
+/* ---------- host: snapshots ---------- */
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? 1 : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
+function hostSnap() {
+  const pl = [myState()];
+  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? 1 : 0, r.hp, r.car, r.talk ? 1 : 0]);
+  return {
+    t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
+    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0)]),
+    a: ALLY.map((a, i) => [i, a.sold ? -1 : RIG.friends.indexOf(a.rig), r2(a.x), r2(a.z), r2(a.yaw), a.alive ? 1 : 0, Math.round(a.hp), a.zone, r2(a.spd || 0), a.shots || 0, a.inCar ? 1 : 0, a.inside ? 1 : 0, a.name, a.maxhp]),
+    c: CARS.map(c => [c.type, r2(c.x), r2(c.z), r2(c.yaw), c.dead ? 1 : 0, Math.round(c.hp), r2(c.spd), c.driver || ''])
+  };
+}
+function hostSlow() {
+  return { t: 'w', inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0 };
+}
+function netSendFull(pid) { if (!NET.sock || !NET.host) return; NET.sock.emit('to', { pid, m: { t: 'full', ph: S.phase, ck: snapshot() } }); NET.dirty = true; }
+function netHost(dt) {
+  if (!NET.on || !NET.host || !NET.sock || S.phase === 'menu') return;
+  NET.sendT -= dt; NET.slowT -= dt;
+  if (NET.sendT <= 0) { NET.sendT = 1 / 12; hsend(hostSnap(), true); }
+  if (NET.slowT <= 0 || (NET.dirty && NET.slowT < .75)) { NET.slowT = 1; NET.dirty = false; hsend(hostSlow()); }
+  // herkes bayıldıysa
+  if (S.phase !== 'ending' && humansAlive() === 0) { NET.allDeadT = (NET.allDeadT || 0) + dt; if (NET.allDeadT > 3) { NET.allDeadT = 0; ending('olum'); } } else NET.allDeadT = 0;
+}
+function onClientMsg(pid, m) {
+  if (!NET.host || !m) return;
+  let r = RP.get(pid);
+  if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === pid); r = mkRP(lp || { pid }); RP.set(pid, r); }
+  switch (m.t) {
+    case 'p':
+      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.talk = m.tk; r.car = m.car;
+      if (m.car >= 0 && CARS[m.car]) { const c = CARS[m.car]; c.x = m.x; c.z = m.z; c.yaw = m.cy; c.hp = m.chp; c.spd = m.cs; c.dead = !!m.cd; c.driver = pid; }
+      break;
+    case 'd': applyDiff(m.d); break;
+    case 'n': if (S.phase !== 'menu') noise(m.x, m.z, Math.min(70, m.r), r, !!m.l); break;
+    case 'hit': {
+      const mon = MONS.find(x => x.id === m.id); if (!mon || !mon.alive) break;
+      if (m.sac >= 0 && mon.sacs) { mon.sacs[m.sac] -= m.d; if (mon.sacs[m.sac] <= 0) { AU.roar(1); btoast('Kese patladı! (' + mon.sacs.filter(v => v > 0).length + ' kaldı)', 3); } if (mon.sacs.every(v => v <= 0)) killMon(mon); else { mon.state = 'chase'; mon.src = r; } }
+      else if (mon.type !== 'boss') hitMon(mon, m.d, r.x, r.z, r, m.hx, m.hy, m.hz);
+      break;
+    }
+    case 'act': hostAct(r, m); break;
+  }
+}
+function hostAct(r, m) {
+  if (m.a === 'radio') { if (P.zone === 'bunker' || r.zone === 'bunker') playRadio(); }
+  else if (m.a === 'build') { placeStruct(m.type | 0, +m.x, +m.z, m.rot ? 1 : 0); NET.dirty = true; noise(m.x, m.z, 12, r); }
+  else if (m.a === 'buy') { const it = SHOP[m.who] && SHOP[m.who].items[m.i]; if (it && (!it.c || it.c())) it.g(S.inv); NET.dirty = true; }
+  else if (m.a === 'car') { const c = CARS[m.i]; if (c) c.driver = m.on ? r.pid : null; }
+  else if (m.a === 'sleep') toast(r.name + ' yatmak istiyor. Günü bitirmek için yatağa yat.', 4);
+  else if (m.a === 'final') toast(r.name + ' helikopterin yanında. Kararı sen ver!', 4);
+  else if (m.a === 'shut' && S.phase === 'scramble' && S.count > 3) { S.count = .01; btoast(r.name + ' kapıyı kilitledi!', 3); }
+}
+function hurtAny(t, dmg, m) {
+  if (t === P) hurtPlayer(dmg, m);
+  else if (t.isRemote) { if (NET.sock) NET.sock.emit('to', { pid: t.pid, m: { t: 'e', k: 'hurt', d: dmg, boss: m && m.type === 'boss' ? 1 : 0 } }); const s = spat(t.x, t.z); AU.hurt(); blood(t.x, 1.3, t.z, 8); }
+  else hurtAlly(t, dmg);
+}
+
+/* ---------- client ---------- */
+function netClient(dt) {
+  if (!isClient() || !NET.sock) return;
+  NET.sendT -= dt; NET.slowT -= dt;
+  if (NET.sendT <= 0) {
+    NET.sendT = 1 / 12; const c = P.car;
+    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
+  }
+  if (NET.slowT <= 0) { NET.slowT = .25; const d = clientDiff(); if (d) csend({ t: 'd', d }); }
+}
+function applyPlayers(pl) {
+  const seen = new Set();
+  for (const a of pl) {
+    if (a[0] === NET.pid) continue; seen.add(a[0]);
+    let r = RP.get(a[0]); if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === a[0]); r = mkRP(lp || { pid: a[0] }); r.x = a[1]; r.z = a[2]; RP.set(a[0], r); }
+    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.hp = a[10]; r.car = a[11]; r.talk = a[12];
+  }
+  for (const k of RP.keys()) if (!seen.has(k)) RP.delete(k);
+}
+function onHostMsg(m) {
+  if (!m || NET.host) return;
+  if (m.t === 's') {
+    if (S.phase === 'menu' || S.phase === 'ending') return;
+    if (m.cnt != null) S.count = m.cnt; S.day = m.day; if (Math.abs(S.clock - m.clk) > .1) S.clock = m.clk; if (m.sg != null && S.siege) S.siege.t = m.sg;
+    applyPlayers(m.pl);
+    // monsters
+    const byId = new Map(MONS.map(x => [x.id, x])), next = [];
+    for (const a of m.m) {
+      let x = byId.get(a[0]);
+      const type = MTYPES[a[1]];
+      if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
+      const prevState = x.state, prevAlive = x.alive;
+      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
+      if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && (prevState === 'idle' || prevState === 'sniff')) { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (x.type === 'screamer') AU.screech(s[0] * 1.2, s[1]); else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
+      if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.screech(s[0] * .7, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
+      next.push(x);
+    }
+    MONS = next;
+    // allies
+    for (const a of m.a) {
+      let al = ALLY[a[0]];
+      if (!al) { al = mkAlly(a[1] < 0 ? 0 : a[1], a[1] < 0, a[2], a[3]); ALLY[a[0]] = al; al.shots = a[9]; }
+      al.name = a[12]; al.maxhp = a[13]; al.rig = a[1] < 0 ? RIG.soldier : RIG.friends[a[1]];
+      al.tx_ = a[2]; al.tz_ = a[3]; al.tyaw = a[4]; al.zone = a[7]; al.spd = a[8]; al.inCar = !!a[10]; al.inside = !!a[11]; al.hp = a[6];
+      if (al.alive && !a[5]) { al.deadT = 0; } al.alive = !!a[5];
+      if (a[9] > (al.shots || 0)) { al.shots = a[9]; al.shootT = .6; if (al.zone === P.zone) { const s = spat(al.x, al.z); AU.shot(al.sold ? 'r' : 'p', s[0] * .75, s[1]); } }
+    }
+    ALLY.length = m.a.length;
+    // cars
+    m.c.forEach((a, i) => {
+      let c = CARS[i]; if (!c) { c = mkCar(a[0], a[1], a[2], a[3]); CARS[i] = c; }
+      c.dead = !!a[4]; c.driver = a[7];
+      if (c !== P.car) { c.tx_ = a[1]; c.tz_ = a[2]; c.tyaw = a[3]; c.hp = a[5]; c.spd = a[6]; }
+    });
+    return;
+  }
+  if (m.t === 'w') {
+    const pend = clientDiff(); if (pend) csend({ t: 'd', d: pend }); // bekleyen değişiklikleri önce gönder
+    const mag = S.inv.mag; S.inv = m.inv; S.inv.mag = mag;
+    for (const key of ['taken', 'looted', 'cut']) S[key] = Object.assign({}, S[key], m[key]);
+    for (const k in m.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], m.scrap[k]);
+    resetBase();
+    for (const t of TREES) if (t.col) t.col.dead = !!S.cut[t.id];
+    S.flags = m.flags; S.heard = m.heard; S.morale = m.morale; S.kills = m.kills;
+    if (m.heli && !HELI) HELI = { t: 0 };
+    // yapılar
+    const want = new Map(m.st.map(a => [a[0], a]));
+    for (let i = STRUCTS.length - 1; i >= 0; i--) { const s = STRUCTS[i]; const a = want.get(s.id); if (!a) { s.col.dead = true; if (s.light) s.light.on = false; STRUCTS.splice(i, 1); } else { s.hp = a[5]; want.delete(s.id); } }
+    for (const a of want.values()) placeStruct(a[1], a[2], a[3], a[4], a[5], a[0]);
+    return;
+  }
+  if (m.t === 'full') { if (m.ph === 'intro' || m.ph === 'scramble') { startNewGame(); } else { loadSnap(m.ck); } return; }
+  if (m.t === 'e') onEvent(m);
+}
+function onEvent(m) {
+  switch (m.k) {
+    case 'say': say(m.who, m.txt, m.d, m.cls); break;
+    case 'toast': toast(m.txt, m.d); break;
+    case 'loc': locBig(m.txt); break;
+    case 'scr': if (S.phase === 'intro') { SUBQ.length = 0; subCur = null; startScramble(); } break;
+    case 'blast': if (S.phase === 'scramble') blast(); break;
+    case 'day': closePanel(); fade(() => startDay(m.first), m.txt || ''); break;
+    case 'night': panel(`<h2>Gece</h2>${m.log.map(l => `<p>${l}</p>`).join('')}<p class="dim">Kurucu sabahı bekliyor...</p>`); P.hp = clamp(P.hp + m.dh, 5, 100); P.rad = Math.max(0, P.rad - 45); break;
+    case 'radio': radioRun(m.b, m.lines); break;
+    case 'siege': startSiege(true); break;
+    case 'siegeEnd': toast('ŞAFAK SÖKTÜ. Dayanabildin!', 5); setTimeout(() => toBunker(), 2500); break;
+    case 'end': ending(m.end); break;
+    case 'hurt': if (P.alive) hurtPlayer(m.d, m.boss ? null : { type: 'x' }); break;
+    case 'jump': jumpscare(); break;
+    case 'snd': { const s = spat(m.x, m.z); if (m.s === 'roar') AU.roar(m.v || 1); else if (m.s === 'boom') AU.boom(); shake(m.sh || 0); break; }
+  }
+}
+function onRelay(pid, m) {
+  if (!m) return; const r = RP.get(pid); if (!r || r.zone !== P.zone) return;
+  const s = spat(r.x, r.z);
+  if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 7, 0); }
+  else if (m.k === 'shout') { AU.tone('sawtooth', 220, 160, .5, .4 * s[0], s[1], .5, .03, 0, [6, 8]); say(r.name, 'HEEEEY!', 1.2); }
+  else if (m.k === 'swing') AU.swing();
+}
+
+/* ---------- client: interpolation ---------- */
+function interpWorld(dt) {
+  const k = Math.min(1, dt * 10);
+  for (const m of MONS) {
+    if (m.tx_ != null) { m.x += (m.tx_ - m.x) * k; m.z += (m.tz_ - m.z) * k; m.yaw = lerpA(m.yaw, m.tyaw, k); }
+    if (!m.alive) { m.dead += dt; continue; }
+    m.ph += dt * Math.max(m.spd, .3) * (m.type === 'crawler' ? 3.4 : 2.3);
+    m.voice -= dt;
+    if (m.voice <= 0) { m.voice = rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 45 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (m.state === 'chase') AU.growl(s[0], s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+  }
+  for (const a of ALLY) { if (!a || a.tx_ == null) continue; a.x += (a.tx_ - a.x) * k; a.z += (a.tz_ - a.z) * k; a.yaw = lerpA(a.yaw, a.tyaw, k); a.ph += dt * (a.spd || 0) * 2.4; a.shootT = (a.shootT || 0) - dt; if (!a.alive) a.deadT = (a.deadT || 0) + dt; }
+  for (const c of CARS) if (c !== P.car && c.tx_ != null) { c.x += (c.tx_ - c.x) * k; c.z += (c.tz_ - c.z) * k; c.yaw = lerpA(c.yaw, c.tyaw, k); }
+}
+function interpRP(dt) {
+  const k = Math.min(1, dt * 10);
+  for (const r of RP.values()) {
+    if (isClient()) { const ox = r.x, oz = r.z; r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k; r.yaw = lerpA(r.yaw, r.tyaw, k); r.spd = Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, .001); }
+    else { r.spd = lerp(r.spd || 0, Math.hypot(r.x - (r.px || r.x), r.z - (r.pz || r.z)) / Math.max(dt, .001), .2); r.px = r.x; r.pz = r.z; }
+    r.ph += dt * Math.min(r.spd, 7) * 2.4;
+  }
+}
+function rpPose(r) {
+  const p = clearPose();
+  if (!r.alive) { p.rx = 1.5; p.aL = .3; return p; }
+  const s = clamp(r.spd / 5, 0, 1); poseWalk(p, r.ph, s * .75, s * .7);
+  if (r.w !== 'fist' && r.w !== 'axe') { p.aR = 1.4 + clamp(-r.pitch, -.6, .6) * -.6; p.fR = .15; p.aL = 1.3; p.aLz = -.35; p.fL = .35; }
+  if (r.cr) { p.lean = -.3; p.kL -= .5; p.kR -= .5; p.lL += .3; p.lR += .3; }
+  p.hx = -clamp(r.pitch, -.8, .8) * .6;
+  return p;
+}
+
+/* ---------- name tags ---------- */
+const _v4 = new Float32Array(4);
+function drawTags() {
+  const box = $('tags'); if (!box) return;
+  if (!NET.on || S.phase === 'menu') { if (box.innerHTML) box.innerHTML = ''; return; }
+  let html = '';
+  for (const r of RP.values()) {
+    if (r.zone !== P.zone || r.car >= 0) continue;
+    const x = r.x, y = 2.05, z = r.z;
+    const cx = PV[0] * x + PV[4] * y + PV[8] * z + PV[12], cy = PV[1] * x + PV[5] * y + PV[9] * z + PV[13], cw = PV[3] * x + PV[7] * y + PV[11] * z + PV[15];
+    if (cw < .2) continue; const d = Math.hypot(x - P.x, z - P.z); if (d > 45) continue;
+    const sx = (cx / cw * .5 + .5) * innerWidth, sy = (1 - (cy / cw * .5 + .5)) * innerHeight;
+    html += `<div class="tag${r.alive ? '' : ' dead'}" style="transform:translate(${sx | 0}px,${sy | 0}px)">${r.talk || T - r.talkT < .4 ? '◉ ' : ''}${escH(r.name)}${r.alive ? '' : ' (baygın)'}</div>`;
+  }
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/* ---------- lobby UI ---------- */
+function mpPanel() {
+  if (!S) return;
+  const L = NET.lobby;
+  if (!NET.code || !L) {
+    panel(`<div class="mp"><h2>Arkadaşlarla oyna</h2><p class="dim">Biri oda kurar, 5 harfli kodu diğerlerine atar. En fazla 6 kişi. Boş yerleri yapay zekâ arkadaşlar doldurur.</p>
+    <label class="fld">Adın<input id="mpName" maxlength="16" value="${escH(MYNAME)}" placeholder="Takma adın" autocomplete="off"></label>
+    <div class="row"><button class="pri" data-a="mpcreate">Oda kur</button></div>
+    <label class="fld">Oda kodu<input id="mpCode" maxlength="5" placeholder="ÖRN: KX7Q2" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em"></label>
+    <div class="row"><button data-a="mpjoin">Odaya katıl</button><button class="ghost" data-a="close">Geri</button></div>
+    ${NET.status ? `<p class="dim">${escH(NET.status)}</p>` : ''}</div>`); return;
+  }
+  const me = L.players.find(p => p.pid === NET.pid), host = me && me.host;
+  const rows = L.players.map(p => `<li><b>${escH(p.name)}</b><span>${p.host ? 'kurucu' : ''}${p.on ? '' : ' · bağlantı yok'}</span></li>`).join('');
+  panel(`<div class="mp"><p class="kick">ODA KODU</p><h1 class="code">${L.code}</h1>
+  <p class="dim">Bu kodu arkadaşlarına at. Uygulamada "Arkadaşlarla oyna" › kodu yaz › Katıl.</p>
+  <ul class="team">${rows}</ul>
+  <h3>Yapay zekâ arkadaş</h3>
+  <div class="row">${host ? `<button data-a="ai-">−</button><button class="ghost" disabled>${L.ai} kişi</button><button data-a="ai+">+</button>` : `<p class="dim">${L.ai} yapay zekâ arkadaş katılacak.</p>`}</div>
+  <div class="row">${host ? `<button class="pri" data-a="mpstart">${L.started ? 'YENİDEN BAŞLAT' : 'BAŞLAT'} (${L.players.length} kişi)</button>` : `<p class="dim">${L.started ? 'Oyun sürüyor, katılınıyor...' : 'Kurucunun başlatması bekleniyor...'}</p>`}
+  <button class="ghost" data-a="mpcopy">Kodu kopyala</button><button class="ghost" data-a="mpleave">Odadan çık</button></div>
+  <p class="dim">Mikrofon: menüden ya da oyunda T tuşu / MİK butonu. Yakınındakiler seni duyar... mutantlar da.</p></div>`);
+}
+async function mpCreate() {
+  MYNAME = ($('mpName') && $('mpName').value.trim()) || MYNAME || 'Oyuncu'; try { localStorage.setItem('sn_name', MYNAME); } catch (e) { }
+  try { await netConnect(); } catch (e) { NET.status = 'Sunucuya ulaşılamadı. İnternetini kontrol et.'; mpPanel(); return; }
+  NET.sock.emit('create', { pid: NET.pid, name: MYNAME, ai: 1 }, r => { if (!r.ok) { NET.status = r.err; mpPanel(); return; } NET.code = r.code; NET.host = true; NET.slot = 0; mpPanel(); });
+}
+async function mpJoin() {
+  MYNAME = ($('mpName') && $('mpName').value.trim()) || MYNAME || 'Oyuncu'; try { localStorage.setItem('sn_name', MYNAME); } catch (e) { }
+  const code = ($('mpCode') && $('mpCode').value || '').toUpperCase().trim(); if (code.length !== 5) { NET.status = 'Kod 5 karakter olmalı.'; mpPanel(); return; }
+  try { await netConnect(); } catch (e) { NET.status = 'Sunucuya ulaşılamadı. İnternetini kontrol et.'; mpPanel(); return; }
+  NET.sock.emit('join', { code, pid: NET.pid, name: MYNAME }, r => {
+    if (!r.ok) { NET.status = r.err; mpPanel(); return; }
+    NET.code = r.code; NET.host = r.host; NET.slot = r.slot;
+    if (r.started) { NET.on = true; if (r.ck) { closePanel(); loadSnap(r.ck); } else toast('Oyun sürüyor, kurucudan bilgi bekleniyor...', 4); }
+    mpPanel();
+  });
+}
+function mpLeave() { if (NET.sock) NET.sock.emit('leave'); NET.code = null; NET.lobby = null; NET.on = false; NET.host = true; RP.clear(); if (S.phase !== 'menu') toMenu(); mpPanel(); }
+function onStart(d) {
+  NET.on = true; NET.host = !!(d.players.find(p => p.pid === NET.pid) || {}).host; NET.ai = d.ai;
+  RP.clear(); for (const p of d.players) if (p.pid !== NET.pid) RP.set(p.pid, mkRP(p));
+  closePanel(); startNewGame();
+}
+function mpStart() { if (NET.sock && NET.host) NET.sock.emit('start', { seed: Math.floor(Math.random() * 1e9) }); }
+
+/* ---------- voice ---------- */
+const VRATE = 16000, VFRAME = 1600;
+function linearToMu(sample) { const BIAS = 0x84, CLIP = 32635; let s = Math.max(-1, Math.min(1, sample)) * 32767; const sign = s < 0 ? 0x80 : 0; if (sign) s = -s; s = Math.min(CLIP, s) + BIAS; let exp = 7; for (let mask = 0x4000; (s & mask) === 0 && exp > 0; exp--, mask >>= 1); const man = (s >> (exp + 3)) & 0x0f; return ~(sign | (exp << 4) | man) & 0xff; }
+const MU_TABLE = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const u = ~i & 0xff, sign = u & 0x80, exp = (u >> 4) & 7, man = u & 0x0f; let s = ((man << 3) + 0x84) << exp; s -= 0x84; MU_TABLE[i] = (sign ? -s : s) / 32768; }
+const toB64 = b => { let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); };
+const fromB64 = a => { const s = atob(a), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; };
+const VC = {
+  enabled: false, speakers: new Map(), range: 42, rms: 0,
+  async start() {
+    if (this.enabled) return true; AU.init(); const ctx = AU.ctx;
+    if (!ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Mikrofon desteklenmiyor');
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    this.src = ctx.createMediaStreamSource(this.stream);
+    this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 7000;
+    this.hp = ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 90;
+    this.src.connect(this.hp); this.hp.connect(this.lp);
+    this.mute = ctx.createGain(); this.mute.gain.value = 0;
+    const st = { step: ctx.sampleRate / VRATE, pos: 0, prev: 0, frame: new Float32Array(VFRAME), fi: 0 };
+    const feed = (input) => { for (let i = 0; i < input.length; i++) { const cur = input[i]; while (st.pos <= 1) { st.frame[st.fi++] = st.prev + (cur - st.prev) * st.pos; st.pos += st.step; if (st.fi === VFRAME) { this.flush(st.frame); st.frame = new Float32Array(VFRAME); st.fi = 0; } } st.pos -= 1; st.prev = cur; } };
+    try {
+      if (!ctx.audioWorklet) throw new Error('yok');
+      const url = URL.createObjectURL(new Blob(["class C extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('sn-cap',C);"], { type: 'application/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      this.node = new AudioWorkletNode(ctx, 'sn-cap', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+      this.node.port.onmessage = e => this.enabled && feed(e.data);
+    } catch (e) { this.node = ctx.createScriptProcessor(2048, 1, 1); this.node.onaudioprocess = e => this.enabled && feed(e.inputBuffer.getChannelData(0)); }
+    this.lp.connect(this.node); this.node.connect(this.mute); this.mute.connect(ctx.destination);
+    this.agc = 1.5; this.noise = .004; this.hang = 0; this.talking = false; this.enabled = true; return true;
+  },
+  flush(frame) {
+    let sum = 0; for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
+    const rms = Math.sqrt(sum / frame.length); this.rms = rms;
+    if (rms < this.noise * 2.5) this.noise = this.noise * .95 + rms * .05;
+    const voice = rms > Math.max(.01, this.noise * 3), was = this.talking;
+    if (voice) this.hang = 5; else if (this.hang > 0) this.hang--;
+    this.talking = voice || this.hang > 0; MIC.talk = this.talking;
+    if (!this.talking || !NET.on || !NET.sock) return;
+    if (voice) { const want = Math.max(.8, Math.min(3, .12 / Math.max(rms, .005))); this.agc += (want - this.agc) * .15; }
+    const n = frame.length, fd = 160, bytes = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { let v = frame[i] * this.agc; v = Math.tanh(v * 1.2) / 1.2; if (!was && i < fd) v *= i / fd; if (this.hang === 0 && !voice && i > n - fd) v *= (n - i) / fd; bytes[i] = linearToMu(v); }
+    NET.sock.emit('voice', toB64(bytes));
+  },
+  stop() {
+    if (!this.enabled) return; this.enabled = false; MIC.talk = false;
+    try { if (this.node.port) this.node.port.onmessage = null; this.src.disconnect(); this.hp.disconnect(); this.lp.disconnect(); this.node.disconnect(); this.mute.disconnect(); } catch (e) { }
+    try { this.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+  },
+  receive(id, d, a, pos) {
+    const ctx = AU.ctx; if (!ctx || ctx.state !== 'running') return;
+    let sp = this.speakers.get(id);
+    if (!sp) { const gain = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200; lp.connect(gain); if (pan) { gain.connect(pan); pan.connect(AU.master); } else gain.connect(AU.master); sp = { gain, pan, lp, next: 0, last: 0 }; this.speakers.set(id, sp); }
+    const bytes = fromB64(a), outRate = ctx.sampleRate, ratio = outRate / VRATE, outLen = Math.round(bytes.length * ratio);
+    const buf = ctx.createBuffer(1, outLen, outRate), ch = buf.getChannelData(0), prev = sp.last;
+    for (let o = 0; o < outLen; o++) { const f = o / ratio - 1, i0 = Math.floor(f), t = f - i0; const s0 = i0 < 0 ? prev : MU_TABLE[bytes[i0]], s1 = MU_TABLE[bytes[Math.min(bytes.length - 1, i0 + 1)]]; ch[o] = s0 + (s1 - s0) * t; }
+    sp.gain.gain.setTargetAtTime(Math.pow(Math.max(0, 1 - d / this.range), 1.3) * 1.6, ctx.currentTime, .08);
+    if (sp.pan && pos) { const dx = pos.x - P.x, dz = pos.z - P.z, l = Math.hypot(dx, dz) || 1; sp.pan.pan.setTargetAtTime(clamp((dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / l, -.7, .7), ctx.currentTime, .1); }
+    const now = ctx.currentTime, ahead = sp.next - now; if (ahead > .7) return;
+    if (ahead < .01) { sp.next = now + .15; const f = Math.min(outLen, Math.round(outRate * .008)); for (let i = 0; i < f; i++) ch[i] *= i / f; }
+    sp.last = MU_TABLE[bytes[bytes.length - 1]];
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(sp.lp); src.start(sp.next); sp.next += outLen / outRate;
+  }
+};
+function onVoice(pid, a) {
+  const r = RP.get(pid); if (!r || typeof a !== 'string') return;
+  r.talkT = T;
+  const d = r.zone === P.zone ? Math.hypot(r.x - P.x, r.z - P.z) : 999; if (d > VC.range) return;
+  VC.receive(pid, d, a, r);
+}
+async function toggleMic(on) {
+  if (on == null) on = !VC.enabled;
+  if (on) { try { await VC.start(); SET.mic = true; toast(NET.on ? 'Mikrofon açık: yakındakiler seni duyar. Mutantlar da!' : 'Mikrofon açık: mutantlar sesini duyar!', 4); } catch (e) { SET.mic = false; toast('Mikrofona izin verilmedi. Bağırmak için V tuşunu kullan.', 6); } }
+  else { VC.stop(); SET.mic = false; toast('Mikrofon kapalı', 2); }
+  saveSet(); try { refreshMenu(); } catch (e) { }
+  const b = document.querySelector('[data-k=mic]'); if (b) b.classList.toggle('act', VC.enabled);
+}

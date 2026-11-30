@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sıfır Noktası</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grim, cinematic, survival-horror; terse Turkish
+   IDEA: a civil-defence emergency broadcast bleeding into a found-footage camera
+   PICTURE: the live 3D game itself, full bleed; menu floats over the ruined town at dusk
+   COLOUR and TYPE: ash black + bone, hazard yellow accent, blood red for danger; Oswald titles, Barlow body
+   LAYOUT: HUD hugs corners, subtitles bottom center, panels as one calm centered card */
+:root{color-scheme:dark;--ink:#ece6d8;--dim:#a39c8e;--ash:#16140f;--panel:rgba(18,16,12,.86);--haz:#e8c34a;--red:#d8352a;--ok:#8fd16a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;filter:contrast(1.06) saturate(.9)}
+#fx>*{position:fixed;inset:0;pointer-events:none}
+#vig{background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55) 100%)}
+#vig.mask{background:radial-gradient(ellipse 46% 52% at 32% 48%,transparent 60%,rgba(0,0,0,.0) 61%),radial-gradient(ellipse 46% 52% at 68% 48%,transparent 60%,rgba(0,0,0,0) 61%),radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.88) 78%)}
+#grain{width:100%;height:100%;opacity:.06;mix-blend-mode:overlay}
+#blood{opacity:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(140,0,0,.55) 75%,rgba(70,0,0,.9) 100%);transition:opacity .15s}
+#flash{background:#fff;opacity:0}
+#fade{background:#000;opacity:1;display:grid;place-items:center;font:600 clamp(28px,6vw,64px)/1 Oswald,sans-serif;letter-spacing:.08em;color:var(--ink);transition:opacity .45s}
+.bar{background:#000;height:0;transition:height .8s ease}
+#lbTop{bottom:auto}#lbBot{top:auto}
+.bar.on{height:11vh}
+#hud{position:fixed;inset:0;pointer-events:none;font-size:14px;text-shadow:0 1px 3px #000}
+#hud.cine>*:not(#toasts){opacity:0}
+#tl{position:absolute;left:max(16px,env(safe-area-inset-left));top:14px;width:min(270px,44vw)}
+#dayl{font:700 20px/1.1 Oswald,sans-serif;letter-spacing:.06em}
+#loc{color:var(--dim);font-size:13px;margin-bottom:8px}
+.meter{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin:3px 0}
+.meter span{width:70px}.meter i{flex:1;height:6px;background:rgba(255,255,255,.12)}.meter b{display:block;height:100%;background:var(--ink)}
+#hpB{background:#d8d2c4!important}
+#stat{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#stat i{font-style:normal;font-size:12px;padding:2px 6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12)}
+#stat i.on{border-color:var(--haz);color:var(--haz)}#stat i.warn{color:var(--haz)}#stat i.bad{color:#fff;background:var(--red)}
+#tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:14px;width:min(340px,48vw);text-align:right}
+#obj{font:600 15px/1.35 Barlow,sans-serif;color:var(--haz)}
+#team{margin-top:8px;display:grid;gap:3px;justify-items:end}
+#team div{display:flex;gap:6px;align-items:center;font-size:12px}
+#team i{width:54px;height:4px;background:rgba(255,255,255,.15)}#team i b{display:block;height:100%;background:var(--ok)}
+#team em{font-style:normal;color:var(--dim);font-size:11px}#team .dead{opacity:.45;text-decoration:line-through}
+#cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#cross.use{width:12px;height:12px;margin:-6px;background:transparent;border:2px solid var(--haz)}
+#prompt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);text-align:center;font:600 16px/1.2 Barlow,sans-serif;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#pbar{display:block;margin:6px auto 0;width:120px;height:4px;background:rgba(255,255,255,.2)}#pbar b{display:block;height:100%;width:0;background:var(--haz)}
+#count{position:absolute;left:50%;top:7vh;transform:translateX(-50%);font:700 clamp(54px,10vw,112px)/1 Oswald,sans-serif;letter-spacing:.02em;color:var(--ink);text-shadow:0 4px 30px rgba(0,0,0,.8)}
+#count.red{color:var(--red);animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.06)}}
+#bl{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:16px;width:min(220px,40vw)}
+#noiseL{font:600 12px/1 Oswald,sans-serif;letter-spacing:.12em;color:var(--dim);margin-bottom:5px}
+#noiseM{display:block;height:8px;background:rgba(255,255,255,.12)}#noiseM b{display:block;height:100%;width:0;background:var(--ink);transition:width .1s}
+#noiseM.mid b{background:var(--haz)}#noiseM.hi b{background:var(--red)}
+#micL{font-size:11px;color:var(--red);margin-top:4px;letter-spacing:.1em}
+#br{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:16px;text-align:right;max-width:60vw}
+#wname{font:600 15px/1 Oswald,sans-serif;letter-spacing:.08em;color:var(--dim)}
+#ammo{font:700 34px/1.1 Oswald,sans-serif}
+#res{font-size:12px;color:var(--dim)}
+#toasts{position:absolute;left:50%;top:17vh;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;width:min(560px,92vw)}
+.toast{background:var(--panel);border-left:3px solid var(--haz);padding:8px 14px;font-size:15px;text-align:center;animation:tin .3s ease;transition:opacity .6s}
+.toast.out{opacity:0}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+#build{position:absolute;left:50%;bottom:20vh;transform:translateX(-50%);background:var(--panel);padding:8px 16px;text-align:center;font-size:14px;border-top:2px solid var(--haz)}
+#build .bad{color:var(--red)}
+#sub{position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);width:min(760px,92vw);text-align:center;font:600 clamp(16px,2.2vw,21px)/1.4 Barlow,sans-serif;text-shadow:0 2px 6px #000,0 0 2px #000;opacity:0;transition:opacity .25s;pointer-events:none}
+#sub.on{opacity:1}#sub b{display:block;font:600 13px/1.6 Oswald,sans-serif;letter-spacing:.14em;color:var(--haz);text-transform:uppercase}
+#sub.radio span{font-family:'Courier New',monospace;color:#e8e2c8}#sub.creepy b{color:#8aff5a}#sub.creepy span{color:#cfe8c8;letter-spacing:.06em}
+#sub.alert b{color:#fff;background:var(--red);display:inline-block;padding:0 8px;margin-bottom:4px}
+#locBig{position:fixed;left:0;right:0;top:36vh;text-align:center;font:700 clamp(30px,6vw,64px)/1 Oswald,sans-serif;letter-spacing:.2em;opacity:0;pointer-events:none;text-shadow:0 4px 24px #000}
+#locBig.on{animation:loc 3.6s ease forwards}
+@keyframes loc{0%{opacity:0;letter-spacing:.4em}15%{opacity:1;letter-spacing:.2em}75%{opacity:1}100%{opacity:0}}
+#tvtxt{position:fixed;left:0;right:0;top:11vh;background:var(--red);color:#fff;font:700 clamp(16px,2.6vw,26px)/1 Oswald,sans-serif;letter-spacing:.1em;padding:10px 0;white-space:nowrap;overflow:hidden;opacity:0;pointer-events:none}
+#tvtxt.on{opacity:1;animation:blink 1s steps(2) infinite}
+#tvtxt span{display:inline-block;padding-left:100%;animation:tick 9s linear infinite}
+@keyframes tick{to{transform:translateX(-100%)}}@keyframes blink{50%{background:#7a0e08}}
+/* MENU */
+#menu{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,560px) 1fr;align-items:center;padding:max(5vh,20px) max(6vw,20px);background:linear-gradient(90deg,rgba(8,7,5,.92) 0%,rgba(8,7,5,.65) 45%,transparent 75%)}
+#menu h1{font:700 clamp(52px,9vw,104px)/.92 Oswald,sans-serif;margin:0;letter-spacing:.01em;text-wrap:balance}
+#menu h1 em{font-style:normal;color:var(--haz)}
+.tag{font-size:18px;color:var(--dim);margin:14px 0 26px;max-width:42ch}
+.hz{height:10px;width:180px;background:repeating-linear-gradient(-45deg,var(--haz) 0 12px,#111 12px 24px);margin-bottom:22px}
+.mb{display:grid;gap:8px;max-width:400px}
+button{font:600 17px/1 Barlow,sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);padding:14px 18px;min-height:48px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px}
+button:hover,button:focus-visible{background:rgba(232,195,74,.14);border-color:var(--haz);outline:none}
+button.pri{background:var(--haz);color:#111;border-color:var(--haz);font:700 20px/1 Oswald,sans-serif;letter-spacing:.06em}
+button.pri:hover{background:#f3d46a}
+button span{color:var(--dim);font-weight:400}button[disabled]{opacity:.4;cursor:default}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ends{font-size:13px;color:var(--dim);margin-top:14px;max-width:44ch}
+.mnote{font-size:13px;color:var(--dim);margin-top:8px;max-width:46ch}
+#mhelp{background:var(--panel);padding:14px 18px;margin-top:10px;max-width:520px;font-size:14px}
+#mhelp p{margin:.3em 0}
+/* PANEL */
+#panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:16px;z-index:5}
+#panel[hidden]{display:none}
+.pin{background:var(--panel);border-top:3px solid var(--haz);padding:clamp(18px,3vw,32px);width:min(640px,100%);max-height:92vh;overflow:auto;backdrop-filter:blur(6px)}
+.pin h2{font:700 30px/1.1 Oswald,sans-serif;margin:0 0 10px;letter-spacing:.02em}
+.pin h3{font:600 14px/1 Oswald,sans-serif;letter-spacing:.12em;color:var(--dim);margin:16px 0 8px}
+.pin p{margin:.5em 0}.dim{color:var(--dim);font-size:14px}.big{font:700 30px/1.1 Oswald,sans-serif;margin:0}.big small{font-size:15px;color:var(--dim);font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.row button{flex:1 1 160px;flex-direction:column;align-items:flex-start;gap:4px}.row button small{font-size:12px;color:var(--dim);font-weight:400}
+.col{display:grid;gap:8px;margin-top:14px}
+.ghost{background:transparent}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.team{list-style:none;margin:0;padding:0;font-size:14px}.team li{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.08);padding:3px 0}.team li.dead{opacity:.45;text-decoration:line-through}
+.shop{display:grid;gap:6px;margin-top:10px}.shop .item span{color:var(--ink);font-weight:600}.shop .item b{color:var(--haz);font-family:Oswald,sans-serif;white-space:nowrap}
+.note{background:#e8e2cf;color:#1d1a14;padding:18px 20px;font-family:'Courier New',monospace;transform:rotate(-.6deg)}
+.note h2{font-family:'Courier New',monospace;font-size:20px}.note .kick{color:#8a1d12}
+.kick{font:600 13px/1 Oswald,sans-serif;letter-spacing:.2em;color:var(--haz);margin:0 0 6px}
+.end h1{font:700 clamp(48px,9vw,90px)/.95 Oswald,sans-serif;margin:0 0 14px}
+.end.death .kick{color:var(--red)}.end .lead{font-size:18px}
+#panel.endp{background:rgba(0,0,0,.82)}
+.help{margin-top:16px;font-size:14px}.help p{margin:.3em 0}
+#tags{position:fixed;inset:0;pointer-events:none;z-index:1}
+#tags .tag{position:absolute;left:0;top:0;margin:-24px 0 0 0;translate:-50% 0;white-space:nowrap;font:600 13px/1 Barlow,sans-serif;color:var(--haz);text-shadow:0 1px 3px #000,0 0 2px #000}
+#tags .tag.dead{color:var(--red)}
+button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color:var(--dim)}
+.fld{display:grid;gap:6px;margin-top:14px;font-size:14px;color:var(--dim)}
+.fld input{font:600 18px Barlow,sans-serif;color:var(--ink);background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.25);padding:12px 14px;min-height:48px;outline:none;user-select:text;-webkit-user-select:text}
+.fld input:focus{border-color:var(--haz)}
+.mp h1.code{font:700 clamp(52px,12vw,88px)/1 Oswald,sans-serif;letter-spacing:.18em;color:var(--haz);margin:4px 0 8px}
+#map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;border:2px solid var(--haz);box-shadow:0 10px 60px #000}
+/* TOUCH */
+#touch{position:fixed;inset:0;z-index:2}
+#touch[hidden]{display:none}
+#stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(0,0,0,.15);opacity:0;pointer-events:none}
+#stick.on{opacity:1}#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35)}
+.tb{position:absolute;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,255,255,.3);font:600 12px/1 Oswald,sans-serif;letter-spacing:.05em;color:#fff}
+.tb.dn{background:rgba(232,195,74,.45)}.tb.act{border-color:var(--haz);color:var(--haz)}
+.tb.big{width:86px;height:86px;font-size:15px}.tb.md{width:60px;height:60px}.tb.sm{width:46px;height:46px;border-radius:10px;font-size:11px}
+#tr2{position:absolute;right:calc(max(12px,env(safe-area-inset-right)) + 250px);top:12px;display:flex;gap:6px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b0a08;font:600 20px Oswald,sans-serif;letter-spacing:.2em;color:var(--dim)}
+@media(max-width:700px){
+  #menu{grid-template-columns:1fr;align-items:end;background:linear-gradient(0deg,rgba(8,7,5,.95) 30%,rgba(8,7,5,.4) 80%,transparent)}
+  .tag{font-size:16px;margin:10px 0 18px}
+  #tr{width:52vw}#team{display:none}#obj{font-size:13px}
+  #res{display:none}#ammo{font-size:26px}
+  #tl{width:46vw}#dayl{font-size:16px}
+  #tr2{right:auto;left:50%;transform:translateX(-50%);top:auto;bottom:6px}
+  #bl{bottom:auto;top:132px;width:30vw}
+  #br{bottom:auto;top:auto}
+  .cols{grid-template-columns:1fr}
+}
+#menu{overflow-y:auto}
+@media(max-height:520px){#menu{align-items:start;padding-top:16px}#menu h1{font-size:min(9vw,15vh)}.tag{margin:6px 0 12px;font-size:15px}.hz{margin-bottom:10px}.mb button{min-height:42px;padding:10px 14px}}
+body.touch #tr2{right:auto;left:max(10px,env(safe-area-inset-left));top:118px;flex-direction:column;transform:none;bottom:auto;gap:4px}
+body.touch #tr2 .tb.sm{width:50px;height:31px}
+body.touch #toasts{top:21vh}body.touch .toast{font-size:13px;padding:6px 10px}
+body.touch #br{right:auto;left:50%;transform:translateX(-50%);top:6px;bottom:auto;text-align:center}
+body.touch #res,body.touch #team{display:none}body.touch #ammo{font-size:22px}body.touch #wname{font-size:12px}
+body.touch #count{top:1vh;font-size:64px;z-index:2}body.touch #bl{top:auto;bottom:8px;left:50%;transform:translateX(-50%);width:160px;text-align:center}
+body.touch #tl{width:min(230px,34vw)}body.touch #tr{width:min(300px,36vw)}body.touch #obj{font-size:13px}
+body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
+@media(prefers-reduced-motion:reduce){#count.red,#tvtxt.on,#tvtxt span{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="fx"><div id="vig"></div><canvas id="grain" width="256" height="144"></canvas><div id="blood"></div><div id="flash"></div><div class="bar" id="lbTop"></div><div class="bar" id="lbBot"></div><div id="fade"></div></div>
+<div id="tvtxt"><span>SON DAKİKA · BALİSTİK FÜZE TEHDİDİ · ŞEHİR MERKEZİ HEDEFTE · DERHAL SIĞINAKLARA GEÇİN · BU BİR TATBİKAT DEĞİLDİR · SON DAKİKA · BALİSTİK FÜZE TEHDİDİ</span></div>
+<div id="hud" hidden>
+  <div id="tl"><div id="dayl"></div><div id="loc"></div>
+    <div class="meter"><span>Sağlık</span><i><b id="hpB"></b></i></div>
+    <div class="meter"><span>Kondisyon</span><i><b id="stB"></b></i></div>
+    <div id="stat"></div></div>
+  <div id="tr"><div id="obj"></div><div id="team"></div></div>
+  <div id="cross"></div>
+  <div id="prompt" hidden><span id="ptxt"></span><i id="pbar"><b></b></i></div>
+  <div id="count" hidden></div>
+  <div id="bl"><div id="noiseL">SESSİZ</div><i id="noiseM"><b></b></i><div id="micL"></div></div>
+  <div id="br"><div id="wname"></div><div id="ammo"></div><div id="res"></div></div>
+  <div id="toasts"></div>
+  <div id="build" hidden></div>
+</div>
+<div id="tags"></div>
+<div id="sub"></div>
+<div id="locBig"></div>
+<div id="menu" hidden>
+  <div>
+    <div class="hz"></div>
+    <h1>SIFIR<br><em>NOKTASI</em></h1>
+    <p class="tag">Bomba düşmeden önce 60 saniyen var. Sonrası kül, açlık ve sesi duyan kör şeyler.</p>
+    <div class="mb">
+      <button class="pri" data-m="new">TEK BAŞINA OYNA <span style="color:#111">≈ 1 saat</span></button>
+      <button class="pri alt" data-m="mp">ARKADAŞLARLA OYNA <span>2-6 kişi · sesli</span></button>
+      <button data-m="cont" id="mcont">Son günden devam et</button>
+      <div class="set">
+        <button data-m="q">Grafik <span id="qv"></span></button>
+        <button data-m="t">Ekip <span id="tv"></span></button>
+        <button data-m="v">Radyo sesi <span id="vv"></span></button>
+        <button data-m="mic">Mikrofon <span id="mv"></span></button>
+        <button data-m="s">Hassasiyet <span id="sv"></span></button>
+        <button data-m="help">Nasıl oynanır</button>
+      </div>
+    </div>
+    <div id="mhelp" hidden>
+      <p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş · <b>Shift</b> koş · <b>C</b> eğil · <b>E</b> (basılı) etkileşim</p>
+      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
+      <p>Telefonda: sol yarı yürüme çubuğu, sağ yarıyı sürükleyerek bak. Düşük grafik telefonda akıcı çalışır.</p>
+      <p>Mutantlar <b>kör</b>. Işık seni ele vermez, <b>ses</b> verir. Mikrofonu açarsan kendi sesin de duyulur.</p>
+    </div>
+    <p class="mnote">Tek başına oynarken ekibin yapay zekâdır. Arkadaşlarla oynamak için oda kur, kodu at. Kulaklıkla oyna.</p>
+    <p id="ends"></p>
+  </div>
+</div>
+<div id="panel" hidden></div>
+<canvas id="map" hidden></canvas>
+<div id="touch" hidden>
+  <div id="stick"><div id="knob"></div></div>
+  <div class="tb big" data-k="fire" style="right:26px;bottom:110px">ATEŞ</div>
+  <div class="tb md" data-k="use" style="right:124px;bottom:56px">E</div>
+  <div class="tb md" data-k="weap" style="right:30px;bottom:24px">SİLAH</div>
+  <div class="tb md" data-k="reload" style="right:124px;bottom:130px">R</div>
+  <div class="tb md" data-k="crouch" style="right:118px;bottom:204px">EĞİL</div>
+  <div class="tb md" data-k="sprint" style="right:40px;bottom:214px">KOŞ</div>
+  <div class="tb md" data-k="flash" style="right:196px;bottom:90px">FENER</div>
+  <div id="tr2">
+    <div class="tb sm" data-k="map" style="position:static">HRT</div>
+    <div class="tb sm" data-k="build" style="position:static">İNŞA</div>
+    <div class="tb sm" data-k="mask" style="position:static">MSK</div>
+    <div class="tb sm" data-k="heal" style="position:static">İLAÇ</div>
+    <div class="tb sm" data-k="shout" style="position:static">BAĞIR</div>
+    <div class="tb sm" data-k="team" style="position:static">EKİP</div>
+    <div class="tb sm" data-k="mic" style="position:static">MİK</div>
+    <div class="tb sm" data-k="pause" style="position:static">II</div>
+  </div>
+</div>
+<div id="loading">YÜKLENİYOR</div>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

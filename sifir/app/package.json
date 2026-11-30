@@ -1,0 +1,11 @@
+{
+  "name": "sifir-noktasi-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sıfır Noktası Android kabuğu (Capacitor). Web dosyaları: node sifir/build.mjs --apk",
+  "devDependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/cli": "^6.1.0",
+    "@capacitor/core": "^6.1.0"
+  }
+}

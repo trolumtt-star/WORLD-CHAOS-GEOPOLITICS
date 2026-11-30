@@ -2,3 +2,7 @@ node_modules/
 /www/
 /android/
 *.log
+/sifir/app/www/
+/sifir/app/android/
+/sifir/app/node_modules/
+/public/sifir-noktasi/debug.html

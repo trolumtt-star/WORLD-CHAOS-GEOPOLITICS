@@ -1,0 +1,8 @@
+{
+  "appId": "com.kaosstudios.sifirnoktasi",
+  "appName": "Sıfır Noktası",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#000000"
+  }
+}

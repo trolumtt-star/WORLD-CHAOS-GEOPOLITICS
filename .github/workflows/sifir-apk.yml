@@ -1,0 +1,104 @@
+# Sıfır Noktası Android APK'sı. main'e her Sıfır Noktası değişikliğinde kendiliğinden derlenir.
+# İndirme linki (hep aynı): https://github.com/<kullanıcı>/<depo>/releases/download/sifir-noktasi/sifir-noktasi.apk
+name: Sifir Noktasi APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['sifir/**', '.github/workflows/sifir-apk.yml']
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Oyunun bağlanacağı sunucu (boş = Render adresi)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Bağımlılıklar (socket.io istemcisi + Capacitor)
+        run: |
+          npm install
+          cd sifir/app && npm install
+
+      - name: Oyun dosyalarını hazırla (sifir/app/www)
+        run: node sifir/build.mjs --apk
+        env:
+          SERVER_URL: ${{ github.event.inputs.server_url || 'https://world-chaos-geopolitics.onrender.com' }}
+
+      - name: Android projesini oluştur
+        working-directory: sifir/app
+        run: npx cap add android
+
+      - name: İmza anahtarını geri yükle
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sifir-signing-key-v1
+
+      - name: İmza anahtarı yoksa oluştur
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > ~/.android/debug.keystore; fi
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Sifir Noktasi,O=Kaos Studios,C=TR"
+          fi
+
+      - name: Sürüm, yatay ekran, mikrofon izni, tam ekran
+        working-directory: sifir/app
+        run: |
+          G=android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" "$G"
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" "$G"
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' "$M"
+          grep -q RECORD_AUDIO "$M" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' "$M"
+          D=android/app/src/main/java/com/kaosstudios/sifirnoktasi
+          sed 's/^package com.kaosstudios.worldchaos;/package com.kaosstudios.sifirnoktasi;/; s/0xFF07070C/0xFF000000/g' ../../native/android/MainActivity.java > "$D/MainActivity.java"
+          grep -n "permission\|screenOrientation" "$M"
+
+      - name: Senkronize et
+        working-directory: sifir/app
+        run: npx cap sync android
+
+      - name: APK derle
+        working-directory: sifir/app/android
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Deneme $i başarısız, 60 sn bekleniyor..."; sleep 60
+          done
+          exit 1
+
+      - name: APK'yı adlandır
+        run: cp sifir/app/android/app/build/outputs/apk/debug/app-debug.apk sifir-noktasi.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sifir-noktasi-apk
+          path: sifir-noktasi.apk
+
+      - name: Sabit indirme linkine yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view sifir-noktasi >/dev/null 2>&1 || gh release create sifir-noktasi --target "${{ github.sha }}" --title "Sıfır Noktası (Android)" --latest=false --notes "📱 Telefondan sifir-noktasi.apk dosyasına dokun, indir ve kur. Arkadaşlarla oynamak için: Arkadaşlarla Oyna › Oda kur › 5 harfli kodu at."
+          gh release upload sifir-noktasi sifir-noktasi.apk --clobber
+          echo "İndir: https://github.com/${{ github.repository }}/releases/download/sifir-noktasi/sifir-noktasi.apk"
