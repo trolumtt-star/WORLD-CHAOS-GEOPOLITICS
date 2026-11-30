@@ -2,7 +2,8 @@
 const MODELS = {};
 async function loadModels(prog) {
   const L = new GLTFLoader(), done = {};
-  const load = (u, k) => new Promise((res, rej) => L.load(u, res, ev => { done[k] = ev.total ? ev.loaded / ev.total : .5; prog && prog((done.s || 0) * .4 + (done.m || 0) * .6); }, rej));
+  const load1 = (u, k) => new Promise((res, rej) => L.load(u, res, ev => { done[k] = ev.total ? ev.loaded / ev.total : .5; prog && prog((done.s || 0) * .4 + (done.m || 0) * .6); }, rej));
+  const load = (u, k) => load1(u, k).catch(() => load1(u.replace('.glb', '.gltf.json'), k));
   const [S, M] = await Promise.all([load('assets/Soldier.glb', 's'), load('assets/Michelle.glb', 'm')]);
   const restOf = gl => { const m = {}; gl.scene.traverse(o => { if (o.isBone) m[o.name] = o.quaternion.clone(); }); return m; };
   const RS = restOf(S), RM = restOf(M);
