@@ -301,7 +301,8 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
 <div id="loading">YÜKLENİYOR</div>
 <noscript>Bu oyun için JavaScript gerekli.</noscript>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
-
-<script type="module" src="./game.js?v=mx53ax58"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));</script>
+<script type="module" src="./game.js?v=mx53gntd"></script>
 </body>
 </html>

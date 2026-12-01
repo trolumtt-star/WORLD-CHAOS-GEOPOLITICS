@@ -30,7 +30,8 @@ if (apk) {
   const sio = path.join(ROOT, 'node_modules', 'socket.io', 'client-dist', 'socket.io.min.js');
   if (fs.existsSync(sio)) fs.copyFileSync(sio, path.join(out, 'socket.io.min.js'));
   else console.warn('Uyarı: socket.io istemcisi bulunamadı (önce npm install).');
-} else html = html.replace('<!--__EXTRA__-->', '');
+} else html = html.replace('<!--__EXTRA__-->', `<link rel="manifest" href="manifest.webmanifest">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));</script>`);
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, debug ? 'debug.html' : 'index.html'), debug ? html.replace('./game.js', './game.debug.js') : html);
 fs.writeFileSync(path.join(out, debug ? 'game.debug.js' : 'game.js'), js);

@@ -1,0 +1,19 @@
+{
+  "name": "Sıfır Noktası",
+  "short_name": "Sıfır Noktası",
+  "description": "Nükleer kıyamet, zombiler, 100 gün.",
+  "id": "/sifir-noktasi/",
+  "start_url": "/sifir-noktasi/",
+  "scope": "/sifir-noktasi/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0c0a09",
+  "theme_color": "#0c0a09",
+  "lang": "tr",
+  "icons": [
+    { "src": "assets/icon192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
