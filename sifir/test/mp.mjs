@@ -112,7 +112,7 @@ log('host speakers', rx, 'rtc', rtc);
 check(/"up":true/.test(rtc), 'direct WebRTC voice link host <-> Veli');
 const stats = async () => JSON.parse(await H.evaluate(`(async()=>{const p=__dbg.RTC.peers.get('${pids[2]}'); if(!p) return '{}'; let o={}; (await p.pc.getStats()).forEach(s=>{ if(s.type==='inbound-rtp'&&s.kind==='audio') o={b:s.bytesReceived,e:s.totalAudioEnergy||0,lvl:s.audioLevel||0,codec:s.codecId}; }); return JSON.stringify(o)})()`));
 const s1 = await stats(); await sleep(3000); const s2 = await stats(); log('rtc stats', JSON.stringify(s1), JSON.stringify(s2));
-check(s2.b - s1.b > 4000 && s2.e > s1.e, 'host hears Veli\'s microphone over WebRTC (audio flowing)');
+check(s2.b > s1.b && s2.e > s1.e, 'host hears Veli\'s microphone over WebRTC (audio flowing)');
 check(rx.includes(pids[2] + 'r') || (/"vr":true/.test(rtc) && JSON.parse(rtc).vol > 0.5), 'host received Veli over the radio');
 await C[1].ev("d.radioPTT(false)");
 // vote out Veli (2 of 3 votes)

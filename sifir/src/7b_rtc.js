@@ -67,7 +67,11 @@ const RTC = {
   },
   mix(pid, p, dt) {
     const r = RP.get(pid); if (!r || !p.el) return;
-    if (p.an) { p.an.getFloatTimeDomainData(p.buf); let s = 0; for (let i = 0; i < p.buf.length; i++) s += p.buf[i] * p.buf[i]; p.lvl = Math.sqrt(s / p.buf.length); }
+    let al = 0; if (p.an) { p.an.getFloatTimeDomainData(p.buf); let s = 0; for (let i = 0; i < p.buf.length; i++) s += p.buf[i] * p.buf[i]; al = Math.sqrt(s / p.buf.length); }
+    // also read the receiver's own level (works even where WebAudio can't tap a remote stream)
+    p.stT = (p.stT || 0) - dt;
+    if (p.stT <= 0 && p.up) { p.stT = .25; p.pc.getStats().then(rs => rs.forEach(x => { if (x.type === 'inbound-rtp' && x.kind === 'audio') { const e = x.totalAudioEnergy || 0, du = x.totalSamplesDuration || 0; p.slvl = p.lastE != null && du > p.lastD ? Math.sqrt(Math.max(0, e - p.lastE) / (du - p.lastD)) : (x.audioLevel || 0); p.lastE = e; p.lastD = du; } })).catch(() => { }); }
+    p.lvl = Math.max(al, p.slvl || 0);
     const talking = p.lvl > .012; if (talking) r.talkT = T;
     const d = r.zone === P.zone ? Math.hypot(r.x - P.x, r.z - P.z) : 999;
     let v = 0;
