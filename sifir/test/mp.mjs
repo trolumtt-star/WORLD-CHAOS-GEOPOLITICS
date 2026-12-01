@@ -105,7 +105,7 @@ const rx = await H.ev(`return [...d.VC.speakers.keys()].join(',')`);
 log('host speakers', rx); check(rx.includes(pids[2] + 'r'), 'host received Veli over the radio');
 await C[1].ev("d.radioPTT(false)");
 // vote out Veli (2 of 3 votes)
-await H.ev(`d.hostDo('vote', { t: '${pids[2]}' })`); await C[0].ev(`d.hostDo('vote', { t: '${pids[2]}' })`); await sleep(2500);
+await H.ev(`d.hostDo('vote', { v: '${pids[2]}' })`); await C[0].ev(`d.hostDo('vote', { v: '${pids[2]}' })`); await sleep(2500);
 check((await C[1].ev('return d.P.exiled')) > 0, 'Veli voted out (exiled)');
 for (const [i, p] of [H, ...C].entries()) await p.screenshot({ path: `${OUT}/p${i}.png` });
 log('errors:', errs.length); for (const e of errs.slice(0, 30)) log(e);
