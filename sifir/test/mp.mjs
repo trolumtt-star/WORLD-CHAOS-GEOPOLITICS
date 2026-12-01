@@ -27,7 +27,8 @@ for (const n of ['Ali', 'Veli']) { const p = await open(n, {}); await p.click('[
 await sleep(1500);
 check((await H.ev("return d.NET.lobby && d.NET.lobby.players.length")) === 3, 'lobby has 3 players');
 await H.click('[data-a=mpstart]'); await sleep(4000);
-await H.keyboard.press('Space'); await sleep(1500);
+for (let i = 0; i < 20 && (await H.ev('return d.S.phase')) === 'intro'; i++) { await H.ev('d.skipIntro()'); await sleep(1000); }
+log('phases after skip', (await Promise.all([H, ...C].map(p => p.ev('return d.S.phase')))).join(','));
 // fast-forward the 60 s scramble: everybody into the bunker
 for (const p of [H, ...C]) await p.ev("d.P.x=0; d.P.z=-5;");
 await H.ev("d.ALLY().forEach(a=>{a.inside=true;a.zone='bunker'}); d.S.count=.2");
@@ -65,7 +66,7 @@ check(await C[1].ev(`return !!d.RP.get('${pids[1]}').down`), 'Veli sees Ali down
 await C[1].ev(`d.hostDo('rev', { pid: '${pids[1]}', by: 'Veli' })`); await sleep(2500);
 check(!(await C[0].ev('return d.P.down')), 'Ali revived by Veli');
 // bleed out → zombie player
-await C[0].ev("d.hurtPlayer(500)"); await sleep(800); await C[0].ev("d.P.downT=.05"); await sleep(7000);
+await C[0].ev("d.hurtPlayer(500)"); await sleep(800); await C[0].ev("d.P.downT=.05"); await sleep(7000); await C[0].ev('d.P.hp=170');
 check((await C[0].ev('return d.P.zmb')) === 1, 'Ali rose as a zombie');
 check(await H.ev(`return !!d.RP.get('${pids[1]}').zmb`), 'host sees Ali as zombie');
 const zhp = await C[0].ev('return d.P.hp');
