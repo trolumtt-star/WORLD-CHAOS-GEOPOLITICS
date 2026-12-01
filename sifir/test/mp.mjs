@@ -110,7 +110,8 @@ const rx = await H.ev(`return [...d.VC.speakers.keys()].join(',')`);
 const rtc = await H.ev(`const p=d.RTC.peers.get('${pids[2]}'); const r=d.RP.get('${pids[2]}'); return JSON.stringify({ up: !!(p&&p.up), lvl: p?+p.lvl.toFixed(3):0, vol: p&&p.el?+p.el.volume.toFixed(2):-1, vr: !!(r&&r.vr), peers: d.RTC.peers.size })`);
 log('host speakers', rx, 'rtc', rtc);
 check(/"up":true/.test(rtc), 'direct WebRTC voice link host <-> Veli');
-check(JSON.parse(rtc).lvl > 0.005, 'host hears Veli\'s microphone over WebRTC');
+let pk = 0; for (let i = 0; i < 30; i++) { pk = Math.max(pk, await H.ev(`const p=d.RTC.peers.get('${pids[2]}'); return p ? p.lvl : 0`)); await sleep(100); }
+log('peak level', pk); check(pk > 0.005, 'host hears Veli\'s microphone over WebRTC');
 check(rx.includes(pids[2] + 'r') || (/"vr":true/.test(rtc) && JSON.parse(rtc).vol > 0.5), 'host received Veli over the radio');
 await C[1].ev("d.radioPTT(false)");
 // vote out Veli (2 of 3 votes)
