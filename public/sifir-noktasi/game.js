@@ -4028,19 +4028,22 @@ function update(dt) {
   AU.musicTick(Math.min(.1, dt));
   AU.heliTick(HELI && !(HELI.up > 200) && S.phase !== 'menu' ? Math.pow(clamp(1 - Math.hypot(P.x - 10, P.z + 165) / 260, 0, 1), 1.4) * (P.zone === 'out' ? .95 : .06) : 0);
   if (S.phase === 'menu') { T += dt; return; }
-  if (S.ui) return;
+  // a menu pauses a single-player game; in multiplayer the world keeps running (the host simulates for everyone)
+  if (S.ui && !isMP()) return;
+  const uiOpen = !!S.ui;
   // photo mode: a single-player game freezes, multiplayer keeps running underneath
   if (PHOTO.on) { photoTick(dt); INP.mx = INP.my = 0; if (!isMP()) return; }
   // slow motion (death camera)
   if (S.slowmo > 0) { S.slowmo -= dt; dt *= .35; }
   T += dt;
-  if (!PHOTO.on) look();
+  if (!PHOTO.on && !uiOpen) look();
   if (S.phase === 'intro') updateIntro(dt);
   else if (S.phase === 'scramble') updateScramble(dt);
   else if (S.phase === 'blast') updateBlast(dt);
   else if (S.phase === 'siege') updateSiege(dt);
   else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 3.2) { S.deadT2 = 0; ending('olum'); } }
-  if (P.alive && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
+  if (P.alive && !uiOpen && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
+  else if (uiOpen) { P.vx = P.vz = 0; PROMPT = null; }
   interpRP(dt);
   updateFeatures(dt);
   updateZombiePlayer(dt); updateHide(dt); updateSanity(dt); updateCold(dt); updateFires(dt); turretTick(dt);
