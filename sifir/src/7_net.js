@@ -47,9 +47,9 @@ async function netConnect() {
 }
 function netLost(err) { toast(err || 'Odadan düşüldü', 4); NET.code = null; NET.on = false; mpPanel(); }
 function mkRP(p) { return { pid: p.pid, name: p.name || 'Oyuncu', slot: p.slot || 0, x: 0, z: 0, tx: 0, tz: 0, yaw: 0, tyaw: 0, pitch: 0, zone: 'house', cr: 0, w: 'fist', fl: 0, hp: 100, alive: true, isRemote: true, lastNoiseT: -9, spd: 0, ph: 0, car: -1, talkT: -9, shotT: -9 }; }
-const humansOut = () => { const L = []; if (P.zone === 'out' && P.alive) L.push(P); for (const r of RP.values()) if (r.zone === 'out' && r.alive) L.push(r); return L; };
+const humansOut = () => { const L = []; if (P.zone === 'out' && P.alive && !P.zmb) L.push(P); for (const r of RP.values()) if (r.zone === 'out' && r.alive && !r.zmb) L.push(r); return L; };
 function nearestHumanDist(x, z) { let d = 1e9; for (const h of humansOut()) d = Math.min(d, Math.hypot(h.x - x, h.z - z)); return d; }
-const humansAlive = () => (P.alive ? 1 : 0) + [...RP.values()].filter(r => r.alive).length;
+const humansAlive = () => (P.alive && !P.zmb ? 1 : 0) + [...RP.values()].filter(r => r.alive && !r.zmb).length;
 
 /* ---------- broadcast helpers ---------- */
 function hsend(m, vol) { if (NET.on && NET.host && NET.sock) NET.sock.emit(vol ? 'hv' : 'h', m); }
@@ -90,11 +90,11 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
-function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper', 'butcher'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0, P.hidden ? 1 : 0, P.zmb === 2 ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
-  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0]);
+  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.zmb ? 3 : r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0, r.hd ? 1 : 0, r.trz ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
     m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0)]),
@@ -103,7 +103,7 @@ function hostSnap() {
   };
 }
 function hostSlow() {
-  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0, sgr: STRANGERS.map(s => [s.id, r2(s.x), r2(s.z), r2(s.yaw), s.model, s.st === 'leave' ? 1 : 0, s.kind]) };
+  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0, sgr: STRANGERS.map(s => [s.id, r2(s.x), r2(s.z), r2(s.yaw), s.model, s.st === 'leave' ? 1 : 0, s.kind]), dog: DOG ? [r2(DOG.x), r2(DOG.z), r2(DOG.yaw), DOG.st === 'follow' ? 1 : 0, DOG.zone, r2(DOG.spd || 0)] : 0, cup: CARS.map(c => c.up || 0) };
 }
 function netSendFull(pid) { if (!NET.sock || !NET.host) return; NET.sock.emit('to', { pid, m: { t: 'full', ph: S.phase, ck: snapshot() } }); NET.dirty = true; }
 function netHost(dt) {
@@ -120,7 +120,7 @@ function onClientMsg(pid, m) {
   if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === pid); r = mkRP(lp || { pid }); RP.set(pid, r); }
   switch (m.t) {
     case 'p':
-      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.talk = m.tk; r.car = m.car;
+      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.zmb = m.al === 3; r.hd = !!m.hd; r.trz = !!m.trz; r.talk = m.tk; r.car = m.car;
       if (m.car >= 0 && CARS[m.car]) { const c = CARS[m.car]; c.x = m.x; c.z = m.z; c.yaw = m.cy; c.hp = m.chp; c.spd = m.cs; c.dead = !!m.cd; c.driver = pid; }
       break;
     case 'd': applyDiff(m.d); break;
@@ -158,7 +158,7 @@ function netClient(dt) {
   NET.sendT -= dt; NET.slowT -= dt;
   if (NET.sendT <= 0) {
     NET.sendT = 1 / 12; const c = P.car;
-    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.down ? 2 : 1) : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
+    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, hd: P.hidden ? 1 : 0, trz: P.zmb === 2 ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
   }
   if (NET.slowT <= 0) { NET.slowT = .25; const d = clientDiff(); if (d) csend({ t: 'd', d }); }
 }
@@ -167,7 +167,7 @@ function applyPlayers(pl) {
   for (const a of pl) {
     if (a[0] === NET.pid) continue; seen.add(a[0]);
     let r = RP.get(a[0]); if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === a[0]); r = mkRP(lp || { pid: a[0] }); r.x = a[1]; r.z = a[2]; RP.set(a[0], r); }
-    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.down = a[9] === 2; r.hp = a[10]; r.car = a[11]; r.talk = a[12];
+    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.down = a[9] === 2; r.zmb = a[9] === 3; r.hp = a[10]; r.car = a[11]; r.talk = a[12]; r.hd = !!a[13]; r.trz = !!a[14];
   }
   for (const k of RP.keys()) if (!seen.has(k)) RP.delete(k);
 }
@@ -211,6 +211,8 @@ function onHostMsg(m) {
   if (m.t === 'w') {
     const pend = clientDiff(); if (pend) csend({ t: 'd', d: pend }); // bekleyen değişiklikleri önce gönder
     const mag = S.inv.mag; S.inv = m.inv; S.inv.mag = mag;
+    if (m.dog) { if (!DOG) DOG = {}; if (DOG.x == null) { DOG.x = m.dog[0]; DOG.z = m.dog[1]; } Object.assign(DOG, { tx: m.dog[0], tz: m.dog[1], yaw: m.dog[2], st: m.dog[3] ? 'follow' : 'stray', zone: m.dog[4], spd: m.dog[5] }); } else if (m.dog === 0) DOG = null;
+    if (m.cup) m.cup.forEach((u, i) => { if (CARS[i]) CARS[i].up = u; });
     if (m.sgr) { const keep = new Map(STRANGERS.map(s => [s.id, s])); STRANGERS.length = 0; for (const a of m.sgr) { const s = keep.get(a[0]) || { id: a[0] }; Object.assign(s, { x: a[1], z: a[2], yaw: a[3], model: a[4], st: a[5] ? 'leave' : 'idle', spd: a[5] ? 4 : 0, kind: a[6] }); STRANGERS.push(s); } }
     for (const key of ['taken', 'looted', 'cut']) S[key] = Object.assign({}, S[key], m[key]);
     for (const k in m.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], m.scrap[k]);
@@ -242,6 +244,11 @@ function onEvent(m) {
     case 'end': ending(m.end); break;
     case 'hurt': if (P.alive) hurtPlayer(m.d, m.boss ? null : { type: 'x' }); break;
     case 'revive': reviveMe(m.by); break;
+    case 'traitor': becomeTraitor(m.d); break;
+    case 'exile': exileMe(); break;
+    case 'zhurt': zmbHurt(m.d); break;
+    case 'ach': unlock(m.id); break;
+    case 'dog': if (m.k === 'growl') dogGrowl(m.x, m.z); else if (m.k === 'dead') toast('Karabaş öldü...', 5); break;
     case 'jump': jumpscare(); break;
     case 'snd': { const s = spat(m.x, m.z); if (m.s === 'roar') AU.roar(m.v || 1); else if (m.s === 'boom') AU.boom(); shake(m.sh || 0); break; }
   }
@@ -251,6 +258,8 @@ function onRelay(pid, m) {
   const s = spat(r.x, r.z);
   if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 14, 0, true); }
   else if (m.k === 'flare') flareSpawn(m, false);
+  else if (m.k === 'fire') fireSpawn(m);
+  else if (m.k === 'zswing') { r.atkT = T; AU.snarl(s[0], s[1]); }
   else if (m.k === 'down') { say(r.name, 'Vuruldum! Yerdeyim, kaldırın beni!', 3); AU.hurt(); }
   else if (m.k === 'shout') { AU.tone('sawtooth', 220, 160, .5, .4 * s[0], s[1], .5, .03, 0, [6, 8]); say(r.name, 'HEEEEY!', 1.2); }
   else if (m.k === 'swing') AU.swing();
@@ -324,7 +333,7 @@ function mpPanel() {
   <ul class="team">${rows}</ul>
   <h3>Yapay zekâ arkadaş</h3>
   <div class="row">${host ? `<button data-a="ai-">−</button><button class="ghost" disabled>${L.ai} kişi</button><button data-a="ai+">+</button>` : `<p class="dim">${L.ai} yapay zekâ arkadaş katılacak.</p>`}</div>
-  <div class="row">${host ? `<button class="pri" data-a="mpstart">${L.started ? 'YENİDEN BAŞLAT' : 'BAŞLAT'} (${L.players.length} kişi)</button>` : `<p class="dim">${L.started ? 'Oyun sürüyor, katılınıyor...' : 'Kurucunun başlatması bekleniyor...'}</p>`}
+  <div class="row">${host ? `<button class="pri" data-a="mpstart">${L.started ? 'YENİDEN BAŞLAT' : 'BAŞLAT'} (${L.players.length} kişi)</button><button data-a="rules">Kurallar: ${DIFF_N[SET.ng.diff]}${SET.ng.hc ? ' · Hardcore' : ''}${SET.ng.traitor ? ' · Hain' : ''}</button>` : `<p class="dim">${L.started ? 'Oyun sürüyor, katılınıyor...' : 'Kurucunun başlatması bekleniyor...'}</p>`}
   <button class="ghost" data-a="mpcopy">Kodu kopyala</button><button class="ghost" data-a="mpleave">Odadan çık</button></div>
   <p class="dim">Mikrofon: menüden ya da oyunda T tuşu / MİK butonu. Yakınındakiler seni duyar... mutantlar da.</p></div>`);
 }

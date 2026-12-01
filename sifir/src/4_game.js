@@ -4,12 +4,12 @@ const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vo
 try { Object.assign(SET, JSON.parse(localStorage.getItem('sn_set') || '{}')); } catch (e) { }
 const saveSet = () => { try { localStorage.setItem('sn_set', JSON.stringify(SET)); } catch (e) { } };
 const QUALS = [
-  { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
-  { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
+  { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 1, shafts: 0, ao: 0, gore: 1 },
+  { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
+  { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
+  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 }];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
-const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr'];
+const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr', 'rag', 'shafts', 'ao', 'gore'];
 function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
 if (SET['g_scale'] == null) applyPreset(SET.q);
 if (SET.fov == null) SET.fov = IS_TOUCH ? 78 : 72;
@@ -26,6 +26,7 @@ let ALLY = [], MONS = [], CARS = [], STRUCTS = [], PARTS = [], HELI = null, BOSS
 const INP = { k: {}, fire: false, firePressed: false, use: false, mx: 0, my: 0, jx: 0, jy: 0, lookDrag: false };
 const NAMES_DEAD = [];
 function resetPlayer() {
+  Object.assign(P, { zmb: 0, zdead: 0, down: false, hidden: null, traitor: null, exiled: 0, san: 100, cold: 100, breath: 100, nv: false }); try { document.body.classList.remove('zmb', 'nv'); } catch (e) { }
   Object.assign(P, { vx: 0, vz: 0, radLvl: 0, x: -2.2, z: 1.6, yaw: Math.PI / 2, pitch: -.05, hp: 100, st: 100, crouch: false, sprint: false, zone: 'house', w: 'fist', cd: 0, rel: 0, bob: 0, stepT: 0, flOn: false, batt: 100, maskOn: false, filterT: 0, rad: 0, noise: 0, lastNoiseT: -9, car: null, eye: 1.65, swing: 0, recoil: 0, hurtT: 0, alive: true, muzzle: 0, lookYaw: 0, holdT: 0, holdId: null, shake: 0, kickT: 0 });
 }
 function newState() {
@@ -50,6 +51,7 @@ const MDEF = {
   brute: { hp: 480, walk: .8, run: 3.4, dmg: 40, reach: 2.9, hear: .9, sc: 2.3 },
   screamer: { hp: 95, walk: .9, run: 4.3, dmg: 12, reach: 1.6, hear: 1.4, sc: 1 },
   helper: { hp: 150, walk: .75, run: 4.7, dmg: 24, reach: 1.8, hear: 1.15, sc: 1.04 },
+  butcher: { hp: 1100, walk: 1.15, run: 3.6, dmg: 55, reach: 2.3, hear: 1.3, sc: 1.45 },
   boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 }
 };
 const ITEMS = {
@@ -143,7 +145,7 @@ function spat(x, z) { // gain & pan for a world sound
 }
 function part(x, y, z, vx, vy, vz, life, c, s, grav, add, grow, a) { if (PARTS.length > 1400) PARTS.shift(); PARTS.push({ x, y, z, vx, vy, vz, l: life, m: life, c, s, g: grav == null ? 9 : grav, add, grow, a }); }
 function blood(x, y, z, n) {
-  for (let i = 0; i < n; i++) part(x, y, z, rr(-2.2, 2.2), rr(-.5, 3), rr(-2.2, 2.2), rr(.5, 1.1), [rr(.18, .32), .005, .005], rr(1.5, 4), 9.8);
+  for (let i = 0; i < n; i++) { part(x, y, z, rr(-2.2, 2.2), rr(-.5, 3), rr(-2.2, 2.2), rr(.5, 1.1), [rr(.18, .32), .005, .005], rr(1.5, 4), 9.8); PARTS[PARTS.length - 1].bl = 1; }
   for (let i = 0; i < 3; i++) part(x, y, z, rr(-.5, .5), rr(-.2, .4), rr(-.5, .5), rr(.4, .8), [.22, .01, .01], rr(12, 22), .3, false, true, .55);
 }
 function sparks(x, y, z, n) { for (let i = 0; i < n; i++) part(x, y, z, rr(-3.5, 3.5), rr(0, 3.5), rr(-3.5, 3.5), rr(.12, .35), [1, .7, .3], rr(1, 2.2), 7, true); }
@@ -184,6 +186,7 @@ function setupInts() {
   // market
   addInt({ id: 'metro', zone: 'out', x: -85, z: 51, r: 2.6, label: () => S.flags.market ? 'Laboratuvar pazarına in' : 'Demir kapı kilitli... İçeriden sesler geliyor', fn: () => { if (S.flags.market) toMarket(); else AU.bang(.5); } });
   addInt({ id: 'mexit', zone: 'market', x: -481, z: 0, r: 2.4, label: () => 'Yüzeye çık', fn: () => fromMarket() });
+  addInt({ id: 'vote', zone: 'bunker', x: 500, z: 1.6, r: 1.6, cond: () => !!S.flags.traitor, label: () => 'Oylama: hain kim?', fn: votePanel });
   addInt({ id: 'board', zone: 'bunker', x: 497.4, z: -4.2, r: 1.8, label: () => 'Görev panosu' + (S.flags.q ? ' (aktif görev)' : ''), fn: questBoard });
   addInt({ id: 'upg', zone: 'bunker', x: 503.4, z: 3.6, r: 1.9, label: () => 'Sığınağı geliştir', fn: upgradePanel });
   addInt({ id: 'cctv', zone: 'bunker', x: 503.4, z: -4.2, r: 1.6, cond: () => !!S.flags.up_cam, label: () => 'Güvenlik kamerasını izle', fn: () => cctvToggle(true) });
@@ -271,6 +274,8 @@ function bunkerDoor() {
   if (S.phase === 'scramble') { if (S.count > 3) { if (isClient()) { csend({ t: 'act', a: 'shut' }); return; } S.count = .01; btoast((MYNAME || 'Biri') + ' kapıyı kilitledi.', 3); } return; }
   if (S.day < 5) { AU.geiger(1); toast('Dozimetre deli gibi tıkırdıyor. Radyoyu dinle, bekle.', 3); return; }
   if (S.phase !== 'day') return;
+  if (P.zmb) { toast('Kapı kilitli. İçeriden taze et kokusu geliyor...', 2); return; }
+  if (P.zone === 'out' && P.exiled && S.day < P.exiled) { toast('Ekip seni içeri almıyor. ' + (P.exiled - S.day) + ' gün daha.', 2.5); return; }
   openDoor('bunker');
   fade(() => {
     openDoor('out');
@@ -311,7 +316,7 @@ function startNewGame() {
   ALLY = []; MONS = []; PARTS = []; BOSS = null; HELI = null; NET.stid = 0; NET.base = null; MID = 0;
   for (const st of STRUCTS) if (st.col) st.col.dead = true; STRUCTS = [];
   for (const l of LIGHTS) if (l.st) l.on = false;
-  CARS = [mkCar('pickup', 11, 0, Math.PI)]; resetWorldObjs();
+  CARS = [mkCar('pickup', 11, 0, Math.PI)]; resetWorldObjs(); DOG = null; CAMPF.length = 0; FLARES.length = 0; STRANGERS.length = 0; applyGameOpts();
   const n = isMP() ? (isClient() ? 0 : clamp(NET.ai, 0, 5)) : clamp(SET.team - 1, 1, 5);
   const seats = [[-3.6, 2.2], [-3.6, 3.4], [-4.2, 1.6], [-2.2, 4.2], [-5.3, 4.2]];
   for (let i = 0; i < n; i++) ALLY.push(mkAlly(i, false, seats[i][0], seats[i][1]));
@@ -388,7 +393,9 @@ function updateBlast(dt) {
 }
 function startDay(first) {
   setPre(false); closePanel();
-  for (const k of ['cloth', 'chem', 'meat', 'dirty', 'flares', 'walkie', 'nvg']) if (S.inv[k] == null) S.inv[k] = 0;
+  for (const k of ['cloth', 'chem', 'meat', 'dirty', 'flares', 'walkie', 'nvg', 'fires']) if (S.inv[k] == null) S.inv[k] = 0;
+  if (P.zmb && !S.flags.hc) { P.zmb = 0; P.zdead = 0; P.hp = 60; document.body.classList.remove('zmb'); setTimeout(() => toast('Ekip seni yakalayıp tedavi etti. Hâlâ titriyorsun ama insansın.', 6), 2500); }
+  seasonDayStart(); dogSpawnHost();
   if (!isClient() && S.flags.up_med && S.day % 3 === 0) { S.inv.med++; setTimeout(() => toast('Revir 1 ilk yardım çantası hazırladı.', 3), 3000); }
   if (P.down) { P.down = false; P.hp = Math.max(P.hp, 35); }
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
@@ -420,6 +427,9 @@ function objective() {
   if (S.phase === 'siege') return 'Sürüye karşı dayan: ' + Math.ceil(S.siege.t) + ' sn';
   if (S.phase !== 'day') return '';
   const o = [];
+  if (P.zmb) o.unshift(P.zdead ? 'Yeniden doğuyorsun...' : 'ZOMBİSİN: eski ekibini avla (sol tık: pençe)');
+  if (P.traitor) o.unshift('GİZLİ: sen enfektesin (J: hain menüsü)' + (S.day >= P.traitor.turn ? ' · dönüşebilirsin' : ''));
+  if (P.exiled && S.day < P.exiled) o.unshift('Sığınaktan atıldın: ' + (P.exiled - S.day) + ' gün');
   if (S.flags.q) o.push('GÖREV: ' + questName(S.flags.q) + (S.flags.q.have && (S.flags.q.k === 'fetch' || S.flags.q.k === 'child') ? ' → sığınağa götür' : ''));
   if (S.flags.bossDead || S.day >= 100) o.push(S.flags.heliGone ? 'Helikopter gitti...' : 'Stadyuma git, helikopter seni bekliyor (kuzey)' + (S.day >= 100 && !S.flags.bossDead ? ' · gün batımına kadar' : ''));
   else if (S.day >= 5) o.push('Tahliye: ' + (100 - S.day) + ' gün');
@@ -439,6 +449,7 @@ let staticLoop = null;
 function playRadio() {
   if (isClient()) { if (!S.radioOn) csend({ t: 'act', a: 'radio' }); return; }
   if (S.radioOn) return;
+  if (S.flags.radioBroken === S.day) { toast('Radyo bozuk. Kablolar koparılmış... Biri bunu bilerek yaptı.', 3); AU.play('static', .4); return; }
   let b = BROAD[S.day];
   if (!b || S.heard[S.day]) { if (R() < .35 || !b) b = { who: 'Afet ve Acil Durum Yayını', l: [pick(FILLER)] }; }
   if (!b) return;
@@ -488,10 +499,11 @@ function openSummary() {
 }
 function sleep(mode) {
   const n = aliveCount();
-  const need = mode === 'full' ? n : mode === 'half' ? Math.ceil(n / 2) : 0;
-  const f = Math.min(S.inv.food, need), w = Math.min(S.inv.water, need);
+  const mul = (S.flags.r_half ? 1.5 : 1), wmul = mul * (SEASON().k === 'summer' ? 1.5 : 1);
+  const need = Math.ceil((mode === 'full' ? n : mode === 'half' ? Math.ceil(n / 2) : 0) * mul), needW = Math.ceil((mode === 'full' ? n : mode === 'half' ? Math.ceil(n / 2) : 0) * wmul);
+  const f = Math.min(S.inv.food, need), w = Math.min(S.inv.water, needW);
   S.inv.food -= f; S.inv.water -= w;
-  const fs = f / n, ws = w / n;
+  const fs = f / (n * mul), ws = w / (n * wmul);
   const dh = -38 * (1 - fs) - 48 * (1 - ws) + 18;
   const log = [];
   if (fs < 1 || ws < 1) log.push(fs + ws < .6 ? 'Midenizdeki kramplar uyutmadı. Herkes zayıfladı.' : 'Porsiyonlar küçüktü ama idare ettiniz.');
@@ -513,6 +525,8 @@ function sleep(mode) {
   for (const a of ALLY) if (a.alive && a.hp <= 0) { a.alive = false; log.push('✝ ' + a.name + ' sabahı göremedi.'); S.morale -= 15; }
   P.rad = Math.max(0, P.rad - 45);
   if (S.flags.up_bed) P.hp = Math.min(100, P.hp + 20);
+  P.san = Math.min(100, (P.san || 100) + 40); P.cold = 100;
+  if (S.flags.doorOpen === S.day) { P.hp = Math.max(5, P.hp - 30); S.morale = Math.max(0, S.morale - 15); S.inv.food = Math.max(0, S.inv.food - 2); btoast('Gece biri kapıyı açık bırakmış! Zombiler girdi, zor kovaladınız. Herkes yaralı.', 7); }
   if (S.flags.nevD === S.day && S.flags.nev === 'knock' && !S.flags.up_door) { P.hp = Math.max(5, P.hp - 10); S.morale = Math.max(0, S.morale - 8); }
   if (P.hp <= 0) { closePanel(); ending('aclik'); return; }
   S.day++;
@@ -574,12 +588,13 @@ function finalChoice(v) {
   else ending(STRUCTS.length >= 8 && aliveAllies().length ? 'sehir' : 'isik');
 }
 function ending(k) {
-  const e = ENDINGS[k]; S.phase = 'ending'; if (!isClient()) hev('end', { end: k }); FOUND[k] = 1; try { localStorage.setItem('sn_end', JSON.stringify(FOUND)); } catch (er) { }
+  const e = ENDINGS[k]; if (S.phase !== 'ending') { try { recordRun(k); } catch (er) { } if (k === 'tahliye' || k === 'yalniz') unlock('tahliye'); if (e.d && S.flags.hc) hardcoreWipe(); }
+  S.phase = 'ending'; if (!isClient()) hev('end', { end: k }); FOUND[k] = 1; try { localStorage.setItem('sn_end', JSON.stringify(FOUND)); } catch (er) { }
   stopEngine(); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
   const nf = Object.keys(FOUND).length;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (er) { }
   panel(`<div class="end ${e.d ? 'death' : ''}"><p class="kick">${e.d ? 'ÖLDÜN' : 'SON'}</p><h1>${e.t}</h1><p class="lead">${e.x}</p>
-  <p class="dim">Gün ${S.day} · Öldürülen mutant: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
+  ${e.d && S.flags.hc ? '<p class="creepy">HARDCORE: kayıt silindi. Her şey en baştan.</p>' : ''}<p class="dim">Gün ${S.day} · Öldürülen mutant: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
   <div class="row">${isMP() ? (NET.host ? (e.d ? '<button data-a="load">Son günden devam (herkes)</button>' : '') + '<button data-a="lobby">Lobiye dön</button>' : '<button data-a="lobby">Lobiye dön</button>') : (k === 'kul' ? '<button data-a="new">Tekrar dene</button>' : e.d ? '<button data-a="load">Son günden devam</button>' : '') + `<button class="${e.d ? 'ghost' : ''}" data-a="new">Yeni oyun</button>`}<button class="ghost" data-a="menu">Ana menü</button></div></div>`, 'endp');
 }
 
@@ -659,7 +674,7 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), craft: v => craftDo(v), sgr: v => strangerGive(v), qacc: v => { hostDo('qacc', { i: +v }); setTimeout(questBoard, 300); }, qdrop: () => { hostDo('qdrop'); closePanel(); }, upg: v => upgradeBuy(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), rulesok: () => { closePanel(); mpPanel(); }, ngopt: v => ngOpt(v), ngstart: () => { closePanel(); startNewGame(); }, sab: v => sabotage(v), vote: v => { closePanel(); if (String(v).startsWith('ai')) aiVote(+String(v).slice(2)); else hostDo('vote', { t: v }); }, trmenu: () => traitorPanel(), photo: () => photoToggle(true), phf: () => photoCycle(), phshot: () => photoCapture(), phexit: () => photoToggle(false), rules: () => { $('panel').dataset.lobby = '1'; newGamePanel(true); }, craft: v => craftDo(v), sgr: v => strangerGive(v), qacc: v => { hostDo('qacc', { i: +v }); setTimeout(questBoard, 300); }, qdrop: () => { hostDo('qdrop'); closePanel(); }, upg: v => upgradeBuy(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
@@ -674,7 +689,7 @@ function invPanel() {
   ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
   ${C('El feneri', i.flash ? '%' + Math.ceil(P.batt) : 0, i.batt + ' yedek pil', i.flash ? 'flash' : null, P.flOn ? 'Kapat' : 'Aç')}
-  ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Telsiz', i.walkie ? 'var' : 0, 'Y basılı: konuş')}${C('Gece görüş', i.nvg ? 'var' : 0, 'N tuşu', i.nvg ? 'nv' : null, P.nv ? 'Kapat' : 'Aç')}${C('İşaret fişeği', i.flares, 'X: at', 'flare', 'At')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
+  ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Telsiz', i.walkie ? 'var' : 0, 'Y basılı: konuş')}${C('Gece görüş', i.nvg ? 'var' : 0, 'N tuşu', i.nvg ? 'nv' : null, P.nv ? 'Kapat' : 'Aç')}${C('İşaret fişeği', i.flares, 'X: at', 'flare', 'At')}${C('Kamp ateşi', i.fires || 0, 'ısınma', 'fire', 'Yak')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
   <h3>Malzeme <small class="dim">(K: üretim)</small></h3><div class="igrid">${C('Odun', i.wood, 'inşa / üretim')}${C('Hurda metal', i.metal, 'inşa / üretim')}${C('Kumaş', i.cloth, 'sargı, filtre')}${C('Kimyasal', i.chem, 'mermi, ilaç')}${C('Çiğ et', i.meat, 'pişirince yiyecek')}${C('Kirli su', i.dirty, 'kaynatınca su')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
   <h3>Gizli belgeler ${i.notes.length}/3</h3><div class="igrid">${[1, 2, 3].map(n => i.notes.includes(n) ? `<div class="ic"><b>${NOTES[n].t}</b><button data-a="rnote" data-v="${n}">Oku</button></div>` : `<div class="ic off"><b>???</b><span>Bulunmadı</span></div>`).join('')}</div>
   <div class="row"><button data-a="close">Kapat (I)</button></div>`, 'invp');
@@ -688,6 +703,7 @@ function invUse(k) {
   else if (k === 'flash') toggleFlash();
   else if (k === 'nv') toggleNV();
   else if (k === 'flare') { closePanel(); throwFlare(); return; }
+  else if (k === 'fire') { lightFire(); return; }
   invPanel();
 }
 /* ---------- crafting ---------- */
@@ -706,6 +722,7 @@ const CRAFT = [
     { id: 'as', n: 'Fişek ×6', ic: 'target', c: { metal: 2, chem: 1, cloth: 1 }, d: 'Pompalı', f: i => i.ammo.s += 6 },
     { id: 'ar', n: 'Tüfek mermisi ×10', ic: 'target', c: { metal: 3, chem: 2 }, d: 'Piyade tüfeği', f: i => i.ammo.r += 10 },
     { id: 'bat', n: 'Pil', ic: 'battery-2', c: { metal: 1, chem: 2 }, d: 'Fener için', f: i => i.batt += 1 },
+    { id: 'fire', n: 'Kamp ateşi', ic: 'campfire', c: { wood: 4 }, d: 'Envanterden yak: ısıtır, akıl sağlığını düzeltir', f: i => i.fires = (i.fires || 0) + 1 },
     { id: 'flare', n: 'İşaret fişeği ×2', ic: 'flame', c: { chem: 1, cloth: 1 }, d: 'X: at. Kırmızı ışık, zombileri kendine çeker', f: i => i.flares += 2 }] },
   { g: 'Ekipman', ic: 'backpack', l: [
     { id: 'walkie', n: 'Telsiz', ic: 'microphone', c: { metal: 3, chem: 1, batt: 2 }, d: 'Y (basılı): uzaktaki takıma konuş. Cızırtısını zombiler de duyar', f: i => i.walkie = 1, ok: i => !i.walkie },
@@ -718,7 +735,10 @@ const CRAFT = [
   { g: 'Araç', ic: 'car', l: [
     { id: 'car', n: 'Hurda kamyonet', ic: 'car', c: { metal: 20, wood: 6, chem: 4, batt: 2 }, d: 'Sığınak kapısına park edilir', car: 'pickup', ok: () => CARS.filter(c => !c.dead).length < 4 },
     { id: 'armor', n: 'Zırhlı araç', ic: 'tank', c: { metal: 45, chem: 10, batt: 4, cash: 300 }, d: 'Çok dayanıklı, zombi ezer', car: 'armored', ok: () => CARS.filter(c => !c.dead).length < 4 },
-    { id: 'fix', n: 'Araç tamiri', ic: 'tool', c: { metal: 6, chem: 1 }, d: 'En yakın aracı tamir eder', fix: 1, ok: () => CARS.some(c => !c.dead && c.hp < c.maxhp) }] }];
+    { id: 'fix', n: 'Araç tamiri', ic: 'tool', c: { metal: 6, chem: 1 }, d: 'En yakın aracı tamir eder', fix: 1, ok: () => CARS.some(c => !c.dead && c.hp < c.maxhp) },
+    { id: 'carmor', n: 'Zırh kaplama', ic: 'shield', c: { metal: 15, chem: 2 }, d: 'Yakındaki araç: hasar yarıya iner', f: () => carUpgrade(1), ok: () => { const c = nearestCar(); return c && !(c.up & 1); } },
+    { id: 'cram', n: 'Ezici tampon', ic: 'barrier-block', c: { metal: 12, wood: 4 }, d: 'Yakındaki araç: zombileri biçer, yavaşlamaz', f: () => carUpgrade(2), ok: () => { const c = nearestCar(); return c && !(c.up & 2); } },
+    { id: 'cgun', n: 'Tavan makinelisi', ic: 'target', c: { metal: 18, chem: 4, cash: 200 }, d: 'Sürerken ateş et (tüfek mermisi)', f: () => carUpgrade(4), ok: () => { const c = nearestCar(); return c && !(c.up & 4); } }] }];
 const crafty = (k, v) => k === 'cash' ? S.inv.cash >= v : (S.inv[k] || 0) >= v;
 const ccost = r => S.flags && S.flags.up_shop ? Object.fromEntries(Object.entries(r.c).map(([k, v]) => [k, k === 'cash' ? v : Math.max(1, Math.ceil(v * .75))])) : r.c;
 function craftPanel() {
@@ -755,6 +775,10 @@ const OPTS = {
   g_post: { n: 'Sinematik efektler', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Renk ayarı, vinyet, film greni, renk kayması.' },
   g_bloom: { n: 'Işık parlaması', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Bazı telefonlarda ekranı karartabilir; olursa kapat.' },
   g_grit: { n: 'Film greni', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı' },
+  g_shafts: { n: 'Işık huzmeleri', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Fenerin ve lambaların sisteki ışık hüzmesi.' },
+  g_ao: { n: 'Ortam gölgesi (AO)', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Köşelerde yumuşak gölge. Çok ağır: sadece güçlü cihazlar.' },
+  g_rag: { n: 'Fiziksel ölüm (ragdoll)', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Cesetler vurulduğu yöne fiziksel olarak düşer.' },
+  g_gore: { n: 'Vahşet', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Kafa ve kol kopması, et parçaları.' },
   g_ash: { n: 'Kül yağışı', vals: [0, 120, 260, 420, 650], lab: v => ['Yok', 'Az', 'Orta', 'Yoğun', 'Fırtına'][[0, 120, 260, 420, 650].indexOf(v)] || v },
   g_fogk: { n: 'Görüş mesafesi', vals: [1.25, 1.1, 1, .88, .75], lab: v => ({ 1.25: 'Çok yakın', 1.1: 'Yakın', 1: 'Normal', .88: 'Uzak', .75: 'Çok uzak' })[v] || v },
   voice: { n: 'Radyo seslendirme', vals: [true, false], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.voice, set: v => { SET.voice = v; } },
@@ -769,16 +793,16 @@ const SLIDERS = {
 let setFrom = null;
 function settingsPanel(from) {
   if (from) setFrom = from;
-  const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k]; return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
+  const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k] != null ? SET[k] : (k.startsWith('g_') ? Q()[k.slice(2)] : SET[k]); return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
   const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
-  <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
+  <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_shafts', 'g_ao', 'g_rag', 'g_gore', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
   <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
   <div class="row"><button data-a="setBack">${setFrom === 'pause' ? 'Geri' : 'Tamam'}</button></div>`, 'setp');
 }
 function setOpt(k) {
-  const o = OPTS[k]; if (!o) return; const cur = o.get ? o.get() : SET[k]; const i = o.vals.indexOf(cur); const v = o.vals[(i + 1) % o.vals.length];
+  const o = OPTS[k]; if (!o) return; const cur = o.get ? o.get() : SET[k] != null ? SET[k] : (k.startsWith('g_') ? Q()[k.slice(2)] : SET[k]); const i = o.vals.indexOf(cur); const v = o.vals[(i + 1) % o.vals.length];
   if (o.set) o.set(v); else { SET[k] = v; SET.custom = true; }
   saveSet(); settingsPanel();
   try { refreshMenu(); } catch (e) { }
@@ -791,7 +815,7 @@ document.addEventListener('input', e => {
 });
 function pauseMenu() {
   if (!S || S.ui || S.phase === 'ending' || S.phase === 'menu') return;
-  panel(`<h2>${isMP() ? 'Menü <small class="dim">(oyun arkada devam ediyor · oda ' + NET.code + ')</small>' : 'Duraklatıldı'}</h2><div class="col"><button data-a="resume">Devam</button><button data-a="settings">Ayarlar · grafik, ses, kontrol</button><button class="ghost" data-a="menu">Ana menü (kayıt: gün başı)</button></div>${helpHtml()}`);
+  panel(`<h2>${isMP() ? 'Menü <small class="dim">(oyun arkada devam ediyor · oda ' + NET.code + ')</small>' : 'Duraklatıldı'}</h2><div class="col"><button data-a="resume">Devam</button><button data-a="photo">Fotoğraf modu</button>${P.traitor ? '<button data-a="trmenu" class="creepy">Hain menüsü</button>' : ''}<button data-a="settings">Ayarlar · grafik, ses, kontrol</button><button class="ghost" data-a="menu">Ana menü (kayıt: gün başı)</button></div>${helpHtml()}`);
 }
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>

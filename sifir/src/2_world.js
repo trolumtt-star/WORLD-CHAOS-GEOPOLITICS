@@ -368,6 +368,16 @@ function car(g, x, z, rot, burn, col) {
   colAdd(x - ext, z - exz, x + ext, z + exz, 1.5);
 }
 function buildOutskirts(g) {
+  // hiding spots: dumpsters by the roads + every wardrobe/locker
+  for (let i = 0; i < 70; i++) {
+    const onX = R() < .5, rd = onX ? pick(ROADS_X) : pick(ROADS_Z), side = R() < .5 ? -1 : 1, t = rr(WX0 + 30, WX1 - 30);
+    const x = onX ? rd + side * 7.2 : t, z = onX ? t : rd + side * 7.2; if (nearLandmark(x, z, 6) || blocked(x, z, 1.4)) continue;
+    const yaw = onX ? side * Math.PI / 2 : (side > 0 ? 0 : Math.PI), rot = onX ? Math.PI / 2 : 0;
+    M4.trs(TM, x, 0, z, 0, rot, 0, 1); box(g, TM, 0, .6, 0, 1.9, 1.2, 1.1, pick([C('#2f4a33'), C('#3a3f46'), C('#5a3a22')])); box(g, TM, 0, 1.24, -.05, 1.95, .08, 1.2, C('#2a2a28')); box(g, TM, -.95, .3, 0, .05, .2, .9, C('#222'));
+    colAdd(x - (onX ? .55 : .95), z - (onX ? .95 : .55), x + (onX ? .55 : .95), z + (onX ? .95 : .55), 1.25);
+    HIDES.push({ x, z, yaw, k: 'dumpster' });
+  }
+  for (const L of LOOTS) if (L.kind === 'cab' || L.kind === 'locker') HIDES.push({ x: L.x, z: L.z, yaw: (L.rot || 0) + Math.PI, k: L.kind });
   const L = id => LANDMARKS.find(l => l.id === id), lt = (x, z, kind, table, rot) => LOOTS.push({ id: 'lt' + LOOTS.length, x, y: 0, z, kind, table, rot });
   // --- military base: fence, barracks, tanks, ammo lockers
   { const { x, z } = L('base'), olive = C('#4e5236'), concrete = C('#8a8a80');

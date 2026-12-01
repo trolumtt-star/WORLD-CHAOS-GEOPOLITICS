@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 /* ================= MATH ================= */
 const TAU = Math.PI * 2;
@@ -170,23 +171,27 @@ function holeTexture() {
 /* ================= MATERIALS ================= */
 const MATS = {};
 // World material: vertex colours + triplanar procedural grit, bump and emissive attribute
+const WX_SNOW = { value: 0 }, WX_WET = { value: 0 };
 function worldMat(opts) {
   opts = opts || {};
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: opts.rough == null ? .86 : opts.rough, metalness: opts.metal || 0 });
   m.userData.det = { value: opts.det == null ? 1 : opts.det }; if (opts.glow) m.userData.glow = { value: 0 };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = { value: DETAIL }; if (opts.glow) sh.uniforms.uGlow = m.userData.glow; sh.uniforms.uDetK = m.userData.det; sh.uniforms.uBump = { value: opts.bump == null ? .22 : opts.bump };
+    sh.uniforms.uDet = { value: DETAIL }; sh.uniforms.uSnow = WX_SNOW; sh.uniforms.uWet = WX_WET; if (opts.glow) sh.uniforms.uGlow = m.userData.glow; sh.uniforms.uDetK = m.userData.det; sh.uniforms.uBump = { value: opts.bump == null ? .22 : opts.bump };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float emit;\nvarying float vEmit;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvEmit = emit;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet;\nuniform float uDetK;\nuniform float uBump;\nvarying float vEmit;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet;\nuniform float uSnow, uWet;\nuniform float uDetK;\nuniform float uBump;\nvarying float vEmit;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 bw = abs(normalize(vWNrm)); bw = pow(bw, vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
         vec3 t1 = texture2D(uDet, vWPos.zy * .11).rgb * bw.x + texture2D(uDet, vWPos.xz * .11).rgb * bw.y + texture2D(uDet, vWPos.xy * .11).rgb * bw.z;
         vec3 t2 = texture2D(uDet, vWPos.zy * .53).rgb * bw.x + texture2D(uDet, vWPos.xz * .53).rgb * bw.y + texture2D(uDet, vWPos.xy * .53).rgb * bw.z;
         float detH = t1.r * .5 + t2.r * .35 + t2.g * .15;
         float stain = smoothstep(.6, .8, t1.r) * .3;
-        diffuseColor.rgb *= mix(1.0, (.84 + .3 * detH) * (1.0 - stain) * mix(.78, 1.0, t1.b), uDetK);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (t2.g - .5) * .25 * uDetK - stain * .45 * uDetK, .2, 1.0);')
+        diffuseColor.rgb *= mix(1.0, (.84 + .3 * detH) * (1.0 - stain) * mix(.78, 1.0, t1.b), uDetK);
+        float upF = smoothstep(.45, .9, normalize(vWNrm).y);
+        diffuseColor.rgb *= 1.0 - uWet * .38 * (.6 + .4 * upF);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .89, .94) * (.9 + .15 * t2.r), clamp(uSnow * upF * (1.15 - .4 * t1.g), 0.0, 1.0));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (t2.g - .5) * .25 * uDetK - stain * .45 * uDetK, .2, 1.0);\nroughnessFactor = mix(roughnessFactor, .14 + .2 * t2.g, uWet * (.4 + .6 * smoothstep(.45, .9, normalize(vWNrm).y)));\nroughnessFactor = mix(roughnessFactor, .75, uSnow * smoothstep(.45, .9, normalize(vWNrm).y));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(detH), hy = dFdy(detH);
           vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float dt = dot(dpx, r1);
@@ -203,6 +208,7 @@ function initMaterials() {
   MATS.prop = worldMat({ rough: .7, det: .6 });
   MATS.metal = worldMat({ rough: .45, metal: .6, det: .7 });
   MATS.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .05, metalness: .2 });
+  MATS.gib = new THREE.MeshStandardMaterial({ color: 0x4a0808, roughness: .25, metalness: .05 });
   MATS.blood = new THREE.MeshStandardMaterial({ color: 0x3a0303, map: bloodTexture(), transparent: true, roughness: .12, metalness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   MATS.gunMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .6 });
   MATS.burnt = worldMat({ det: 1 }); MATS.burnt.color.setRGB(.16, .14, .13);

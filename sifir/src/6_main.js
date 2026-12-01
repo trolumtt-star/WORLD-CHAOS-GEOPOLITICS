@@ -67,6 +67,7 @@ addEventListener('keydown', e => {
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
     case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
     case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
+    case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
   }
 });
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
@@ -147,7 +148,8 @@ function toMenu() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b) return; AU.init(); AU.ui();
   const m = b.dataset.m;
-  if (m === 'new') startNewGame();
+  if (m === 'new') { $('panel').dataset.lobby = '0'; newGamePanel(false); }
+  if (m === 'rec') recordsPanel();
   else if (m === 'cont') ACT.load();
   else if (m === 'q') { applyPreset((SET.q + 1) % 4); }
   else if (m === 'set') { settingsPanel('menu'); return; }
@@ -169,16 +171,24 @@ function update(dt) {
   AU.heliTick(HELI && !(HELI.up > 200) && S.phase !== 'menu' ? Math.pow(clamp(1 - Math.hypot(P.x - 10, P.z + 165) / 260, 0, 1), 1.4) * (P.zone === 'out' ? .95 : .06) : 0);
   if (S.phase === 'menu') { T += dt; return; }
   if (S.ui) return;
+  // photo mode: a single-player game freezes, multiplayer keeps running underneath
+  if (PHOTO.on) { photoTick(dt); INP.mx = INP.my = 0; if (!isMP()) return; }
+  // slow motion (death camera)
+  if (S.slowmo > 0) { S.slowmo -= dt; dt *= .35; }
   T += dt;
-  look();
+  if (!PHOTO.on) look();
   if (S.phase === 'intro') updateIntro(dt);
   else if (S.phase === 'scramble') updateScramble(dt);
   else if (S.phase === 'blast') updateBlast(dt);
   else if (S.phase === 'siege') updateSiege(dt);
-  else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 2) { S.deadT2 = 0; ending('olum'); } }
+  else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 3.2) { S.deadT2 = 0; ending('olum'); } }
   if (P.alive && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
   interpRP(dt);
   updateFeatures(dt);
+  updateZombiePlayer(dt); updateHide(dt); updateSanity(dt); updateCold(dt); updateFires(dt); turretTick(dt);
+  if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
+  butcherSounds(dt);
+  S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
   updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);

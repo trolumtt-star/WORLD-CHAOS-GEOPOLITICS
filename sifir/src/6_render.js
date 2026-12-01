@@ -42,6 +42,7 @@ function setupPost() {
   const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: q.msaa });
   composer = new EffectComposer(renderer, rt);
   rpWorld = new RenderPass(scene, camera); composer.addPass(rpWorld);
+  if (q.ao) { try { const ao = new GTAOPass(scene, camera, 16, 16); ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = .9; ao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.6, thickness: 1, scale: 1, samples: 12 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); composer.addPass(ao); } catch (e) { } }
   rpVM = new RenderPass(vmScene, vmCam); rpVM.clear = false; rpVM.clearDepth = true; composer.addPass(rpVM);
   if (q.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), .5, .55, .92); composer.addPass(bloomPass); } else bloomPass = null;
   gradePass = new ShaderPass(GRADE); composer.addPass(gradePass);
@@ -221,15 +222,15 @@ function fillParticles(zone, cx, cy, cz) {
 const DECALS = [];
 let BLOODGEO, HOLEGEO;
 function initDecals() { BLOODGEO = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2); HOLEGEO = new THREE.PlaneGeometry(.09, .09); }
-function addDecal(m) { const z = P.zone; m.userData.zone = z; (G[z === 'house' ? 'house' : z] || G.town).add(m); DECALS.push(m); if (DECALS.length > 70) { const o = DECALS.shift(); o.parent && o.parent.remove(o); } }
-function bloodPool(x, z, size) { if (P.zone !== 'out' && P.zone !== 'house') return; const m = new THREE.Mesh(BLOODGEO, MATS.blood); m.position.set(x, .025 + Math.random() * .01, z); m.rotation.y = Math.random() * TAU; m.scale.setScalar(.05); m.userData.grow = size; m.receiveShadow = true; addDecal(m); }
+function addDecal(m) { const z = P.zone; m.userData.zone = z; (G[z === 'house' ? 'house' : z] || G.town).add(m); DECALS.push(m); if (DECALS.length > 150) { const o = DECALS.shift(); o.parent && o.parent.remove(o); } }
+function bloodPool(x, z, size, gs) { if (P.zone !== 'out' && P.zone !== 'house') return; const m = new THREE.Mesh(BLOODGEO, MATS.blood); m.position.set(x, .025 + Math.random() * .01, z); m.rotation.y = Math.random() * TAU; m.scale.setScalar(.05); m.userData.grow = size; m.userData.gs = gs || .6; m.userData.pool = 1; m.receiveShadow = true; addDecal(m); }
 function bulletHole(x, y, z, c) {
   if (!c) return; const m = new THREE.Mesh(HOLEGEO, MATS.hole);
   const dx = Math.min(Math.abs(x - c.x0), Math.abs(x - c.x1)), dz = Math.min(Math.abs(z - c.z0), Math.abs(z - c.z1)), dy = Math.abs(y - c.y1);
   if (dy < dx && dy < dz) { m.rotation.x = -Math.PI / 2; y += .01; } else if (dx < dz) { m.rotation.y = Math.PI / 2; x += Math.abs(x - c.x0) < Math.abs(x - c.x1) ? -.01 : .01; } else { z += Math.abs(z - c.z0) < Math.abs(z - c.z1) ? -.01 : .01; }
   m.position.set(x, y, z); m.rotation.z = Math.random() * TAU; addDecal(m);
 }
-function updateDecals(dt) { for (const m of DECALS) if (m.userData.grow) { const s = m.scale.x; if (s < m.userData.grow) m.scale.setScalar(Math.min(m.userData.grow, s + dt * .6 * m.userData.grow)); } }
+function updateDecals(dt) { for (const m of DECALS) { const u = m.userData; if (u.grow) { const s = m.scale.x; if (s < u.grow) m.scale.setScalar(Math.min(u.grow, s + dt * (u.gs || .6) * u.grow)); } if (u.drip != null && u.drip < u.dmax) { u.drip = Math.min(u.dmax, u.drip + dt * u.dsp); m.scale.y = 1 + u.drip; m.position.y = u.y0 - u.drip * u.h0 * .5; } } }
 
 /* ---------- simple rigid-body physics (shells, debris, cans) ---------- */
 const PHYS = [];
@@ -251,7 +252,7 @@ function updatePhys(dt) {
     p.addScaledVector(b.v, dt);
     collide(p.x, p.z, b.r); if (CHIT && p.y < CHIT.y1) { const nx = CX - p.x, nz = CZ - p.z; p.x = CX; p.z = CZ; if (Math.abs(nx) > Math.abs(nz)) b.v.x *= -b.bounce; else b.v.z *= -b.bounce; }
     if (p.y < b.r) {
-      p.y = b.r; if (Math.abs(b.v.y) > 1) { if (b.snd === 'tink') { const s = spat(p.x, p.z); AU.tink(Math.min(1, Math.abs(b.v.y) / 4) * s[0], s[1]); } }
+      p.y = b.r; if (b.blood && Math.abs(b.v.y) > 1.2) bloodSplat(p.x, p.z, rr(.1, .22)); if (Math.abs(b.v.y) > 1) { if (b.snd === 'tink') { const s = spat(p.x, p.z); AU.tink(Math.min(1, Math.abs(b.v.y) / 4) * s[0], s[1]); } }
       b.v.y *= -b.bounce; b.v.x *= .6; b.v.z *= .6; b.w.multiplyScalar(.5);
       if (Math.abs(b.v.y) < .3 && b.v.x * b.v.x + b.v.z * b.v.z < .02) { b.sleep = true; b.v.set(0, 0, 0); }
     }
@@ -327,7 +328,8 @@ function syncChars(zone) {
     ch.update(DT, { x: a.x, z: a.z, yaw: a.yaw, spd: a.spd || 0, aim: a.shootT > 0, pitch: 0, crouch: P.crouch && zone === 'out' && (a.spd || 0) < 2, stun: a.hurtT > 0 ? a.hurtT * .5 : 0, dead: a.alive ? null : a.deadT });
   }
   for (const r of RP.values()) {
-    if (r.zone !== zone || r.car >= 0) continue;
+    if (r.zone !== zone || r.car >= 0 || r.hd) continue;
+    if (r.zmb || (r.halT && T < r.halT)) { const zc = charFor(r, r.trz ? RIG.pzT : RIG.pz); const at = r.atkT && T - r.atkT < .5 ? (T - r.atkT) / .5 : null; zc.update(DT, { x: r.x, z: r.z, yaw: r.yaw, spd: r.spd || 0, atk: at, blood: .7 }); continue; }
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
@@ -337,12 +339,15 @@ function syncChars(zone) {
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
   if (zone === 'out') for (const m of MONS) {
     const dx = m.x - P.x, dz = m.z - P.z; if (dx * dx + dz * dz > 130 * 130) continue;
-    const ch = charFor(m, RIG[m.type]);
-    const st = { x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead };
+    const ch = charFor(m, (m.type === 'stalker' || m.type === 'crawler') && MODELS.xbot && MODELS.xbot !== MODELS.soldier && m.id % 3 === 0 ? RIG[m.type + 'X'] : RIG[m.type]);
+    const lh = m.lastHit, st = { x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
+    if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
+    // wounded mutants leave a trail
+    if (m.alive && (m.hitN || 0) > 1 && m.spd > .5) { m.trail = (m.trail || 0) + DT * m.spd; if (m.trail > 1.3) { m.trail = 0; bloodSplat(m.x + rr(-.2, .2), m.z + rr(-.2, .2), rr(.06, .13)); } }
     if (m.state === 'attack' || m.state === 'slam') st.atk = 1 - clamp((m.atkT || 0) / (m.type === 'boss' ? .8 : .5), 0, 1); else if (m.atkAnim > 0) st.atk = .8;
     ch.update(DT, st);
     if ((m.type === 'brute' || m.type === 'boss') && m.alive && m.spd > .5) { m.stepT = (m.stepT || 0) + DT * m.spd / (m.type === 'boss' ? 3 : 2); if (m.stepT > 1) { m.stepT = 0; const s = spat(m.x, m.z); AU.thud(s[0] * 1.3, s[1]); if (s[2] < 25) shake((25 - s[2]) / 25 * (m.type === 'boss' ? .9 : .5)); } }
-    if (!m.alive && !m.pooled && m.dead > .5) { m.pooled = 1; bloodPool(m.x, m.z, rr(.8, 1.3) * Math.min(2.5, m.sc)); AU.thud(spat(m.x, m.z)[0], 0); }
+    if (!m.alive && !m.pooled && m.dead > .5) { m.pooled = 1; if (!RAGDOLL_ON()) bloodPool(m.x, m.z, rr(.8, 1.3) * Math.min(2.5, m.sc)); AU.thud(spat(m.x, m.z)[0], 0); }
   }
 }
 const STAD_NPC = [[0, -150, 0, 1], [20, -150, 0, 1], [10, -146, 0, 0], [-4, -160, -Math.PI / 2, 1], [24, -160, Math.PI / 2, 1], [6, -172, Math.PI, 0], [15, -172, Math.PI, 0]];
@@ -368,7 +373,10 @@ function render() {
   for (const k in G) G[k].visible = (k === zone) || (k === 'town' && zone === 'out');
   // camera
   let cx, cy, cz, cyaw, cp, roll = 0;
-  if (cctv) { cx = 6; cy = 4.8; cz = -17; cyaw = Math.atan2(-(0 - cx), -(-6 - cz)) + Math.sin(T * .2) * .35; cp = -.32; }
+  const dc = {};
+  if (PHOTO.on) { cx = PHOTO.x; cy = PHOTO.y; cz = PHOTO.z; cyaw = PHOTO.yaw; cp = PHOTO.p; }
+  else if (!P.car && deathCam(dc)) { cx = dc.x; cy = dc.y; cz = dc.z; cyaw = dc.yaw; cp = dc.p; collide(cx, cz, .3); cx = CX; cz = CZ; }
+  else if (cctv) { cx = 6; cy = 4.8; cz = -17; cyaw = Math.atan2(-(0 - cx), -(-6 - cz)) + Math.sin(T * .2) * .35; cp = -.32; }
   else if (S.phase === 'menu') { const a = T * .03; cx = 30 + Math.sin(a) * 40; cz = 45 + Math.cos(a) * 30; cy = 9 + Math.sin(T * .1) * 2; cyaw = Math.atan2(-(5 - cx), -(0 - cz)); cp = -.12; }
   else if (P.car) { const c = P.car, ca = Math.cos(c.yaw), sa = Math.sin(c.yaw), lx = -.42, lz = c.type === 'armored' ? -.6 : -.25; cx = c.x + ca * lx + sa * lz; cz = c.z - sa * lx + ca * lz; cy = (c.type === 'armored' ? 2.05 : 1.55) + (c.bob || 0); cyaw = c.yaw + P.lookYaw; cp = P.pitch; roll = -clamp(c.spd, -10, 10) * .002 + (c.roll || 0); }
   else {
@@ -419,19 +427,22 @@ function render() {
     m.position.set(c.x, c.bob, c.z); m.rotation.set(c.pitchA, c.yaw, c.roll, 'YXZ');
     c._body.material = c.dead ? MATS.burnt : MATS.metal;
   }
-  if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); }
+  RD_ACTIVE = 0;
+  if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); renderDog(zone); renderHallu(zone); for (const c of CARS) carExtras(c); }
+  // your own body: seen in the death camera and in photo mode
+  if ((dc.x != null || PHOTO.on) && zone === P.zone && !P.car && !P.hidden) { const me = charFor(P, P.zmb ? (P.zmb === 2 ? RIG.pzT : RIG.pz) : RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, yaw: P.yaw, spd: 0, dead: (S.phase === 'dead' || P.zdead) ? 1 : null, imp: P.lastImp || [rr(-2, 2), 0, rr(-2, 2)], blood: .8 }); }
   // jumpscare: a mutant face right in the camera
   if (S.jump > 0 && S.phase !== 'menu') {
     S.jump -= DT; if (!jumpCh) jumpCh = new Char(RIG.stalker);
     const k = S.jump, f = fwd(cyaw); jumpCh.update(DT, { x: cx + f[0] * (.55 + (1 - k) * .3), z: cz + f[1] * (.55 + (1 - k) * .3), y: cy - 1.85 + rr(-.03, .03), yaw: cyaw + Math.PI + rr(-.1, .1), spd: 0, atk: 1 - k, blood: .8 });
     muzzleL.position.set(cx + f[0] * .3, cy, cz + f[1] * .3); muzzleL.color.setRGB(1, .2, .15); muzzleL.intensity = 30;
   } else { muzzleL.color.setRGB(1, .7, .44); if (jumpCh) jumpCh.root.visible = false; }
-  updateDoors(DT); updateDecals(DT); updatePhys(DT);
+  updateDoors(DT); updateDecals(DT); updatePhys(DT); updateGore(DT); updateShafts(cx, cy, cz, zone);
   fillParticles(zone, cx, cy, cz);
   sweepChars();
   if (jumpCh && S.jump > 0) jumpCh.root.visible = true;
   // first-person
-  const showVM = !(S.phase === 'menu' || cctv || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
+  const showVM = !(S.phase === 'menu' || cctv || PHOTO.on || dc.x != null || P.hidden || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
   updateViewmodel(DT, showVM);
   vmCam.fov = 58; vmCam.updateProjectionMatrix();
   // post
@@ -440,5 +451,6 @@ function render() {
   renderer.clear();
   if (composer) composer.render();
   else { renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+  if (PHOTO.shot) { PHOTO.shot = false; photoDoCapture(); }
 }
 const FL = { x: 0, y: 0, z: -1 };

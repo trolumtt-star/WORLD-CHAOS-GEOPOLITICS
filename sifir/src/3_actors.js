@@ -23,6 +23,17 @@ async function loadModels(prog) {
   prep(S.scene); prep(M.scene);
   MODELS.soldier = { scene: S.scene, yawFix: 0, clips: { idle: clean(get('Idle')), walk: clean(get('Walk')), run: clean(get('Run')) }, walkSpd: 1.45, runSpd: 4.4 };
   MODELS.michelle = { scene: M.scene, yawFix: Math.PI, clips: { idle: retarget(get('Idle')), walk: retarget(get('Walk')), run: retarget(get('Run')) }, walkSpd: 1.35, runSpd: 4.2 };
+  // extra bodies (optional: the game still runs if they fail to load)
+  try {
+    const X = await load('assets/Xbot.glb', 'x'); prep(X.scene);
+    const RX = restOf(X); const retX = c => { const tracks = [], q = new THREE.Quaternion(); for (const t of c.tracks) { const [bone, prop] = t.name.split('.'); if (prop !== 'quaternion' || !RS[bone] || !RX[bone]) continue; const inv = RS[bone].clone().invert(), dr = RX[bone], v = t.values.slice(); for (let i = 0; i < v.length; i += 4) { q.set(v[i], v[i + 1], v[i + 2], v[i + 3]).premultiply(inv).premultiply(dr); v[i] = q.x; v[i + 1] = q.y; v[i + 2] = q.z; v[i + 3] = q.w; } tracks.push(new THREE.QuaternionKeyframeTrack(t.name, t.times, v)); } return new THREE.AnimationClip(c.name, c.duration, tracks); };
+    MODELS.xbot = { scene: X.scene, yawFix: Math.PI, clips: { idle: retX(get('Idle')), walk: retX(get('Walk')), run: retX(get('Run')) }, walkSpd: 1.4, runSpd: 4.3 };
+  } catch (e) { MODELS.xbot = MODELS.soldier; }
+  try {
+    const F = await load('assets/Fox.glb', 'f'); const bb = new THREE.Box3().setFromObject(F.scene), h = bb.max.y - bb.min.y || 1;
+    F.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.material.color.setHex(0x3a2a22); } });
+    MODELS.dog = { scene: F.scene, k: .62 / h, clips: { idle: F.animations.find(a => /survey/i.test(a.name)), walk: F.animations.find(a => /walk/i.test(a.name)), run: F.animations.find(a => /run/i.test(a.name)) } };
+  } catch (e) { MODELS.dog = null; }
 }
 
 // descriptors (kept small so the network layer can reference them by index)
@@ -35,7 +46,7 @@ function buildRigs() {
   RIG.soldier = { name: 'Asker', model: 'soldier', tint: 0x6f7d5a, gun: 'rifle' };
   RIG.trader = { model: 'soldier', tint: 0xb08a66 }; RIG.doctor = { model: 'michelle', tint: 0xffffff };
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
-  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
+  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.butcher = { model: 'soldier', mut: 'brute', scale: 1.45, butcher: 1 }; RIG.pz = { model: 'soldier', mut: 'stalker', scale: 1.02 }; RIG.pzT = { model: 'soldier', mut: 'brute', scale: 1.5 }; RIG.stalkerX = { model: 'xbot', mut: 'stalker' }; RIG.crawlerX = { model: 'xbot', mut: 'crawler' }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
 
 /* ---------- mutant skin shader ---------- */
@@ -107,6 +118,7 @@ class Char {
     if (this.mut === 'crawler') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.25; B[s + 'ForeArm'].scale.y = 1.2; } B.Neck.scale.y = 1.3; }
     if (this.mut === 'screamer') { B.Head.scale.setScalar(1.3); B.Spine1.scale.set(1.25, 1, 1.25); }
     if (this.mut === 'brute') { B.Spine2.scale.set(1.3, 1.05, 1.35); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.3, 1.1, 1.3); B[s + 'ForeArm'].scale.set(1.2, 1.15, 1.2); } B.Head.scale.setScalar(.8); }
+    if (desc.butcher) { B.Spine.scale.set(1.35, 1, 1.5); B.Spine1.scale.set(1.15, 1, 1.25); B.Head.scale.setScalar(1.12); const cl = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x8a8580, metalness: .8, roughness: .35 }); const blade = new THREE.Mesh(new THREE.BoxGeometry(2, 24, 14), mat); blade.position.set(0, 18, 4); const hdl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 12, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: .9 })); hdl.position.set(0, 4, 0); cl.add(blade, hdl); B.RightHand.add(cl); }
     if (this.mut === 'boss') {
       B.Spine.scale.y = 1.15; B.Head.scale.setScalar(.85); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.15, 1.3, 1.15); B[s + 'ForeArm'].scale.y = 1.25; }
       this.sacs = [];
@@ -127,6 +139,7 @@ class Char {
     this.t += dt; const r = this.root, B = this.B, sc = this.sc;
     r.visible = true; this.lastUse = T;
     r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0);
+    if (s.dead != null && s.dead >= 0 && RAGDOLL_ON()) { if (this.gun) this.gun.visible = false; this.ragdoll(dt, s); return; }
     if (s.dead != null && s.dead >= 0) {
       if (this.deadT < 0) { this.deadT = 0; this.fallDir = Math.random() < .55 ? 1 : -1; this.fallSide = (Math.random() - .5) * .6; }
       this.deadT += dt; const k = smooth(0, .7, this.deadT);
@@ -135,7 +148,7 @@ class Char {
       if (this.gun) this.gun.visible = false;
       return;
     }
-    this.deadT = -1;
+    this.deadT = -1; if (this.rd) this.ragdollReset();
     // locomotion weights
     const sp = (s.spd || 0) / sc, wRun = smooth(2.6, 4.2, sp), wWalk = smooth(.15, 1.2, sp) * (1 - wRun), wIdle = Math.max(0, 1 - wRun - wWalk);
     const slow = this.mut === 'brute' || this.mut === 'boss' ? .75 : 1;
@@ -173,6 +186,8 @@ class Char {
     }
     if (!this.mut && s.pitch) { rotBone(B.Spine2, right, s.pitch * .35); rotBone(B.Neck, right, s.pitch * .45); }
     if (s.stun > 0) rotBone(B.Spine1, right, s.stun * 2.2);
+    if (s.limp) { rotBone(B.Hips, fwd, Math.sin(t * 5) * .12); rotBone(B.LeftUpLeg, right, -.25 + Math.sin(t * 5) * .2); }
+    if (s.hit && s.hit.t > T - .25) { const k = 1 - (T - s.hit.t) / .25, b = B[s.hit.bone]; if (b) rotBone(b, right, -k * .7); }
     if (this.mut && B.Head) { // twitchy head
       const tw = Math.sin(t * 13.1) * Math.sin(t * 3.7) * .18 + (Math.sin(t * 1.3) > .96 ? .5 : 0);
       rotBone(B.Head, fwd, tw); rotBone(B.Head, up, Math.sin(t * 2.3) * (s.sniff ? .7 : .15));

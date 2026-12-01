@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 /* ================= MATH ================= */
 const TAU = Math.PI * 2;
@@ -171,23 +172,27 @@ function holeTexture() {
 /* ================= MATERIALS ================= */
 const MATS = {};
 // World material: vertex colours + triplanar procedural grit, bump and emissive attribute
+const WX_SNOW = { value: 0 }, WX_WET = { value: 0 };
 function worldMat(opts) {
   opts = opts || {};
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: opts.rough == null ? .86 : opts.rough, metalness: opts.metal || 0 });
   m.userData.det = { value: opts.det == null ? 1 : opts.det }; if (opts.glow) m.userData.glow = { value: 0 };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = { value: DETAIL }; if (opts.glow) sh.uniforms.uGlow = m.userData.glow; sh.uniforms.uDetK = m.userData.det; sh.uniforms.uBump = { value: opts.bump == null ? .22 : opts.bump };
+    sh.uniforms.uDet = { value: DETAIL }; sh.uniforms.uSnow = WX_SNOW; sh.uniforms.uWet = WX_WET; if (opts.glow) sh.uniforms.uGlow = m.userData.glow; sh.uniforms.uDetK = m.userData.det; sh.uniforms.uBump = { value: opts.bump == null ? .22 : opts.bump };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float emit;\nvarying float vEmit;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvEmit = emit;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet;\nuniform float uDetK;\nuniform float uBump;\nvarying float vEmit;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet;\nuniform float uSnow, uWet;\nuniform float uDetK;\nuniform float uBump;\nvarying float vEmit;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 bw = abs(normalize(vWNrm)); bw = pow(bw, vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
         vec3 t1 = texture2D(uDet, vWPos.zy * .11).rgb * bw.x + texture2D(uDet, vWPos.xz * .11).rgb * bw.y + texture2D(uDet, vWPos.xy * .11).rgb * bw.z;
         vec3 t2 = texture2D(uDet, vWPos.zy * .53).rgb * bw.x + texture2D(uDet, vWPos.xz * .53).rgb * bw.y + texture2D(uDet, vWPos.xy * .53).rgb * bw.z;
         float detH = t1.r * .5 + t2.r * .35 + t2.g * .15;
         float stain = smoothstep(.6, .8, t1.r) * .3;
-        diffuseColor.rgb *= mix(1.0, (.84 + .3 * detH) * (1.0 - stain) * mix(.78, 1.0, t1.b), uDetK);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (t2.g - .5) * .25 * uDetK - stain * .45 * uDetK, .2, 1.0);')
+        diffuseColor.rgb *= mix(1.0, (.84 + .3 * detH) * (1.0 - stain) * mix(.78, 1.0, t1.b), uDetK);
+        float upF = smoothstep(.45, .9, normalize(vWNrm).y);
+        diffuseColor.rgb *= 1.0 - uWet * .38 * (.6 + .4 * upF);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .89, .94) * (.9 + .15 * t2.r), clamp(uSnow * upF * (1.15 - .4 * t1.g), 0.0, 1.0));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (t2.g - .5) * .25 * uDetK - stain * .45 * uDetK, .2, 1.0);\nroughnessFactor = mix(roughnessFactor, .14 + .2 * t2.g, uWet * (.4 + .6 * smoothstep(.45, .9, normalize(vWNrm).y)));\nroughnessFactor = mix(roughnessFactor, .75, uSnow * smoothstep(.45, .9, normalize(vWNrm).y));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(detH), hy = dFdy(detH);
           vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float dt = dot(dpx, r1);
@@ -204,6 +209,7 @@ function initMaterials() {
   MATS.prop = worldMat({ rough: .7, det: .6 });
   MATS.metal = worldMat({ rough: .45, metal: .6, det: .7 });
   MATS.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .05, metalness: .2 });
+  MATS.gib = new THREE.MeshStandardMaterial({ color: 0x4a0808, roughness: .25, metalness: .05 });
   MATS.blood = new THREE.MeshStandardMaterial({ color: 0x3a0303, map: bloodTexture(), transparent: true, roughness: .12, metalness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   MATS.gunMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .6 });
   MATS.burnt = worldMat({ det: 1 }); MATS.burnt.color.setRGB(.16, .14, .13);
@@ -843,6 +849,16 @@ function car(g, x, z, rot, burn, col) {
   colAdd(x - ext, z - exz, x + ext, z + exz, 1.5);
 }
 function buildOutskirts(g) {
+  // hiding spots: dumpsters by the roads + every wardrobe/locker
+  for (let i = 0; i < 70; i++) {
+    const onX = R() < .5, rd = onX ? pick(ROADS_X) : pick(ROADS_Z), side = R() < .5 ? -1 : 1, t = rr(WX0 + 30, WX1 - 30);
+    const x = onX ? rd + side * 7.2 : t, z = onX ? t : rd + side * 7.2; if (nearLandmark(x, z, 6) || blocked(x, z, 1.4)) continue;
+    const yaw = onX ? side * Math.PI / 2 : (side > 0 ? 0 : Math.PI), rot = onX ? Math.PI / 2 : 0;
+    M4.trs(TM, x, 0, z, 0, rot, 0, 1); box(g, TM, 0, .6, 0, 1.9, 1.2, 1.1, pick([C('#2f4a33'), C('#3a3f46'), C('#5a3a22')])); box(g, TM, 0, 1.24, -.05, 1.95, .08, 1.2, C('#2a2a28')); box(g, TM, -.95, .3, 0, .05, .2, .9, C('#222'));
+    colAdd(x - (onX ? .55 : .95), z - (onX ? .95 : .55), x + (onX ? .55 : .95), z + (onX ? .95 : .55), 1.25);
+    HIDES.push({ x, z, yaw, k: 'dumpster' });
+  }
+  for (const L of LOOTS) if (L.kind === 'cab' || L.kind === 'locker') HIDES.push({ x: L.x, z: L.z, yaw: (L.rot || 0) + Math.PI, k: L.kind });
   const L = id => LANDMARKS.find(l => l.id === id), lt = (x, z, kind, table, rot) => LOOTS.push({ id: 'lt' + LOOTS.length, x, y: 0, z, kind, table, rot });
   // --- military base: fence, barracks, tanks, ammo lockers
   { const { x, z } = L('base'), olive = C('#4e5236'), concrete = C('#8a8a80');
@@ -1038,6 +1054,17 @@ async function loadModels(prog) {
   prep(S.scene); prep(M.scene);
   MODELS.soldier = { scene: S.scene, yawFix: 0, clips: { idle: clean(get('Idle')), walk: clean(get('Walk')), run: clean(get('Run')) }, walkSpd: 1.45, runSpd: 4.4 };
   MODELS.michelle = { scene: M.scene, yawFix: Math.PI, clips: { idle: retarget(get('Idle')), walk: retarget(get('Walk')), run: retarget(get('Run')) }, walkSpd: 1.35, runSpd: 4.2 };
+  // extra bodies (optional: the game still runs if they fail to load)
+  try {
+    const X = await load('assets/Xbot.glb', 'x'); prep(X.scene);
+    const RX = restOf(X); const retX = c => { const tracks = [], q = new THREE.Quaternion(); for (const t of c.tracks) { const [bone, prop] = t.name.split('.'); if (prop !== 'quaternion' || !RS[bone] || !RX[bone]) continue; const inv = RS[bone].clone().invert(), dr = RX[bone], v = t.values.slice(); for (let i = 0; i < v.length; i += 4) { q.set(v[i], v[i + 1], v[i + 2], v[i + 3]).premultiply(inv).premultiply(dr); v[i] = q.x; v[i + 1] = q.y; v[i + 2] = q.z; v[i + 3] = q.w; } tracks.push(new THREE.QuaternionKeyframeTrack(t.name, t.times, v)); } return new THREE.AnimationClip(c.name, c.duration, tracks); };
+    MODELS.xbot = { scene: X.scene, yawFix: Math.PI, clips: { idle: retX(get('Idle')), walk: retX(get('Walk')), run: retX(get('Run')) }, walkSpd: 1.4, runSpd: 4.3 };
+  } catch (e) { MODELS.xbot = MODELS.soldier; }
+  try {
+    const F = await load('assets/Fox.glb', 'f'); const bb = new THREE.Box3().setFromObject(F.scene), h = bb.max.y - bb.min.y || 1;
+    F.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.material.color.setHex(0x3a2a22); } });
+    MODELS.dog = { scene: F.scene, k: .62 / h, clips: { idle: F.animations.find(a => /survey/i.test(a.name)), walk: F.animations.find(a => /walk/i.test(a.name)), run: F.animations.find(a => /run/i.test(a.name)) } };
+  } catch (e) { MODELS.dog = null; }
 }
 
 // descriptors (kept small so the network layer can reference them by index)
@@ -1050,7 +1077,7 @@ function buildRigs() {
   RIG.soldier = { name: 'Asker', model: 'soldier', tint: 0x6f7d5a, gun: 'rifle' };
   RIG.trader = { model: 'soldier', tint: 0xb08a66 }; RIG.doctor = { model: 'michelle', tint: 0xffffff };
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
-  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
+  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.butcher = { model: 'soldier', mut: 'brute', scale: 1.45, butcher: 1 }; RIG.pz = { model: 'soldier', mut: 'stalker', scale: 1.02 }; RIG.pzT = { model: 'soldier', mut: 'brute', scale: 1.5 }; RIG.stalkerX = { model: 'xbot', mut: 'stalker' }; RIG.crawlerX = { model: 'xbot', mut: 'crawler' }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
 
 /* ---------- mutant skin shader ---------- */
@@ -1122,6 +1149,7 @@ class Char {
     if (this.mut === 'crawler') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.25; B[s + 'ForeArm'].scale.y = 1.2; } B.Neck.scale.y = 1.3; }
     if (this.mut === 'screamer') { B.Head.scale.setScalar(1.3); B.Spine1.scale.set(1.25, 1, 1.25); }
     if (this.mut === 'brute') { B.Spine2.scale.set(1.3, 1.05, 1.35); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.3, 1.1, 1.3); B[s + 'ForeArm'].scale.set(1.2, 1.15, 1.2); } B.Head.scale.setScalar(.8); }
+    if (desc.butcher) { B.Spine.scale.set(1.35, 1, 1.5); B.Spine1.scale.set(1.15, 1, 1.25); B.Head.scale.setScalar(1.12); const cl = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x8a8580, metalness: .8, roughness: .35 }); const blade = new THREE.Mesh(new THREE.BoxGeometry(2, 24, 14), mat); blade.position.set(0, 18, 4); const hdl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 12, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: .9 })); hdl.position.set(0, 4, 0); cl.add(blade, hdl); B.RightHand.add(cl); }
     if (this.mut === 'boss') {
       B.Spine.scale.y = 1.15; B.Head.scale.setScalar(.85); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.15, 1.3, 1.15); B[s + 'ForeArm'].scale.y = 1.25; }
       this.sacs = [];
@@ -1142,6 +1170,7 @@ class Char {
     this.t += dt; const r = this.root, B = this.B, sc = this.sc;
     r.visible = true; this.lastUse = T;
     r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0);
+    if (s.dead != null && s.dead >= 0 && RAGDOLL_ON()) { if (this.gun) this.gun.visible = false; this.ragdoll(dt, s); return; }
     if (s.dead != null && s.dead >= 0) {
       if (this.deadT < 0) { this.deadT = 0; this.fallDir = Math.random() < .55 ? 1 : -1; this.fallSide = (Math.random() - .5) * .6; }
       this.deadT += dt; const k = smooth(0, .7, this.deadT);
@@ -1150,7 +1179,7 @@ class Char {
       if (this.gun) this.gun.visible = false;
       return;
     }
-    this.deadT = -1;
+    this.deadT = -1; if (this.rd) this.ragdollReset();
     // locomotion weights
     const sp = (s.spd || 0) / sc, wRun = smooth(2.6, 4.2, sp), wWalk = smooth(.15, 1.2, sp) * (1 - wRun), wIdle = Math.max(0, 1 - wRun - wWalk);
     const slow = this.mut === 'brute' || this.mut === 'boss' ? .75 : 1;
@@ -1188,6 +1217,8 @@ class Char {
     }
     if (!this.mut && s.pitch) { rotBone(B.Spine2, right, s.pitch * .35); rotBone(B.Neck, right, s.pitch * .45); }
     if (s.stun > 0) rotBone(B.Spine1, right, s.stun * 2.2);
+    if (s.limp) { rotBone(B.Hips, fwd, Math.sin(t * 5) * .12); rotBone(B.LeftUpLeg, right, -.25 + Math.sin(t * 5) * .2); }
+    if (s.hit && s.hit.t > T - .25) { const k = 1 - (T - s.hit.t) / .25, b = B[s.hit.bone]; if (b) rotBone(b, right, -k * .7); }
     if (this.mut && B.Head) { // twitchy head
       const tw = Math.sin(t * 13.1) * Math.sin(t * 3.7) * .18 + (Math.sin(t * 1.3) > .96 ? .5 : 0);
       rotBone(B.Head, fwd, tw); rotBone(B.Head, up, Math.sin(t * 2.3) * (s.sniff ? .7 : .15));
@@ -1405,6 +1436,108 @@ function updateViewmodel(dt, show) {
   vmFlash.intensity = P.flOn ? 1.5 : 0;
 }
 
+// ---- 3c_ragdoll.js
+/* ================= RAGDOLL + GORE =================
+   A small verlet ragdoll driving the Mixamo skeleton: bodies fall the way the bullet pushed them,
+   fold over obstacles, slump down walls and settle on the ground. Heads and arms can be blown off. */
+const RAGDOLL_ON = () => Q().rag !== 0;
+// particle chain: [name, bone, radius]
+const RD_P = ['Hips', 'Spine2', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
+const RD_IX = Object.fromEntries(RD_P.map((n, i) => [n, i]));
+const RD_C = [['Hips', 'Spine2'], ['Spine2', 'Head'], ['Spine2', 'LeftArm'], ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['Spine2', 'RightArm'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand'],
+  ['Hips', 'LeftUpLeg'], ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['Hips', 'RightUpLeg'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot'],
+  // stiffeners keep the torso and pelvis from collapsing like a rope
+  ['LeftArm', 'RightArm', 1], ['LeftUpLeg', 'RightUpLeg', 1], ['Hips', 'LeftArm', 1], ['Hips', 'RightArm', 1], ['Spine2', 'LeftUpLeg', 1], ['Spine2', 'RightUpLeg', 1], ['Head', 'LeftArm', 1], ['Head', 'RightArm', 1]];
+// joints that must not fold flatter than this fraction of their straight length (knees/elbows/neck)
+const RD_MIN = [['LeftUpLeg', 'LeftFoot', .55], ['RightUpLeg', 'RightFoot', .55], ['LeftArm', 'LeftHand', .35], ['RightArm', 'RightHand', .35], ['Hips', 'Head', .75]];
+let RD_ACTIVE = 0;
+const _rv = new THREE.Vector3(), _rw = new THREE.Vector3();
+Char.prototype.ragdollReset = function () { this.rd = null; this.deadT = -1; for (const k of ['Head', 'LeftForeArm', 'RightForeArm']) if (this.B[k] && this.B[k].userData.cut) { this.B[k].scale.copy(this.B[k].userData.s0); this.B[k].userData.cut = 0; } this.root.rotation.set(0, this.root.rotation.y, 0); };
+Char.prototype.ragdollInit = function (s) {
+  const B = this.B, sc = this.sc;
+  this.mixer.update(0); this.root.updateMatrixWorld(true);
+  const P_ = [], imp = s.imp || [0, 0, 0], hitI = s.hitBone != null ? RD_IX[s.hitBone] : -1;
+  for (const n of RD_P) {
+    const b = B[n]; const p = b ? b.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(this.root.position.x, 1, this.root.position.z);
+    if (n === 'Head') p.y += .1 * sc;
+    const v = new THREE.Vector3(imp[0], imp[1], imp[2]).multiplyScalar(.55 + Math.random() * .2);
+    v.y += Math.random() * .6;
+    P_.push({ p, o: p.clone().sub(v.clone().multiplyScalar(1 / 120)), r: (n === 'Head' ? .12 : n.includes('Up') || n === 'Hips' || n === 'Spine2' ? .14 : .07) * sc });
+  }
+  // the hit part takes the bulk of the impulse
+  if (hitI >= 0) { const q = P_[hitI]; q.o.sub(new THREE.Vector3(imp[0], imp[1] * .5, imp[2]).multiplyScalar(1.6 / 120)); }
+  // a brute stumbles forward on its knees: give legs a tiny backwards kick so they buckle
+  for (const n of ['LeftLeg', 'RightLeg']) { const q = P_[RD_IX[n]]; q.o.x += (Math.random() - .5) * .02; q.o.z += (Math.random() - .5) * .02; }
+  const C = RD_C.map(([a, b, st]) => [RD_IX[a], RD_IX[b], P_[RD_IX[a]].p.distanceTo(P_[RD_IX[b]].p), st ? .35 : 1]);
+  const MIN = RD_MIN.map(([a, b, k]) => [RD_IX[a], RD_IX[b], P_[RD_IX[a]].p.distanceTo(P_[RD_IX[b]].p) * k]);
+  this.rd = { P: P_, C, MIN, t: 0, sleep: 0, still: 0 };
+  // gore: blow off the head / an arm on big hits
+  if (s.gore) this.dismember(s.gore);
+};
+Char.prototype.dismember = function (part) {
+  const b = this.B[part]; if (!b || b.userData.cut) return;
+  b.userData.s0 = b.scale.clone(); b.userData.cut = 1; b.scale.setScalar(.001);
+  const p = (b.parent || b).getWorldPosition(new THREE.Vector3());
+  GORE.push({ ch: this, bone: b.parent, t: 0, part });
+  // chunks fly off
+  for (let i = 0; i < (part === 'Head' ? 6 : 3); i++) physSpawn(CHUNKGEO_G(), MATS.gib, p.x, p.y, p.z, rr(-3, 3), rr(1.5, 5), rr(-3, 3), { spin: 1, life: 40, blood: 1 });
+  blood(p.x, p.y, p.z, part === 'Head' ? 34 : 18); AU.splat(1, 0); AU.play('splat', 1, 0, .7);
+};
+Char.prototype.ragdoll = function (dt, s) {
+  if (!this.rd) { if (RD_ACTIVE > 14) { this.rd = { frozen: true }; } else this.ragdollInit(s); }
+  const rd = this.rd; if (rd.frozen) return;
+  rd.t += dt; if (rd.sleep) return;
+  const B = this.B, P_ = rd.P, sub = 2, h = Math.min(dt, 1 / 30) / sub;
+  RD_ACTIVE++;
+  for (let it = 0; it < sub; it++) {
+    for (const q of P_) {
+      const vx = (q.p.x - q.o.x) * .985, vy = (q.p.y - q.o.y) * .985, vz = (q.p.z - q.o.z) * .985;
+      q.o.copy(q.p); q.p.x += vx; q.p.y += vy - 9.8 * h * h; q.p.z += vz;
+    }
+    for (let k = 0; k < 6; k++) {
+      for (const [a, b, L, st] of rd.C) { const A_ = P_[a].p, B_ = P_[b].p; _rv.subVectors(B_, A_); const d = _rv.length() || 1e-4, diff = (d - L) / d * .5 * st; _rv.multiplyScalar(diff); A_.add(_rv); B_.sub(_rv); }
+      for (const [a, b, L] of rd.MIN) { const A_ = P_[a].p, B_ = P_[b].p; _rv.subVectors(B_, A_); const d = _rv.length() || 1e-4; if (d < L) { _rv.multiplyScalar((d - L) / d * .5); A_.add(_rv); B_.sub(_rv); } }
+      for (const q of P_) {
+        if (q.p.y < q.r) { q.p.y = q.r; const fx = q.p.x - q.o.x, fz = q.p.z - q.o.z; q.o.x = q.p.x - fx * .55; q.o.z = q.p.z - fz * .55; } // ground friction
+        if (q.p.y < 3) { collide(q.p.x, q.p.z, q.r, q.p.y - q.r); if (CHIT) { q.p.x = CX; q.p.z = CZ; } }
+      }
+    }
+  }
+  // drive the skeleton from the particles
+  const hips = P_[0].p, par = B.Hips.parent;
+  par.updateMatrixWorld(true); _rw.copy(hips); par.worldToLocal(_rw); B.Hips.position.copy(_rw); B.Hips.updateMatrixWorld(true);
+  const pt = (bone, child, from, to) => { if (!bone || !child) return; _rv.subVectors(P_[RD_IX[to]].p, P_[RD_IX[from]].p).normalize(); pointBone(bone, child, _rv, 1); };
+  pt(B.Hips, B.Spine, 'Hips', 'Spine2'); pt(B.Spine, B.Spine1, 'Hips', 'Spine2'); pt(B.Spine1, B.Spine2, 'Hips', 'Spine2'); pt(B.Spine2, B.Neck, 'Spine2', 'Head'); pt(B.Neck, B.Head, 'Spine2', 'Head');
+  for (const sd of ['Left', 'Right']) {
+    pt(B[sd + 'Shoulder'], B[sd + 'Arm'], 'Spine2', sd + 'Arm'); pt(B[sd + 'Arm'], B[sd + 'ForeArm'], sd + 'Arm', sd + 'ForeArm'); pt(B[sd + 'ForeArm'], B[sd + 'Hand'], sd + 'ForeArm', sd + 'Hand');
+    pt(B[sd + 'UpLeg'], B[sd + 'Leg'], sd + 'UpLeg', sd + 'Leg'); pt(B[sd + 'Leg'], B[sd + 'Foot'], sd + 'Leg', sd + 'Foot');
+  }
+  // settle: stop simulating when nothing moves any more
+  let mv = 0; for (const q of P_) mv = Math.max(mv, q.p.distanceToSquared(q.o)); rd.still = mv < 1e-6 ? rd.still + dt : 0;
+  if (rd.still > .6 || rd.t > 8) rd.sleep = 1;
+  // a corpse slowly bleeds out into a growing pool
+  if (!rd.pool && rd.t > .8) { rd.pool = 1; const s0 = this.sc; bloodPool(hips.x, hips.z, (.9 + Math.random() * .5) * s0, .12); }
+};
+// spurting stumps
+const GORE = [];
+function updateGore(dt) {
+  for (let i = GORE.length - 1; i >= 0; i--) {
+    const g = GORE[i]; g.t += dt; if (g.t > 4 || !g.ch.root.visible) { GORE.splice(i, 1); continue; }
+    if (Math.random() < dt * 30 * (1 - g.t / 4)) { const p = g.bone.getWorldPosition(_rv); part(p.x, p.y + .05, p.z, rr(-.6, .6), rr(1.5, 3.2) * (1 - g.t / 5), rr(-.6, .6), rr(.6, 1.1), [rr(.2, .32), .005, .005], rr(2, 4), 9.8); const q = PARTS[PARTS.length - 1]; if (q) q.bl = 1; }
+  }
+}
+let _gibGeo = null;
+function CHUNKGEO_G() { return _gibGeo || (_gibGeo = new THREE.DodecahedronGeometry(.07, 0).scale(1, .7, 1.3)); }
+// which bone did a hit land on (for reactions and gore)
+function hitBone(m, hy) {
+  const c = m._ch; if (!c || !c.root.visible) return 'Spine1';
+  const head = c.bonePos('Head', _rv).y, hips = c.bonePos('Hips', _rw).y;
+  if (hy > head - .12 * m.sc) return 'Head';
+  if (hy < hips - .1 * m.sc) return Math.random() < .5 ? 'LeftUpLeg' : 'RightUpLeg';
+  if (hy > hips + (head - hips) * .55 && Math.random() < .35) return Math.random() < .5 ? 'LeftArm' : 'RightArm';
+  return 'Spine1';
+}
+
 // ---- 4_game.js
 /* ================= SETTINGS ================= */
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
@@ -1412,12 +1545,12 @@ const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vo
 try { Object.assign(SET, JSON.parse(localStorage.getItem('sn_set') || '{}')); } catch (e) { }
 const saveSet = () => { try { localStorage.setItem('sn_set', JSON.stringify(SET)); } catch (e) { } };
 const QUALS = [
-  { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
-  { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
+  { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 1, shafts: 0, ao: 0, gore: 1 },
+  { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
+  { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
+  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 }];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
-const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr'];
+const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr', 'rag', 'shafts', 'ao', 'gore'];
 function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
 if (SET['g_scale'] == null) applyPreset(SET.q);
 if (SET.fov == null) SET.fov = IS_TOUCH ? 78 : 72;
@@ -1434,6 +1567,7 @@ let ALLY = [], MONS = [], CARS = [], STRUCTS = [], PARTS = [], HELI = null, BOSS
 const INP = { k: {}, fire: false, firePressed: false, use: false, mx: 0, my: 0, jx: 0, jy: 0, lookDrag: false };
 const NAMES_DEAD = [];
 function resetPlayer() {
+  Object.assign(P, { zmb: 0, zdead: 0, down: false, hidden: null, traitor: null, exiled: 0, san: 100, cold: 100, breath: 100, nv: false }); try { document.body.classList.remove('zmb', 'nv'); } catch (e) { }
   Object.assign(P, { vx: 0, vz: 0, radLvl: 0, x: -2.2, z: 1.6, yaw: Math.PI / 2, pitch: -.05, hp: 100, st: 100, crouch: false, sprint: false, zone: 'house', w: 'fist', cd: 0, rel: 0, bob: 0, stepT: 0, flOn: false, batt: 100, maskOn: false, filterT: 0, rad: 0, noise: 0, lastNoiseT: -9, car: null, eye: 1.65, swing: 0, recoil: 0, hurtT: 0, alive: true, muzzle: 0, lookYaw: 0, holdT: 0, holdId: null, shake: 0, kickT: 0 });
 }
 function newState() {
@@ -1458,6 +1592,7 @@ const MDEF = {
   brute: { hp: 480, walk: .8, run: 3.4, dmg: 40, reach: 2.9, hear: .9, sc: 2.3 },
   screamer: { hp: 95, walk: .9, run: 4.3, dmg: 12, reach: 1.6, hear: 1.4, sc: 1 },
   helper: { hp: 150, walk: .75, run: 4.7, dmg: 24, reach: 1.8, hear: 1.15, sc: 1.04 },
+  butcher: { hp: 1100, walk: 1.15, run: 3.6, dmg: 55, reach: 2.3, hear: 1.3, sc: 1.45 },
   boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 }
 };
 const ITEMS = {
@@ -1551,7 +1686,7 @@ function spat(x, z) { // gain & pan for a world sound
 }
 function part(x, y, z, vx, vy, vz, life, c, s, grav, add, grow, a) { if (PARTS.length > 1400) PARTS.shift(); PARTS.push({ x, y, z, vx, vy, vz, l: life, m: life, c, s, g: grav == null ? 9 : grav, add, grow, a }); }
 function blood(x, y, z, n) {
-  for (let i = 0; i < n; i++) part(x, y, z, rr(-2.2, 2.2), rr(-.5, 3), rr(-2.2, 2.2), rr(.5, 1.1), [rr(.18, .32), .005, .005], rr(1.5, 4), 9.8);
+  for (let i = 0; i < n; i++) { part(x, y, z, rr(-2.2, 2.2), rr(-.5, 3), rr(-2.2, 2.2), rr(.5, 1.1), [rr(.18, .32), .005, .005], rr(1.5, 4), 9.8); PARTS[PARTS.length - 1].bl = 1; }
   for (let i = 0; i < 3; i++) part(x, y, z, rr(-.5, .5), rr(-.2, .4), rr(-.5, .5), rr(.4, .8), [.22, .01, .01], rr(12, 22), .3, false, true, .55);
 }
 function sparks(x, y, z, n) { for (let i = 0; i < n; i++) part(x, y, z, rr(-3.5, 3.5), rr(0, 3.5), rr(-3.5, 3.5), rr(.12, .35), [1, .7, .3], rr(1, 2.2), 7, true); }
@@ -1592,6 +1727,7 @@ function setupInts() {
   // market
   addInt({ id: 'metro', zone: 'out', x: -85, z: 51, r: 2.6, label: () => S.flags.market ? 'Laboratuvar pazarına in' : 'Demir kapı kilitli... İçeriden sesler geliyor', fn: () => { if (S.flags.market) toMarket(); else AU.bang(.5); } });
   addInt({ id: 'mexit', zone: 'market', x: -481, z: 0, r: 2.4, label: () => 'Yüzeye çık', fn: () => fromMarket() });
+  addInt({ id: 'vote', zone: 'bunker', x: 500, z: 1.6, r: 1.6, cond: () => !!S.flags.traitor, label: () => 'Oylama: hain kim?', fn: votePanel });
   addInt({ id: 'board', zone: 'bunker', x: 497.4, z: -4.2, r: 1.8, label: () => 'Görev panosu' + (S.flags.q ? ' (aktif görev)' : ''), fn: questBoard });
   addInt({ id: 'upg', zone: 'bunker', x: 503.4, z: 3.6, r: 1.9, label: () => 'Sığınağı geliştir', fn: upgradePanel });
   addInt({ id: 'cctv', zone: 'bunker', x: 503.4, z: -4.2, r: 1.6, cond: () => !!S.flags.up_cam, label: () => 'Güvenlik kamerasını izle', fn: () => cctvToggle(true) });
@@ -1679,6 +1815,8 @@ function bunkerDoor() {
   if (S.phase === 'scramble') { if (S.count > 3) { if (isClient()) { csend({ t: 'act', a: 'shut' }); return; } S.count = .01; btoast((MYNAME || 'Biri') + ' kapıyı kilitledi.', 3); } return; }
   if (S.day < 5) { AU.geiger(1); toast('Dozimetre deli gibi tıkırdıyor. Radyoyu dinle, bekle.', 3); return; }
   if (S.phase !== 'day') return;
+  if (P.zmb) { toast('Kapı kilitli. İçeriden taze et kokusu geliyor...', 2); return; }
+  if (P.zone === 'out' && P.exiled && S.day < P.exiled) { toast('Ekip seni içeri almıyor. ' + (P.exiled - S.day) + ' gün daha.', 2.5); return; }
   openDoor('bunker');
   fade(() => {
     openDoor('out');
@@ -1719,7 +1857,7 @@ function startNewGame() {
   ALLY = []; MONS = []; PARTS = []; BOSS = null; HELI = null; NET.stid = 0; NET.base = null; MID = 0;
   for (const st of STRUCTS) if (st.col) st.col.dead = true; STRUCTS = [];
   for (const l of LIGHTS) if (l.st) l.on = false;
-  CARS = [mkCar('pickup', 11, 0, Math.PI)]; resetWorldObjs();
+  CARS = [mkCar('pickup', 11, 0, Math.PI)]; resetWorldObjs(); DOG = null; CAMPF.length = 0; FLARES.length = 0; STRANGERS.length = 0; applyGameOpts();
   const n = isMP() ? (isClient() ? 0 : clamp(NET.ai, 0, 5)) : clamp(SET.team - 1, 1, 5);
   const seats = [[-3.6, 2.2], [-3.6, 3.4], [-4.2, 1.6], [-2.2, 4.2], [-5.3, 4.2]];
   for (let i = 0; i < n; i++) ALLY.push(mkAlly(i, false, seats[i][0], seats[i][1]));
@@ -1796,7 +1934,9 @@ function updateBlast(dt) {
 }
 function startDay(first) {
   setPre(false); closePanel();
-  for (const k of ['cloth', 'chem', 'meat', 'dirty', 'flares', 'walkie', 'nvg']) if (S.inv[k] == null) S.inv[k] = 0;
+  for (const k of ['cloth', 'chem', 'meat', 'dirty', 'flares', 'walkie', 'nvg', 'fires']) if (S.inv[k] == null) S.inv[k] = 0;
+  if (P.zmb && !S.flags.hc) { P.zmb = 0; P.zdead = 0; P.hp = 60; document.body.classList.remove('zmb'); setTimeout(() => toast('Ekip seni yakalayıp tedavi etti. Hâlâ titriyorsun ama insansın.', 6), 2500); }
+  seasonDayStart(); dogSpawnHost();
   if (!isClient() && S.flags.up_med && S.day % 3 === 0) { S.inv.med++; setTimeout(() => toast('Revir 1 ilk yardım çantası hazırladı.', 3), 3000); }
   if (P.down) { P.down = false; P.hp = Math.max(P.hp, 35); }
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
@@ -1828,6 +1968,9 @@ function objective() {
   if (S.phase === 'siege') return 'Sürüye karşı dayan: ' + Math.ceil(S.siege.t) + ' sn';
   if (S.phase !== 'day') return '';
   const o = [];
+  if (P.zmb) o.unshift(P.zdead ? 'Yeniden doğuyorsun...' : 'ZOMBİSİN: eski ekibini avla (sol tık: pençe)');
+  if (P.traitor) o.unshift('GİZLİ: sen enfektesin (J: hain menüsü)' + (S.day >= P.traitor.turn ? ' · dönüşebilirsin' : ''));
+  if (P.exiled && S.day < P.exiled) o.unshift('Sığınaktan atıldın: ' + (P.exiled - S.day) + ' gün');
   if (S.flags.q) o.push('GÖREV: ' + questName(S.flags.q) + (S.flags.q.have && (S.flags.q.k === 'fetch' || S.flags.q.k === 'child') ? ' → sığınağa götür' : ''));
   if (S.flags.bossDead || S.day >= 100) o.push(S.flags.heliGone ? 'Helikopter gitti...' : 'Stadyuma git, helikopter seni bekliyor (kuzey)' + (S.day >= 100 && !S.flags.bossDead ? ' · gün batımına kadar' : ''));
   else if (S.day >= 5) o.push('Tahliye: ' + (100 - S.day) + ' gün');
@@ -1847,6 +1990,7 @@ let staticLoop = null;
 function playRadio() {
   if (isClient()) { if (!S.radioOn) csend({ t: 'act', a: 'radio' }); return; }
   if (S.radioOn) return;
+  if (S.flags.radioBroken === S.day) { toast('Radyo bozuk. Kablolar koparılmış... Biri bunu bilerek yaptı.', 3); AU.play('static', .4); return; }
   let b = BROAD[S.day];
   if (!b || S.heard[S.day]) { if (R() < .35 || !b) b = { who: 'Afet ve Acil Durum Yayını', l: [pick(FILLER)] }; }
   if (!b) return;
@@ -1896,10 +2040,11 @@ function openSummary() {
 }
 function sleep(mode) {
   const n = aliveCount();
-  const need = mode === 'full' ? n : mode === 'half' ? Math.ceil(n / 2) : 0;
-  const f = Math.min(S.inv.food, need), w = Math.min(S.inv.water, need);
+  const mul = (S.flags.r_half ? 1.5 : 1), wmul = mul * (SEASON().k === 'summer' ? 1.5 : 1);
+  const need = Math.ceil((mode === 'full' ? n : mode === 'half' ? Math.ceil(n / 2) : 0) * mul), needW = Math.ceil((mode === 'full' ? n : mode === 'half' ? Math.ceil(n / 2) : 0) * wmul);
+  const f = Math.min(S.inv.food, need), w = Math.min(S.inv.water, needW);
   S.inv.food -= f; S.inv.water -= w;
-  const fs = f / n, ws = w / n;
+  const fs = f / (n * mul), ws = w / (n * wmul);
   const dh = -38 * (1 - fs) - 48 * (1 - ws) + 18;
   const log = [];
   if (fs < 1 || ws < 1) log.push(fs + ws < .6 ? 'Midenizdeki kramplar uyutmadı. Herkes zayıfladı.' : 'Porsiyonlar küçüktü ama idare ettiniz.');
@@ -1921,6 +2066,8 @@ function sleep(mode) {
   for (const a of ALLY) if (a.alive && a.hp <= 0) { a.alive = false; log.push('✝ ' + a.name + ' sabahı göremedi.'); S.morale -= 15; }
   P.rad = Math.max(0, P.rad - 45);
   if (S.flags.up_bed) P.hp = Math.min(100, P.hp + 20);
+  P.san = Math.min(100, (P.san || 100) + 40); P.cold = 100;
+  if (S.flags.doorOpen === S.day) { P.hp = Math.max(5, P.hp - 30); S.morale = Math.max(0, S.morale - 15); S.inv.food = Math.max(0, S.inv.food - 2); btoast('Gece biri kapıyı açık bırakmış! Zombiler girdi, zor kovaladınız. Herkes yaralı.', 7); }
   if (S.flags.nevD === S.day && S.flags.nev === 'knock' && !S.flags.up_door) { P.hp = Math.max(5, P.hp - 10); S.morale = Math.max(0, S.morale - 8); }
   if (P.hp <= 0) { closePanel(); ending('aclik'); return; }
   S.day++;
@@ -1982,12 +2129,13 @@ function finalChoice(v) {
   else ending(STRUCTS.length >= 8 && aliveAllies().length ? 'sehir' : 'isik');
 }
 function ending(k) {
-  const e = ENDINGS[k]; S.phase = 'ending'; if (!isClient()) hev('end', { end: k }); FOUND[k] = 1; try { localStorage.setItem('sn_end', JSON.stringify(FOUND)); } catch (er) { }
+  const e = ENDINGS[k]; if (S.phase !== 'ending') { try { recordRun(k); } catch (er) { } if (k === 'tahliye' || k === 'yalniz') unlock('tahliye'); if (e.d && S.flags.hc) hardcoreWipe(); }
+  S.phase = 'ending'; if (!isClient()) hev('end', { end: k }); FOUND[k] = 1; try { localStorage.setItem('sn_end', JSON.stringify(FOUND)); } catch (er) { }
   stopEngine(); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
   const nf = Object.keys(FOUND).length;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (er) { }
   panel(`<div class="end ${e.d ? 'death' : ''}"><p class="kick">${e.d ? 'ÖLDÜN' : 'SON'}</p><h1>${e.t}</h1><p class="lead">${e.x}</p>
-  <p class="dim">Gün ${S.day} · Öldürülen mutant: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
+  ${e.d && S.flags.hc ? '<p class="creepy">HARDCORE: kayıt silindi. Her şey en baştan.</p>' : ''}<p class="dim">Gün ${S.day} · Öldürülen mutant: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
   <div class="row">${isMP() ? (NET.host ? (e.d ? '<button data-a="load">Son günden devam (herkes)</button>' : '') + '<button data-a="lobby">Lobiye dön</button>' : '<button data-a="lobby">Lobiye dön</button>') : (k === 'kul' ? '<button data-a="new">Tekrar dene</button>' : e.d ? '<button data-a="load">Son günden devam</button>' : '') + `<button class="${e.d ? 'ghost' : ''}" data-a="new">Yeni oyun</button>`}<button class="ghost" data-a="menu">Ana menü</button></div></div>`, 'endp');
 }
 
@@ -2067,7 +2215,7 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), craft: v => craftDo(v), sgr: v => strangerGive(v), qacc: v => { hostDo('qacc', { i: +v }); setTimeout(questBoard, 300); }, qdrop: () => { hostDo('qdrop'); closePanel(); }, upg: v => upgradeBuy(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), rulesok: () => { closePanel(); mpPanel(); }, ngopt: v => ngOpt(v), ngstart: () => { closePanel(); startNewGame(); }, sab: v => sabotage(v), vote: v => { closePanel(); if (String(v).startsWith('ai')) aiVote(+String(v).slice(2)); else hostDo('vote', { t: v }); }, trmenu: () => traitorPanel(), photo: () => photoToggle(true), phf: () => photoCycle(), phshot: () => photoCapture(), phexit: () => photoToggle(false), rules: () => { $('panel').dataset.lobby = '1'; newGamePanel(true); }, craft: v => craftDo(v), sgr: v => strangerGive(v), qacc: v => { hostDo('qacc', { i: +v }); setTimeout(questBoard, 300); }, qdrop: () => { hostDo('qdrop'); closePanel(); }, upg: v => upgradeBuy(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
@@ -2082,7 +2230,7 @@ function invPanel() {
   ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
   ${C('El feneri', i.flash ? '%' + Math.ceil(P.batt) : 0, i.batt + ' yedek pil', i.flash ? 'flash' : null, P.flOn ? 'Kapat' : 'Aç')}
-  ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Telsiz', i.walkie ? 'var' : 0, 'Y basılı: konuş')}${C('Gece görüş', i.nvg ? 'var' : 0, 'N tuşu', i.nvg ? 'nv' : null, P.nv ? 'Kapat' : 'Aç')}${C('İşaret fişeği', i.flares, 'X: at', 'flare', 'At')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
+  ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Telsiz', i.walkie ? 'var' : 0, 'Y basılı: konuş')}${C('Gece görüş', i.nvg ? 'var' : 0, 'N tuşu', i.nvg ? 'nv' : null, P.nv ? 'Kapat' : 'Aç')}${C('İşaret fişeği', i.flares, 'X: at', 'flare', 'At')}${C('Kamp ateşi', i.fires || 0, 'ısınma', 'fire', 'Yak')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
   <h3>Malzeme <small class="dim">(K: üretim)</small></h3><div class="igrid">${C('Odun', i.wood, 'inşa / üretim')}${C('Hurda metal', i.metal, 'inşa / üretim')}${C('Kumaş', i.cloth, 'sargı, filtre')}${C('Kimyasal', i.chem, 'mermi, ilaç')}${C('Çiğ et', i.meat, 'pişirince yiyecek')}${C('Kirli su', i.dirty, 'kaynatınca su')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
   <h3>Gizli belgeler ${i.notes.length}/3</h3><div class="igrid">${[1, 2, 3].map(n => i.notes.includes(n) ? `<div class="ic"><b>${NOTES[n].t}</b><button data-a="rnote" data-v="${n}">Oku</button></div>` : `<div class="ic off"><b>???</b><span>Bulunmadı</span></div>`).join('')}</div>
   <div class="row"><button data-a="close">Kapat (I)</button></div>`, 'invp');
@@ -2096,6 +2244,7 @@ function invUse(k) {
   else if (k === 'flash') toggleFlash();
   else if (k === 'nv') toggleNV();
   else if (k === 'flare') { closePanel(); throwFlare(); return; }
+  else if (k === 'fire') { lightFire(); return; }
   invPanel();
 }
 /* ---------- crafting ---------- */
@@ -2114,6 +2263,7 @@ const CRAFT = [
     { id: 'as', n: 'Fişek ×6', ic: 'target', c: { metal: 2, chem: 1, cloth: 1 }, d: 'Pompalı', f: i => i.ammo.s += 6 },
     { id: 'ar', n: 'Tüfek mermisi ×10', ic: 'target', c: { metal: 3, chem: 2 }, d: 'Piyade tüfeği', f: i => i.ammo.r += 10 },
     { id: 'bat', n: 'Pil', ic: 'battery-2', c: { metal: 1, chem: 2 }, d: 'Fener için', f: i => i.batt += 1 },
+    { id: 'fire', n: 'Kamp ateşi', ic: 'campfire', c: { wood: 4 }, d: 'Envanterden yak: ısıtır, akıl sağlığını düzeltir', f: i => i.fires = (i.fires || 0) + 1 },
     { id: 'flare', n: 'İşaret fişeği ×2', ic: 'flame', c: { chem: 1, cloth: 1 }, d: 'X: at. Kırmızı ışık, zombileri kendine çeker', f: i => i.flares += 2 }] },
   { g: 'Ekipman', ic: 'backpack', l: [
     { id: 'walkie', n: 'Telsiz', ic: 'microphone', c: { metal: 3, chem: 1, batt: 2 }, d: 'Y (basılı): uzaktaki takıma konuş. Cızırtısını zombiler de duyar', f: i => i.walkie = 1, ok: i => !i.walkie },
@@ -2126,7 +2276,10 @@ const CRAFT = [
   { g: 'Araç', ic: 'car', l: [
     { id: 'car', n: 'Hurda kamyonet', ic: 'car', c: { metal: 20, wood: 6, chem: 4, batt: 2 }, d: 'Sığınak kapısına park edilir', car: 'pickup', ok: () => CARS.filter(c => !c.dead).length < 4 },
     { id: 'armor', n: 'Zırhlı araç', ic: 'tank', c: { metal: 45, chem: 10, batt: 4, cash: 300 }, d: 'Çok dayanıklı, zombi ezer', car: 'armored', ok: () => CARS.filter(c => !c.dead).length < 4 },
-    { id: 'fix', n: 'Araç tamiri', ic: 'tool', c: { metal: 6, chem: 1 }, d: 'En yakın aracı tamir eder', fix: 1, ok: () => CARS.some(c => !c.dead && c.hp < c.maxhp) }] }];
+    { id: 'fix', n: 'Araç tamiri', ic: 'tool', c: { metal: 6, chem: 1 }, d: 'En yakın aracı tamir eder', fix: 1, ok: () => CARS.some(c => !c.dead && c.hp < c.maxhp) },
+    { id: 'carmor', n: 'Zırh kaplama', ic: 'shield', c: { metal: 15, chem: 2 }, d: 'Yakındaki araç: hasar yarıya iner', f: () => carUpgrade(1), ok: () => { const c = nearestCar(); return c && !(c.up & 1); } },
+    { id: 'cram', n: 'Ezici tampon', ic: 'barrier-block', c: { metal: 12, wood: 4 }, d: 'Yakındaki araç: zombileri biçer, yavaşlamaz', f: () => carUpgrade(2), ok: () => { const c = nearestCar(); return c && !(c.up & 2); } },
+    { id: 'cgun', n: 'Tavan makinelisi', ic: 'target', c: { metal: 18, chem: 4, cash: 200 }, d: 'Sürerken ateş et (tüfek mermisi)', f: () => carUpgrade(4), ok: () => { const c = nearestCar(); return c && !(c.up & 4); } }] }];
 const crafty = (k, v) => k === 'cash' ? S.inv.cash >= v : (S.inv[k] || 0) >= v;
 const ccost = r => S.flags && S.flags.up_shop ? Object.fromEntries(Object.entries(r.c).map(([k, v]) => [k, k === 'cash' ? v : Math.max(1, Math.ceil(v * .75))])) : r.c;
 function craftPanel() {
@@ -2163,6 +2316,10 @@ const OPTS = {
   g_post: { n: 'Sinematik efektler', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Renk ayarı, vinyet, film greni, renk kayması.' },
   g_bloom: { n: 'Işık parlaması', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Bazı telefonlarda ekranı karartabilir; olursa kapat.' },
   g_grit: { n: 'Film greni', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı' },
+  g_shafts: { n: 'Işık huzmeleri', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Fenerin ve lambaların sisteki ışık hüzmesi.' },
+  g_ao: { n: 'Ortam gölgesi (AO)', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Köşelerde yumuşak gölge. Çok ağır: sadece güçlü cihazlar.' },
+  g_rag: { n: 'Fiziksel ölüm (ragdoll)', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Cesetler vurulduğu yöne fiziksel olarak düşer.' },
+  g_gore: { n: 'Vahşet', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Kafa ve kol kopması, et parçaları.' },
   g_ash: { n: 'Kül yağışı', vals: [0, 120, 260, 420, 650], lab: v => ['Yok', 'Az', 'Orta', 'Yoğun', 'Fırtına'][[0, 120, 260, 420, 650].indexOf(v)] || v },
   g_fogk: { n: 'Görüş mesafesi', vals: [1.25, 1.1, 1, .88, .75], lab: v => ({ 1.25: 'Çok yakın', 1.1: 'Yakın', 1: 'Normal', .88: 'Uzak', .75: 'Çok uzak' })[v] || v },
   voice: { n: 'Radyo seslendirme', vals: [true, false], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.voice, set: v => { SET.voice = v; } },
@@ -2177,16 +2334,16 @@ const SLIDERS = {
 let setFrom = null;
 function settingsPanel(from) {
   if (from) setFrom = from;
-  const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k]; return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
+  const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k] != null ? SET[k] : (k.startsWith('g_') ? Q()[k.slice(2)] : SET[k]); return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
   const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
-  <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
+  <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_shafts', 'g_ao', 'g_rag', 'g_gore', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
   <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
   <div class="row"><button data-a="setBack">${setFrom === 'pause' ? 'Geri' : 'Tamam'}</button></div>`, 'setp');
 }
 function setOpt(k) {
-  const o = OPTS[k]; if (!o) return; const cur = o.get ? o.get() : SET[k]; const i = o.vals.indexOf(cur); const v = o.vals[(i + 1) % o.vals.length];
+  const o = OPTS[k]; if (!o) return; const cur = o.get ? o.get() : SET[k] != null ? SET[k] : (k.startsWith('g_') ? Q()[k.slice(2)] : SET[k]); const i = o.vals.indexOf(cur); const v = o.vals[(i + 1) % o.vals.length];
   if (o.set) o.set(v); else { SET[k] = v; SET.custom = true; }
   saveSet(); settingsPanel();
   try { refreshMenu(); } catch (e) { }
@@ -2199,7 +2356,7 @@ document.addEventListener('input', e => {
 });
 function pauseMenu() {
   if (!S || S.ui || S.phase === 'ending' || S.phase === 'menu') return;
-  panel(`<h2>${isMP() ? 'Menü <small class="dim">(oyun arkada devam ediyor · oda ' + NET.code + ')</small>' : 'Duraklatıldı'}</h2><div class="col"><button data-a="resume">Devam</button><button data-a="settings">Ayarlar · grafik, ses, kontrol</button><button class="ghost" data-a="menu">Ana menü (kayıt: gün başı)</button></div>${helpHtml()}`);
+  panel(`<h2>${isMP() ? 'Menü <small class="dim">(oyun arkada devam ediyor · oda ' + NET.code + ')</small>' : 'Duraklatıldı'}</h2><div class="col"><button data-a="resume">Devam</button><button data-a="photo">Fotoğraf modu</button>${P.traitor ? '<button data-a="trmenu" class="creepy">Hain menüsü</button>' : ''}<button data-a="settings">Ayarlar · grafik, ses, kontrol</button><button class="ghost" data-a="menu">Ana menü (kayıt: gün başı)</button></div>${helpHtml()}`);
 }
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>
@@ -2244,6 +2401,7 @@ function toggleMap() { if (!S || S.phase === 'menu' || S.phase === 'ending' || (
 // ---- 5_sim.js
 /* ================= NOISE / HEARING ================= */
 function noise(x, z, r, src, loud) {
+  if (src === P && P.zmb) return;
   if (src === P) { P.noise = Math.max(P.noise, r); P.lastNoiseT = T; } else if (src) src.lastNoiseT = T;
   if (isClient()) { if (src === P && P.zone === 'out') csend({ t: 'n', x: r2(x), z: r2(z), r: Math.round(r), l: loud ? 1 : 0 }); return; }
   for (const m of MONS) {
@@ -2288,6 +2446,7 @@ function look() {
 }
 function updatePlayer(dt) {
   if (P.car) { updateDrive(dt); return; }
+  if (P.hidden) { P.vx = P.vz = 0; P.eye = lerp(P.eye, 1.15, dt * 6); const h = P.hidden; let d = ((P.yaw - h.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; P.yaw = h.yaw + clamp(d, -1.1, 1.1); return; }
   let mx = 0, mz = 0; const k = INP.k;
   if (k.KeyW || k.ArrowUp) mz += 1; if (k.KeyS || k.ArrowDown) mz -= 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
   mx += INP.jx; mz += INP.jy;
@@ -2295,7 +2454,8 @@ function updatePlayer(dt) {
   P.crouch = !!INP.crouch;
   P.sprint = (INP.sprint || k.ShiftLeft || k.ShiftRight) && mz > .3 && P.st > 3 && !P.crouch;
   if (P.down) { P.sprint = false; P.crouch = true; }
-  const spd = P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
+  if (P.zmb) { P.st = 100; P.crouch = false; }
+  const spd = P.zdead ? 0 : P.zmb ? (P.sprint ? 6.4 : 3.6) * (P.zmb === 2 ? 1.08 : 1) : P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
   const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const tvx = (f[0] * mz + rx * mx) * spd, tvz = (f[1] * mz + rz * mx) * spd;
   const a = Math.min(1, dt * 10); P.vx = lerp(P.vx || 0, tvx, a); P.vz = lerp(P.vz || 0, tvz, a);
@@ -2309,7 +2469,7 @@ function updatePlayer(dt) {
   if (sp > .4) {
     P.bob += dt * sp * 2.1; P.stepT += sp * dt;
     if (P.stepT > (P.sprint ? .95 : .72)) {
-      P.stepT = 0; AU.step(P.crouch ? .25 : P.sprint ? 1.25 : .7, P.zone === 'out');
+      P.stepT = 0; AU.step(P.crouch ? .25 : P.sprint ? 1.25 : .7, P.zone === 'out'); footstepFx(P.x, P.z, P.yaw, 1);
       noise(P.x, P.z, P.crouch ? 1.2 : P.sprint ? 15 : 5.5, P);
     }
   }
@@ -2318,6 +2478,7 @@ function updateWeapon(dt) {
   P.cd -= dt; P.swing = Math.max(0, P.swing - dt * 2.8); P.recoil = Math.max(0, P.recoil - dt * 7); P.muzzle -= dt;
   if (P.rel > 0) { P.rel -= dt; if (P.rel <= 0) finishReload(); }
   if (!S.inv.w[P.w]) P.w = 'fist';
+  if (P.zmb || P.hidden) { if (P.hidden) INP.firePressed = false; return; }
   if (P.down && P.w !== 'pistol') { INP.firePressed = false; return; }
   const W = WEAP[P.w];
   if (BUILD.on) { if (INP.firePressed) placeBuild(); INP.firePressed = false; return; }
@@ -2333,6 +2494,7 @@ function camDir() {
 }
 function fire(W) {
   const cd = camDir(), ox = P.x, oy = P.eye, oz = P.z;
+  if (!W.melee) { S.lastShotDay = S.day; S.killsAtShot = S.kills; }
   if (W.melee) {
     P.cd = W.rate; P.swing = 1; AU.swing(); noise(P.x, P.z, W.noise, P);
     const f = fwd(P.yaw); let best = null, bd = W.range;
@@ -2382,7 +2544,10 @@ function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
     t = raySphere(ox, oy, oz, dx, dy, dz, mp.head, .15 * s * hs); if (t < best) { best = t; hm = m; part_ = 2; sac = -1; }
     t = raySphere(ox, oy, oz, dx, dy, dz, mp.hips, .25 * s); if (t < best) { best = t; hm = m; part_ = 1; sac = -1; }
   }
+  let hzp = null;
+  if (shooter === P && !P.zmb) for (const r of RP.values()) if (r.zmb && r.zone === 'out' && !r.hd) { let t = raySphere(ox, oy, oz, dx, dy, dz, [r.x, 1.2, r.z], .34); if (t < best) { best = t; hm = null; hzp = r; part_ = 1; } t = raySphere(ox, oy, oz, dx, dy, dz, [r.x, 1.62, r.z], .17); if (t < best) { best = t; hm = null; hzp = r; part_ = 2; } }
   const hx = ox + dx * best, hy = oy + dy * best, hz = oz + dz * best;
+  if (hzp) { blood(hx, hy, hz, 12); AU.splat(1, 0); hostDo('pzhit', { pid: hzp.pid, d: Math.round(dmg * (part_ === 2 ? 2 : 1)) }); return; }
   if (tracer) for (let i = 1; i < 8; i++) { const t = Math.min(best, 40) * i / 8; part(ox + dx * t, oy + dy * t - .05, oz + dz * t, 0, 0, 0, .05, [1, .8, .45], 1.6, 0, true); }
   if (hm) {
     if (hm.type === 'boss') {
@@ -2395,6 +2560,12 @@ function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
 let CHIT_SHOT = null;
 function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
   if (!m.alive) return;
+  { const bone = hitBone(m, hy || 1.2), dx = (hx || m.x) - fx, dz = (hz || m.z) - fz, dl = Math.hypot(dx, dz) || 1, k = Math.min(9, 1.5 + dmg / 9);
+    const lethal = m.hp - dmg <= 0 && !isClient() || dmg >= 45;
+    m.lastHit = { t: T, bone, imp: [dx / dl * k, .8 + k * .15, dz / dl * k], gore: lethal && m.type !== 'boss' && (bone === 'Head' && dmg >= 30 ? 'Head' : (bone === 'LeftArm' || bone === 'RightArm') && dmg >= 35 ? bone.replace('Arm', 'ForeArm') : null) };
+    if ((bone === 'LeftUpLeg' || bone === 'RightUpLeg') && m.type !== 'boss' && m.type !== 'brute') m.limp = 1;
+    if (hx != null) { const c = rayCol(hx, hy || 1.2, hz, dx / dl, 0, dz / dl, 3); if (c != null && isFinite(c) && c < 3 && CHIT) wallBlood(hx + dx / dl * c, (hy || 1.2) + rr(-.2, .1), hz + dz / dl * c, CHIT, rr(.35, .7) * Math.min(1.4, dmg / 30)); }
+    if (Math.hypot(P.x - m.x, P.z - m.z) < 2.2 && dmg >= 30) screenBlood(); }
   m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); if (R() < .55) AU.mhit(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
   m.hp -= dmg; m.stun = .2;
@@ -2457,6 +2628,7 @@ function updateChase(dt) {
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
   if (!isClient()) { spawnDrop(m); questKill(m); }
+  onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
     S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
@@ -2480,13 +2652,14 @@ function chopTree(t) {
 }
 function selectWeapon(w) {
   if (w === 'melee') w = S.inv.w.axe ? 'axe' : 'fist';
+  if (S.flags.r_melee && WEAP[w] && !WEAP[w].melee) { toast('Kural: sadece yakın dövüş', 1.5); return; }
   if (!S.inv.w[w]) { toast(WEAP[w].name + ' yok', 1.2); return; }
   if (P.w !== w) { P.w = w; P.rel = 0; AU.click(); P.swing = 0; }
 }
 function cycleWeapon(d) { const L = ['fist', 'axe', 'pistol', 'shotgun', 'rifle'].filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
 function useMed() { if (P.down) { if (S.inv.med > 0) { if (!(P.selfRev > 0)) { P.selfRev = 5; toast('Yaranı sarıyorsun... 5 saniye kımıldama', 2); vmAction('heal', 5); } } else toast('İlk yardım çantan yok! Arkadaşını bekle.', 2); return; } if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
-function toggleFlash() { if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
+function toggleFlash() { if (S.flags.r_nolight) { toast('Kural: fener yok', 1.5); return; } if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
 function shout() { if (!canAct()) return; relay({ k: 'shout' }); AU.tone('sawtooth', 240, 170, .5, .35, 0, .5, .03, 0, [6, 8]); AU.noise(.5, .25, 0, 1200, 600, 2, 'bandpass', .5, .03); noise(P.x, P.z, 26, P, true); say('Sen', 'HEEEEY! BURADAYIM!', 1.5); }
 function teamCmd() {
   if (isClient()) { toast('Yapay zekâ ekibe kurucu komut verir', 2); return; }
@@ -2498,8 +2671,8 @@ function teamCmd() {
 function die() {
   if (!P.alive) return; P.alive = false; P.deadT = 0; AU.screech(1.2, 0); $('blood').style.opacity = 1;
   if (P.car) exitCar();
-  if (isMP()) { BUILD.on = false; toast('Bayıldın! Ekibin seni sığınağa taşıyacak. Yeni günde uyanırsın.', 6); return; }
-  S.phase = 'dead'; S.deadT = 0;
+  if (isMP()) { BUILD.on = false; P.alive = true; P.zdead = 3.5; P.zmb = 1; S.slowmo = 2; toast('Öldün...', 3); return; }
+  S.phase = 'dead'; S.deadT = 0; S.slowmo = 1.6; AU.stinger();
 }
 
 /* ================= DRIVING ================= */
@@ -2532,13 +2705,13 @@ function updateDrive(dt) {
   c.yaw -= st * dt * clamp(c.spd / 5, -1, 1) * 1.5; c.steer = st; c.acc = th;
   const f = fwd(c.yaw);
   collide(c.x + f[0] * c.spd * dt, c.z + f[1] * c.spd * dt, 1.6);
-  if (CHIT) { const imp = Math.abs(c.spd); if (imp > 3) { c.hp -= imp * (c.type === 'armored' ? .8 : 2.4); AU.bang(Math.min(1, imp / 12)); shake(imp / 25); sparks(c.x + f[0] * 2, 1, c.z + f[1] * 2, 8); if (CHIT.st && !isClient()) damageStruct(CHIT.st, imp * 8); } c.spd *= -.3; }
+  if (CHIT) { const imp = Math.abs(c.spd); if (imp > 3) { c.hp -= imp * (c.type === 'armored' ? .8 : 2.4) * (c.up & 1 ? .45 : 1); AU.bang(Math.min(1, imp / 12)); shake(imp / 25); sparks(c.x + f[0] * 2, 1, c.z + f[1] * 2, 8); if (CHIT.st && !isClient()) damageStruct(CHIT.st, imp * 8); } c.spd *= -.3; }
   c.x = CX; c.z = CZ; P.x = c.x; P.z = c.z;
   for (const m of MONS) {
     if (!m.alive) continue; const d = Math.hypot(m.x - c.x, m.z - c.z);
     if (d < (m.type === 'boss' ? 4 : 2.4) && Math.abs(c.spd) > 3) {
       if (m.type === 'boss') { c.spd *= -.5; c.hp -= 60; AU.bang(1); shake(.8); }
-      else { hitMon(m, Math.abs(c.spd) * 13, c.x, c.z, P); m.x += f[0] * 2; m.z += f[1] * 2; AU.bang(.8); shake(.3); c.spd *= .85; }
+      else { hitMon(m, Math.abs(c.spd) * 13 * (c.up & 2 ? 2.4 : 1), c.x, c.z, P, m.x, 1.1 * m.sc, m.z); m.x += f[0] * 2; m.z += f[1] * 2; AU.bang(.8); AU.splat(1, 0); shake(.3); c.spd *= c.up & 2 ? .97 : .85; if (!(c.up & 2)) c.hp -= 2; }
     }
   }
   c.nT -= dt; if (c.nT <= 0) { c.nT = .5; noise(c.x, c.z, 20 + Math.abs(c.spd) * 1.6, P); }
@@ -2693,13 +2866,16 @@ function spawnMon(type, x, z) {
   const d = MDEF[type];
   const m = { type, x, z, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
   m.id = ++MID;
-  if (type !== 'boss') { m.k = 1 + Math.max(0, (S.day || 1) - 5) * .008; const hk = 1 + Math.max(0, (S.day || 1) - 5) * .012; m.hp *= hk; m.maxhp = m.hp; }
+  if (type !== 'boss') { m.k = (1 + Math.max(0, (S.day || 1) - 5) * .008) * DK(.7, 1, 1.4); const hk = (1 + Math.max(0, (S.day || 1) - 5) * .012) * DK(.75, 1, 1.35); m.hp *= hk; m.maxhp = m.hp; }
   if (type === 'boss') { const k = isMP() ? 1 + RP.size * .5 : 1; m.sacs = [260 * k, 260 * k, 260 * k]; }
   MONS.push(m); return m;
 }
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
+  if (P.zmb) return;
+  if (P.hidden) unhide(true);
+  if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
   if (P.down) { P.downT -= dmg * .25; P.selfRev = 0; P.hurtT = 1; AU.hurt(); shake(.5); blood(P.x, .4, P.z, 4); return; }
   P.hp -= dmg; P.hurtT = 1; AU.hurt(); shake(.7); blood(P.x, P.eye - .3, P.z, 6);
@@ -2708,8 +2884,8 @@ function hurtPlayer(dmg, m) {
 }
 function monTargets(m) {
   const L = [];
-  if (P.zone === 'out' && P.alive) L.push(P);
-  for (const r of RP.values()) if (r.zone === 'out' && r.alive) L.push(r);
+  if (P.zone === 'out' && P.alive && !P.zmb && !P.hidden) L.push(P);
+  for (const r of RP.values()) if (r.zone === 'out' && r.alive && !r.zmb && !r.hd) L.push(r);
   for (const a of ALLY) if (a.alive && a.zone === 'out' && !a.inCar) L.push(a);
   return L;
 }
@@ -2731,7 +2907,7 @@ function updateMon(m, dt) {
     case 'sniff':
       m.t -= dt; if (m.t <= 0) { m.state = 'idle'; m.t = rr(2, 5); } break;
     case 'chase': {
-      sp = d.run * 1.1 * (S.phase === 'siege' || dayK() < .45 ? 1.17 : 1);
+      sp = d.run * 1.1 * (S.phase === 'siege' || dayK() < .45 ? 1.17 : 1) * (m.limp ? .62 : 1);
       const s = m.src;
       if (s && m.type !== 'boss') { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (sd < 5 * m.sc && sd > d.reach) sp *= 1.35; }
       if (s && (s === P || s.alive)) { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (T - (s.lastNoiseT || -9) < 1.6 || sd < 3.5 * m.sc) { m.tx = s.x; m.tz = s.z; } }
@@ -2801,7 +2977,7 @@ function director(dt) {
   const C0 = pick(H);
   S.spawnT = (S.spawnT || 0) - dt; if (S.spawnT > 0) return; S.spawnT = .8;
   const night = dayK() < .5;
-  let target = Math.min(Q().mon, Math.round(6 + Math.max(0, S.day - 5) * 1.3 + (night ? 7 : 0)));
+  let target = Math.min(Math.round(Q().mon * DK(1, 1, 1.3)), Math.round((6 + Math.max(0, S.day - 5) * 1.3 + (night ? 7 : 0)) * DK(.65, 1, 1.5)));
   target = Math.round(target * (1 + (H.length - 1) * .35));
   if (Math.hypot(C0.x, C0.z) < 20 && !night && S.day < 7) target = Math.min(target, 4);
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
@@ -2835,7 +3011,7 @@ const dayK = () => { const h = S ? S.clock : 12; return clamp((h - 5) / 3, 0, 1)
 /* ================= SURVIVAL ================= */
 function updateSurvival(dt) {
   P.hurtT -= dt;
-  if (S.phase === 'day' && (P.zone === 'out' || P.zone === 'market')) S.clock += dt / 45;
+  if (S.phase === 'day' && (P.zone === 'out' || P.zone === 'market')) S.clock += dt / 45 * (dayK() < .45 ? DK(1.25, 1, .7) : 1);
   if (P.flOn) { P.batt -= dt * .33; if (P.batt <= 0) { if (S.inv.batt > 0) { S.inv.batt--; P.batt = 100; toast('Pil değiştirildi', 1.5); } else { P.flOn = false; P.batt = 0; toast('Fenerin pili bitti!', 2); } } }
   if (P.zone !== 'out') { P.radLvl = 0; return; }
   let lvl = Math.max(0, 1.4 - (S.day - 5) * .25);
@@ -2860,7 +3036,7 @@ function updateSurvival(dt) {
 /* ================= PARTICLES ================= */
 function initAsh() { ASH = []; for (let i = 0; i < QUALS[3].ash; i++) ASH.push([rr(-16, 16), rr(0, 14), rr(-16, 16), rr(.3, 1.2)]); }
 function updateParts(dt) {
-  for (let i = PARTS.length - 1; i >= 0; i--) { const p = PARTS[i]; p.l -= dt; if (p.l <= 0) { PARTS.splice(i, 1); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < .02) { p.y = .02; p.vy *= -.2; p.vx *= .5; p.vz *= .5; } }
+  for (let i = PARTS.length - 1; i >= 0; i--) { const p = PARTS[i]; p.l -= dt; if (p.l <= 0) { PARTS.splice(i, 1); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.bl) { bloodParticle(p); if (p.l <= 0) continue; } if (p.y < .02) { p.y = .02; p.vy *= -.2; p.vx *= .5; p.vz *= .5; } }
   for (const f of FIRES) if (f.zone === P.zone && Math.abs(f.x - P.x) < 40 && Math.abs(f.z - P.z) < 40 && R() < dt * 10) part(f.x + rr(-.2, .2), f.y, f.z + rr(-.2, .2), rr(-.3, .3), rr(1, 2.5), rr(-.3, .3), rr(.5, 1.3), [1, .45 + R() * .35, .1], rr(2, 5), -.5, true);
   if (P.zone === 'bunker' && R() < dt * 4) part(rr(495, 505), rr(.5, 2.4), rr(-4, 4), rr(-.05, .05), rr(-.03, .03), rr(-.05, .05), 5, [.9, .8, .6], .8, 0, false, false, .5);
 }
@@ -2870,6 +3046,8 @@ const CARINT = { id: 'carint', hold: 0, label: () => !canAct() || S.phase === 's
 let PROMPT = null;
 function updateInteract(dt) {
   let best = null, bd = 1e9;
+  if (P.hidden) { PROMPT = null; if (INP.use) { INP.use = false; unhide(false); } return; }
+  if (P.zmb) { PROMPT = null; return; }
   if (P.down || CCTV.on) { PROMPT = null; P.holdId = null; if (CCTV.on && INP.use) { INP.use = false; cctvToggle(false); } return; }
   if (!S.ui && !P.car) {
     const f = fwd(P.yaw);
@@ -2904,6 +3082,14 @@ function hostDo(a, o) { if (isClient()) csend(Object.assign({ t: 'act', a }, o |
 function hostAct2(a, o, pid) {
   if (a === 'turn') { const m = spawnMon('helper', o.x, o.z); if (m) { m.state = 'chase'; m.turned = o.n || 'oyuncu'; } btoast((o.n || 'Biri') + ' kan kaybından öldü... ve AYAĞA KALKTI.', 5); return true; }
   if (a === 'rev') { if (o.pid === NET.pid) reviveMe(o.by); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'revive', by: o.by } }); return true; }
+  if (a === 'zatk') { if (o.pid === NET.pid) hurtPlayer(o.d | 0, { type: 'x' }); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'hurt', d: o.d | 0 } }); return true; }
+  if (a === 'zatka') { const al = ALLY[o.i | 0]; if (al && al.alive) hurtAlly(al, o.d | 0); return true; }
+  if (a === 'pzhit') { if (o.pid === NET.pid) zmbHurt(o.d | 0); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'zhurt', d: o.d | 0 } }); return true; }
+  if (a === 'tturn') { btoast((o.n || 'Biri') + ' HAİNMİŞ! Gözlerinin önünde dönüştü!', 6); return true; }
+  if (a === 'sab') { sabotageHost(o.k); return true; }
+  if (a === 'vote') { voteHost(pid || NET.pid, o.t); return true; }
+  if (a === 'dogtame') { if (DOG) { DOG.st = 'follow'; DOG.owner = o.pid || pid || NET.pid; S.flags.dogTame = 1; S.flags.dogOwner = DOG.owner; NET.dirty = true; } return true; }
+  if (a === 'cup') { const c = CARS[o.i | 0]; if (c) { c.up = (c.up || 0) | (o.b | 0); NET.dirty = true; } return true; }
   if (a === 'qacc') { questAccept(o.i | 0); return true; }
   if (a === 'qpick') { const q = S.flags.q; if (q && !q.have) { q.have = 1; NET.dirty = true; btoast(q.k === 'child' ? 'Elif bulundu! Onu sığınağa götür.' : q.item + ' alındı. Sığınağa götür!', 4); AU.pickup(); } return true; }
   if (a === 'qdrop') { if (S.flags.q) { S.flags.q = null; NET.dirty = true; btoast('Görev bırakıldı.', 2); } return true; }
@@ -2942,7 +3128,7 @@ function updateDowned(dt) {
   }
 }
 // who on the team is lying on the ground and near me (for the E prompt)
-const REVINT = { id: 'rev', hold: 3, label: () => 'Ayağa kaldır: ' + (REVINT.r ? REVINT.r.name : ''), fn: () => { const r = REVINT.r; if (!r) return; hostDo('rev', { pid: r.pid, by: MYNAME || 'Takım arkadaşın' }); r.down = false; AU.pickup(); toast(r.name + ' ayağa kalktı!', 2); } };
+const REVINT = { id: 'rev', hold: 3, label: () => 'Ayağa kaldır: ' + (REVINT.r ? REVINT.r.name : ''), fn: () => { const r = REVINT.r; if (!r) return; hostDo('rev', { pid: r.pid, by: MYNAME || 'Takım arkadaşın' }); unlock('kurtar'); r.down = false; AU.pickup(); toast(r.name + ' ayağa kalktı!', 2); } };
 // AI teammates come and pick you up
 function allyRevive(a, dt) {
   if (!P.down || P.zone !== 'out' || a.mode === 'hold') return false;
@@ -3191,6 +3377,9 @@ function dynInteract(f, bd) {
     for (const r of RP.values()) if (r.down && r.zone === 'out') { REVINT.r = r; tryIt(REVINT, r.x, r.z, 2.2); }
     for (const s of STRANGERS) if (s.st !== 'leave') { const save = best; tryIt(SGINT, s.x, s.z, 2.6); if (best === SGINT && save !== SGINT) SGINT.s = s; }
     const q = S.flags.q; if (q && q.x != null && !q.have && (q.k === 'fetch' || q.k === 'child')) tryIt(QINT, q.x, q.z, 2.4);
+    for (const h of HIDES) if (Math.abs(h.x - P.x) < 2.2 && Math.abs(h.z - P.z) < 2.2) { const save = best; tryIt(HIDEINT, h.x, h.z, 2); if (best === HIDEINT && save !== HIDEINT) HIDEINT.h = h; }
+  }
+  if (DOG && DOG.zone === P.zone) { tryIt(DOGINT, DOG.x, DOG.z, 2.8);
   }
   return best ? { it: best, sc: bd } : null;
 }
@@ -3230,6 +3419,428 @@ function firstOut() {
 }
 function resetWorldObjs() {
   for (const t of TREES) { t.hp = 3; if (t.col) t.col.dead = !!(S && S.cut[t.id]); }
+}
+
+// ---- 5c_modes.js
+/* ================= GAME MODES =================
+   difficulty · hardcore · custom rules · secret traitor · playing as a zombie
+   leaderboard · achievements · death camera · photo mode */
+
+/* ---------- new-game options ---------- */
+SET.ng = Object.assign({ diff: 1, hc: 0, traitor: 0, melee: 0, nolight: 0, halffood: 0 }, SET.ng || {});
+const DIFF_N = ['Kolay', 'Normal', 'Kabus'];
+const DIFF = () => (S && S.flags && S.flags.diff != null ? S.flags.diff : 1);
+const DK = (a, b, c) => [a, b, c][DIFF()];
+function newGamePanel(lobby) {
+  const g = SET.ng, tg = (k, n, d) => `<div class="setrow"><span>${n}<small>${d}</small></span><button data-a="ngopt" data-v="${k}">${g[k] ? 'Açık' : 'Kapalı'}</button></div>`;
+  panel(`<h2>${lobby ? 'Oyun kuralları' : 'Yeni oyun'}</h2>
+  <div class="setrow"><span>Zorluk<small>${['Daha az ve zayıf zombi, kısa geceler.', 'Dengeli.', 'Zombiler %50 daha çok ve güçlü, geceler uzun. Önerilmez.'][g.diff]}</small></span><button data-a="ngopt" data-v="diff">${DIFF_N[g.diff]}</button></div>
+  ${tg('hc', 'Hardcore', 'Ölürsen kayıt silinir, en baştan başlarsın. Ekipte ölen herkes zombi olarak kalır.')}
+  ${tg('traitor', 'Gizli hain', 'Biri gizlice enfekte. Sabotaj yapar, sonra dönüşür. Tek kişilikte bir ekip arkadaşın enfekte olur.')}
+  <h3>Özel kurallar</h3>
+  ${tg('melee', 'Sadece yakın dövüş', 'Ateşli silah kullanılamaz.')}${tg('nolight', 'Fener yok', 'El feneri ve gece görüş çalışmaz.')}${tg('halffood', 'Kıtlık', 'Her gece 1,5 kat yemek ve su gerekir.')}
+  <div class="row">${lobby ? '<button data-a="rulesok">Kaydet</button>' : '<button data-a="ngstart">Başla</button><button class="ghost" data-a="close">Geri</button>'}</div>`, 'invp');
+}
+function ngOpt(k) { const g = SET.ng; if (k === 'diff') g.diff = (g.diff + 1) % 3; else g[k] = g[k] ? 0 : 1; saveSet(); newGamePanel($('panel').dataset.lobby === '1'); }
+function applyGameOpts() {
+  const g = SET.ng; Object.assign(S.flags, { diff: g.diff, hc: g.hc, traitor: g.traitor, r_melee: g.melee, r_nolight: g.nolight, r_half: g.halffood });
+  if (g.traitor && !isMP()) { S.flags.aiTr = Math.floor(Math.random() * Math.max(1, ALLY.length)); S.flags.aiTurn = 9 + Math.floor(Math.random() * 6); }
+  if (g.traitor && isMP() && NET.host) setTimeout(pickTraitor, 4000);
+}
+
+/* ---------- hardcore + leaderboard ---------- */
+function hardcoreWipe() { CKPT = null; try { localStorage.removeItem('sn_save'); } catch (e) { } }
+function recordRun(end) {
+  let L = []; try { L = JSON.parse(localStorage.getItem('sn_lb') || '[]'); } catch (e) { }
+  L.push({ d: S.day, k: S.kills, df: DIFF(), hc: S.flags.hc ? 1 : 0, mp: isMP() ? 1 : 0, e: end, t: Date.now() });
+  L.sort((a, b) => b.d - a.d || b.k - a.k); L = L.slice(0, 15); try { localStorage.setItem('sn_lb', JSON.stringify(L)); } catch (e) { }
+}
+function recordsPanel() {
+  let L = [], A = {}; try { L = JSON.parse(localStorage.getItem('sn_lb') || '[]'); A = JSON.parse(localStorage.getItem('sn_ach') || '{}'); } catch (e) { }
+  const nA = Object.keys(A).length;
+  panel(`<h2>Rekorlar</h2>
+  <div class="lb">${L.length ? L.map((r, i) => `<div><b>${i + 1}.</b><span>${r.d} gün</span><span>${r.k} zombi</span><span>${DIFF_N[r.df] || ''}${r.hc ? ' · Hardcore' : ''}${r.mp ? ' · Ekip' : ''}</span><span class="dim">${(ENDINGS[r.e] && ENDINGS[r.e].t) || ''}</span></div>`).join('') : '<p class="dim">Henüz kayıt yok. Bir oyunu bitirince burada görünür.</p>'}</div>
+  <h3>Başarımlar ${nA}/${ACH.length}</h3><div class="igrid">${ACH.map(a => `<div class="ic ${A[a.id] ? 'sel' : 'off'}"><b>${ic(A[a.id] ? 'target' : 'skull')}${a.n}</b><span>${a.d}</span></div>`).join('')}</div>
+  <div class="row"><button data-a="close">Kapat</button></div>`, 'invp');
+}
+
+/* ---------- achievements ---------- */
+const ACH = [
+  { id: 'kan', n: 'İlk kan', d: 'İlk zombini öldür.' }, { id: 'yuz', n: 'Kasap çırağı', d: '100 zombi öldür.' }, { id: 'bin', n: 'Katliam', d: '1000 zombi öldür.' },
+  { id: 'g10', n: 'Hâlâ buradayız', d: '10. güne ulaş.' }, { id: 'g50', n: 'Yarı yol', d: '50. güne ulaş.' }, { id: 'g100', n: 'Yüz gün', d: '100. güne ulaş.' },
+  { id: 'dev', n: 'Dev avcısı', d: 'Bir dev öldür.' }, { id: 'kasap', n: 'Kasabın kasabı', d: 'Kasap\'ı öldür.' }, { id: 'ana', n: 'Ana\'nın sonu', d: 'Ana\'yı öldür.' },
+  { id: 'kurtar', n: 'Kimseyi geride bırakma', d: 'Yerdeki bir arkadaşını kaldır.' }, { id: 'sakla', n: 'Saklambaç', d: 'Kasap 3 metre yakınındayken saklanıp kurtul.' },
+  { id: 'kopek', n: 'Sadık dost', d: 'Bir köpek evcilleştir.' }, { id: 'hain', n: 'Hain avcısı', d: 'Oylamayla gerçek haini sığınaktan at.' },
+  { id: 'gece', n: 'Gece kuşu', d: 'Bir geceyi sabaha kadar dışarıda geçir.' }, { id: 'sessiz', n: 'Sessiz ölüm', d: '5 gün boyunca hiç ateş etme (ama zombi öldür).' },
+  { id: 'tahliye', n: 'Tahliye', d: 'Helikoptere bin.' }, { id: 'hc100', n: 'Efsane', d: 'Hardcore modda 100. güne ulaş.' }, { id: 'kafa', n: 'Kafa avcısı', d: 'Bir zombinin kafasını kopar.' }
+];
+function unlock(id) {
+  let A = {}; try { A = JSON.parse(localStorage.getItem('sn_ach') || '{}'); } catch (e) { }
+  if (A[id]) return; A[id] = Date.now(); try { localStorage.setItem('sn_ach', JSON.stringify(A)); } catch (e) { }
+  const a = ACH.find(x => x.id === id); if (!a) return;
+  const el = $('ach'); el.innerHTML = `${ic('target')}<div><small>BAŞARIM</small><b>${a.n}</b><span>${a.d}</span></div>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  AU.tone('sine', 660, 990, .35, .25, 0, .02, .3, 0); setTimeout(() => AU.tone('sine', 990, 1320, .4, .2, 0, .02, .3, 0), 180);
+}
+function achTick() {
+  if (!S || S.phase === 'menu') return;
+  if (S.lastShotDay == null) { S.lastShotDay = S.day; S.killsAtShot = S.kills; }
+  if (S.kills >= 1) unlock('kan'); if (S.kills >= 100) unlock('yuz'); if (S.kills >= 1000) unlock('bin');
+  if (S.day >= 10) unlock('g10'); if (S.day >= 50) unlock('g50'); if (S.day >= 100) { unlock('g100'); if (S.flags.hc) unlock('hc100'); }
+  if (S.flags.bossDead) unlock('ana');
+  if (P.zone === 'out' && S.clock >= 29 && S.phase === 'day') unlock('gece');
+  if (S.day - (S.lastShotDay || 0) >= 5 && S.kills > (S.killsAtShot || 0)) unlock('sessiz');
+}
+function onMonsterKilled(m) {
+  if (m.type === 'brute') unlock('dev'); if (m.type === 'butcher') unlock('kasap');
+  if (m.lastHit && m.lastHit.gore === 'Head' && T - m.lastHit.t < 1 && Q().gore) unlock('kafa');
+}
+
+/* ---------- playing as a zombie (multiplayer) ---------- */
+function becomeZombie(traitor) {
+  if (P.car) exitCar();
+  P.zmb = traitor ? 2 : 1; P.zdead = 0; P.alive = true; P.down = false; P.hp = traitor ? 340 : 170; P.flOn = false; P.nv = false; P.hidden = null; BUILD.on = false;
+  document.body.classList.remove('nv'); document.body.classList.add('zmb'); $('downed').hidden = true; $('blood').style.opacity = 0;
+  if (P.zone !== 'out') { P.zone = 'out'; AU.ambience('out'); }
+  const a = R() * TAU; collide(Math.sin(a) * 70, -20 + Math.cos(a) * 70, .5); P.x = CX; P.z = CZ; P.w = 'fist';
+  locBig(traitor ? 'HAİN ORTAYA ÇIKTI' : 'ARTIK ONLARDANSIN'); AU.scream(1.2, 0); AU.stinger();
+  toast(traitor ? 'Dönüştün! Eski ekibini avla. Güçlüsün ama öldürülebilirsin.' : 'Öldün... ve kalktın. Eski ekibini avla. Her ölümde yeniden doğarsın.' + (S.flags.hc ? '' : ' Sabah tedavi olacaksın.'), 7);
+}
+function zmbHurt(d) {
+  if (!P.zmb || P.zdead) return;
+  P.hp -= d; P.hurtT = 1; AU.snarl(1, 0); blood(P.x, 1.3, P.z, 6); shake(.4);
+  if (P.hp <= 0) { P.zdead = 4; S.slowmo = 1.5; toast('Vuruldun. Birazdan başka bir yerde kalkacaksın...', 3); }
+}
+function updateZombiePlayer(dt) {
+  if (!P.zmb) return;
+  if (P.zdead) { P.zdead -= dt; if (P.zdead <= 0) { P.zdead = 0; becomeZombie(P.zmb === 2); } return; }
+  P.zcd = (P.zcd || 0) - dt;
+  if ((INP.firePressed || INP.fire) && P.zcd <= 0) {
+    INP.firePressed = false; P.zcd = .75; vmAction('swing', .4); AU.snarl(.9, 0); relay({ k: 'zswing' });
+    const f = fwd(P.yaw), dmg = P.zmb === 2 ? 34 : 24;
+    let hit = null;
+    for (const r of RP.values()) if (r.alive && !r.zmb && r.zone === 'out' && !r.hd) { const dx = r.x - P.x, dz = r.z - P.z, d = Math.hypot(dx, dz); if (d < 2 && (dx * f[0] + dz * f[1]) / Math.max(.01, d) > .3) { hit = r; break; } }
+    if (hit) { hostDo('zatk', { pid: hit.pid, d: dmg }); blood(hit.x, 1.3, hit.z, 10); }
+    else ALLY.forEach((a, i) => { if (!hit && a.alive && a.zone === 'out') { const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz); if (d < 2 && (dx * f[0] + dz * f[1]) / Math.max(.01, d) > .3) { hit = a; hostDo('zatka', { i, d: dmg }); blood(a.x, 1.3, a.z, 10); } } });
+  }
+  INP.firePressed = false;
+}
+
+/* ---------- secret traitor ---------- */
+function pickTraitor() {
+  if (!NET.host || !S.flags.traitor) return;
+  const ids = [NET.pid, ...RP.keys()]; const pid = pick(ids); S.trP = pid; const turn = S.day + 3 + Math.floor(Math.random() * 3);
+  if (pid === NET.pid) becomeTraitor(turn); else if (NET.sock) NET.sock.emit('to', { pid, m: { t: 'e', k: 'traitor', d: turn } });
+}
+function becomeTraitor(turn) {
+  P.traitor = { turn, used: {} };
+  panel(`<h2 class="creepy">Sen enfektesin.</h2><p>Kolundaki ısırığı kimse görmedi. Kimseye söyleme.</p><p>Gizlice sabotaj yap: yiyecekleri çürüt, suyu zehirle, radyoyu boz, gece kapıyı açık bırak. <b>${turn}. günden</b> sonra istediğin an dönüşebilirsin.</p><p class="dim">Hain menüsü: J tuşu ya da duraklat menüsü. Ekip seni oylayıp sığınaktan atabilir.</p><div class="row"><button data-a="close">Anlaşıldı</button></div>`);
+}
+function traitorPanel() {
+  const t = P.traitor; if (!t) return; const inB = P.zone === 'bunker', d = S.day;
+  const b = (k, n, c) => `<button data-a="sab" data-v="${k}" ${c && t.used[k] !== d ? '' : 'disabled'}>${n}</button>`;
+  panel(`<h2 class="creepy">Hain menüsü</h2><p class="dim">Her sabotaj günde bir kez. Sığınakta olman gerekir. Kimse kim yaptığını bilmez.</p>
+  <div class="row">${b('food', 'Yiyecekleri çürüt', inB)}${b('water', 'Suyu zehirle', inB)}${b('radio', 'Radyoyu boz', inB)}${b('door', 'Gece kapıyı açık bırak', inB)}</div>
+  <div class="row"><button data-a="sab" data-v="turn" ${d >= t.turn ? '' : 'disabled'}>${d >= t.turn ? 'DÖNÜŞ' : 'Dönüşmeye ' + (t.turn - d) + ' gün'}</button><button class="ghost" data-a="close">Kapat</button></div>`);
+}
+function sabotage(k) {
+  const t = P.traitor; if (!t) return; closePanel();
+  if (k === 'turn') { if (S.day < t.turn) return; P.traitor = null; hostDo('tturn', { n: MYNAME }); becomeZombie(true); return; }
+  if (t.used[k] === S.day || P.zone !== 'bunker') return; t.used[k] = S.day; hostDo('sab', { k }); toast('Yapıldı. Kimse görmedi.', 2);
+}
+function sabotageHost(k) {
+  const i = S.inv;
+  if (k === 'food') { i.food = Math.max(0, i.food - 3); btoast('Yiyeceklerin bir kısmı çürümüş! Konserveler delinmiş... Aranızda HAİN var.', 5); }
+  if (k === 'water') { i.water = Math.max(0, i.water - 3); btoast('Su bidonlarına bir şey karışmış! Birini dökmek zorunda kaldınız.', 5); }
+  if (k === 'radio') { S.flags.radioBroken = S.day; btoast('Radyonun kabloları kopartılmış! Bugün yayın yok.', 5); }
+  if (k === 'door') { S.flags.doorOpen = S.day; }
+  NET.dirty = true;
+}
+function votePanel() {
+  const L = isMP() ? [{ pid: NET.pid, name: MYNAME + ' (sen)' }, ...[...RP.values()].filter(r => r.alive && !r.zmb).map(r => ({ pid: r.pid, name: r.name }))] : ALLY.map((a, i) => a.alive ? { pid: 'ai' + i, name: a.name } : null).filter(Boolean);
+  panel(`<h2>Oylama</h2><p>${isMP() ? 'Kimin enfekte olduğunu düşünüyorsunuz? Çoğunluk oyu alan sığınaktan atılır (2 gün giremez).' : 'Birinden şüpheleniyor musun? Kovarsan ekipten ayrılır.'}</p>
+  <div class="row">${L.map(p => `<button data-a="vote" data-v="${p.pid}">${escH(p.name)}</button>`).join('')}</div><div class="row"><button class="ghost" data-a="close">Vazgeç</button></div>`);
+}
+function voteHost(voter, target) {
+  if (!S.votes || S.votes.d !== S.day) S.votes = { d: S.day, v: {} };
+  S.votes.v[voter] = target; const cnt = {}; for (const k in S.votes.v) cnt[S.votes.v[k]] = (cnt[S.votes.v[k]] || 0) + 1;
+  const n = 1 + [...RP.values()].filter(r => r.alive && !r.zmb).length, need = Math.floor(n / 2) + 1;
+  const nm = target === NET.pid ? MYNAME : (RP.get(target) || {}).name || '?';
+  btoast(`Oy verildi: ${nm} (${cnt[target]}/${need})`, 3);
+  if (cnt[target] >= need) {
+    S.votes.v = {}; const guilty = target === S.trP;
+    btoast(`${nm} sığınaktan atıldı! ${guilty ? 'Kolunda ısırık izi vardı... DOĞRU KARAR.' : 'Masummuş... Hain hâlâ aranızda.'}`, 6);
+    if (guilty) { hev('ach', { id: 'hain' }); unlock('hain'); }
+    if (target === NET.pid) exileMe(); else if (NET.sock) NET.sock.emit('to', { pid: target, m: { t: 'e', k: 'exile' } });
+  }
+}
+function exileMe() { P.exiled = S.day + 2; if (P.zone === 'bunker') { P.zone = 'out'; P.x = 0; P.z = -6; AU.ambience('out'); } toast('Ekip seni dışarı attı. 2 gün sığınağa giremezsin.', 6); }
+function aiTraitorTick() {
+  if (isMP() || !S.flags.traitor || S.flags.aiTr == null) return;
+  const a = ALLY[S.flags.aiTr]; if (!a || !a.alive) return;
+  if (a.zone === P.zone && R() < DT * .02) say(a.name, pick(['*öksürük* ...iyiyim, iyiyim.', 'Kolum mu? Bir yere sürttüm sadece.', 'Biraz ateşim var galiba...', 'Bana öyle bakma. İyiyim dedim.']), 3);
+  if (S.day >= S.flags.aiTurn && a.zone === 'out' && dayK() < .45 && P.zone === 'out') {
+    a.alive = false; a.hp = 0; S.flags.aiTr = null; const m = spawnMon('helper', a.x, a.z); if (m) { m.state = 'chase'; m.maxhp = m.hp = 260; }
+    AU.scream(1.3, 0); shake(1); locBig(a.name.toUpperCase() + ' DÖNÜŞTÜ'); say(a.name, 'Aaaaahhh... AAAAĞĞHHH!', 2, 'creepy');
+  }
+}
+function aiVote(i) {
+  const a = ALLY[i]; if (!a) return; const guilty = S.flags.aiTr === i; ALLY.splice(i, 1);
+  if (S.flags.aiTr != null && S.flags.aiTr > i) S.flags.aiTr--; if (guilty) { S.flags.aiTr = null; unlock('hain'); }
+  closePanel(); toast(a.name + ' ekipten kovuldu. ' + (guilty ? 'Giderken kolundaki ısırığı gördün... Haklıydın.' : 'Arkasından bakarken içinde bir şüphe kaldı.'), 6);
+}
+
+/* ---------- death camera / slow motion ---------- */
+const DCAM = { t: 0 };
+function deathCam(cam) {
+  if (!(S.phase === 'dead' || P.zdead)) { DCAM.t = 0; return false; }
+  DCAM.t += DT; const a = DCAM.t * .35 + P.yaw, d = 2.6 + DCAM.t * .5;
+  cam.x = P.x + Math.sin(a) * d; cam.z = P.z + Math.cos(a) * d; cam.y = 1.2 + DCAM.t * .45;
+  cam.yaw = Math.atan2(-(P.x - cam.x), -(P.z - cam.z)); cam.p = -Math.atan2(cam.y - .3, d) * .9; return true;
+}
+
+/* ---------- photo mode ---------- */
+const PHOTO = { on: false, x: 0, y: 2, z: 0, yaw: 0, p: 0, f: 0, shot: false };
+const PH_F = ['none', 'grayscale(1) contrast(1.25)', 'sepia(.8) contrast(1.1)', 'grayscale(1) contrast(1.8) brightness(.9)', 'saturate(1.6) contrast(1.15)'];
+const PH_N = ['Doğal', 'Siyah-beyaz', 'Sepya', 'Noir', 'Canlı'];
+function photoToggle(on) {
+  if (on && (S.phase === 'menu' || S.phase === 'ending')) return;
+  PHOTO.on = on; document.body.classList.toggle('photo', on); $('photob').hidden = !on;
+  if (on) { closePanel(); Object.assign(PHOTO, { x: P.x, y: P.eye + .2, z: P.z, yaw: P.yaw, p: P.pitch }); toast(isMP() ? 'Fotoğraf modu (oyun durmaz!)' : 'Fotoğraf modu · oyun durdu', 2); }
+  $('cv').style.filter = on ? PH_F[PHOTO.f] : '';
+  $('phf').textContent = PH_N[PHOTO.f];
+}
+function photoTick(dt) {
+  if (!PHOTO.on) return; const k = INP.k, sp = (k.ShiftLeft ? 9 : 3.5) * dt;
+  PHOTO.yaw -= INP.mx * .0022 * (SET.sens || 1); PHOTO.p = clamp(PHOTO.p - INP.my * .0022 * (SET.sens || 1), -1.5, 1.5);
+  let mx = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + INP.jx, mz = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0) + INP.jy;
+  const f = fwd(PHOTO.yaw), cp = Math.cos(PHOTO.p);
+  PHOTO.x += (f[0] * cp * mz + Math.cos(PHOTO.yaw) * mx) * sp; PHOTO.z += (f[1] * cp * mz - Math.sin(PHOTO.yaw) * mx) * sp; PHOTO.y = clamp(PHOTO.y + (Math.sin(PHOTO.p) * mz + ((k.Space ? 1 : 0) - (k.KeyC ? 1 : 0))) * sp, .2, 40);
+  // stay near the player
+  const dx = PHOTO.x - P.x, dz = PHOTO.z - P.z, d = Math.hypot(dx, dz); if (d > 30) { PHOTO.x = P.x + dx / d * 30; PHOTO.z = P.z + dz / d * 30; }
+}
+function photoCycle() { PHOTO.f = (PHOTO.f + 1) % PH_F.length; $('cv').style.filter = PH_F[PHOTO.f]; $('phf').textContent = PH_N[PHOTO.f]; }
+function photoCapture() { PHOTO.shot = true; }
+function photoDoCapture() {
+  // runs right after a frame is rendered, while the drawing buffer is still valid
+  try {
+    const src = renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d');
+    if ('filter' in g) g.filter = PH_F[PHOTO.f] === 'none' ? 'none' : PH_F[PHOTO.f]; g.drawImage(src, 0, 0);
+    g.filter = 'none'; g.font = `600 ${Math.round(c.height / 40)}px Oswald, sans-serif`; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText('SIFIR NOKTASI · GÜN ' + S.day, c.height / 40, c.height - c.height / 40);
+    const url = c.toDataURL('image/jpeg', .92), a = document.createElement('a'); a.href = url; a.download = 'sifir-noktasi-' + Date.now() + '.jpg'; document.body.appendChild(a); a.click(); a.remove();
+    $('flashw').classList.remove('on'); void $('flashw').offsetWidth; $('flashw').classList.add('on'); AU.click(); toast('Fotoğraf kaydedildi', 2);
+  } catch (e) { toast('Fotoğraf kaydedilemedi', 2); }
+}
+
+// ---- 5d_world2.js
+/* ================= WORLD 2 =================
+   seasons + cold + snow tracks · the dog · sanity · the Butcher · hiding spots · vehicle upgrades · campfires */
+
+/* ---------- seasons ---------- */
+const SEASONS = [{ k: 'autumn', n: 'Sonbahar', d: 'Yapraklar düşüyor, yağmur sık. Kış yaklaşıyor: odun biriktir.' }, { k: 'winter', n: 'Kış', d: 'Kar yağıyor. Dışarıda üşürsün: kamp ateşi yak, araçta ya da içeride ısın. Kardaki ayak izlerini takip ediyorlar!' }, { k: 'spring', n: 'İlkbahar', d: 'Karlar eridi. Sis ve yağmur artıyor, sürünenler çoğalıyor.' }, { k: 'summer', n: 'Yaz', d: 'Kavurucu sıcak: her gece daha çok su gerekiyor. Tahliyeye az kaldı.' }];
+const SEASON = () => SEASONS[clamp(Math.floor(((S && S.day) || 1) - 1) / 25 | 0, 0, 3)];
+function seasonDayStart() {
+  const s = SEASON(); WX_SNOW.value = s.k === 'winter' ? 1 : 0;
+  if (S.seasonShown !== s.k) { S.seasonShown = s.k; setTimeout(() => { locBig(s.n.toUpperCase()); toast(s.d, 7); }, 3500); }
+}
+// cold: only in winter, outside, away from heat
+function updateCold(dt) {
+  if (P.cold == null) P.cold = 100;
+  const winter = SEASON().k === 'winter', out = P.zone === 'out' && !P.car && S.phase !== 'menu';
+  let warm = !out || !winter;
+  if (out) for (const f of CAMPF) if (Math.hypot(f.x - P.x, f.z - P.z) < 5) warm = true;
+  if (out && FLARES.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 2.5)) warm = true;
+  P.cold = clamp(P.cold + (warm ? 6 : -(dayK() < .45 ? .75 : .38)) * dt, 0, 100);
+  $('coldw').hidden = !(winter && P.cold < 99); $('coldb').style.width = P.cold + '%';
+  if (P.cold < 25 && !P.zmb) { P.hp -= dt * (P.cold < 8 ? 2.2 : .9); if (R() < dt * .5) say('Sen', pick(['Çok... üşüyorum...', 'Ellerimi hissetmiyorum...', 'Ateş... bir ateş lazım...']), 2); if (P.hp <= 0) hurtPlayer(1); }
+  if (winter && out && R() < dt * 2.5) { const f = fwd(P.yaw); part(P.x + f[0] * .35, P.eye - .05, P.z + f[1] * .35, f[0] * .4, .15, f[1] * .4, .9, [.8, .82, .85], 9, -.05, false, true, .25); }
+}
+// mutants follow fresh tracks in the snow
+function trackHunt(dt) {
+  if (isClient() || SEASON().k !== 'winter' || !TRACKS.length) return;
+  S.trackT = (S.trackT || 0) - dt; if (S.trackT > 0) return; S.trackT = 1;
+  for (const m of MONS) {
+    if (!m.alive || m.state === 'chase' || m.state === 'attack' || m.type === 'boss') continue;
+    for (let i = TRACKS.length - 1; i >= Math.max(0, TRACKS.length - 40); i--) { const t = TRACKS[i]; if (T - t.t > 90) break; if (Math.abs(t.x - m.x) < 3 && Math.abs(t.z - m.z) < 3) { m.state = 'invest'; m.tx = P.x + rr(-3, 3); m.tz = P.z + rr(-3, 3); m.sniffT = 2; break; } }
+  }
+}
+/* ---------- campfires ---------- */
+const CAMPF = [];
+function lightFire() {
+  if (!S.inv.fires) { toast('Kamp ateşin yok. Üretim (K): 4 odun.', 2.5); return; }
+  if (P.zone !== 'out' || P.car) { toast('Ateşi dışarıda yakabilirsin.', 2); return; }
+  S.inv.fires--; NET.dirty = true; const f = fwd(P.yaw), m = { x: r2(P.x + f[0] * 1.3), z: r2(P.z + f[1] * 1.3) };
+  fireSpawn(m); relay(Object.assign({ k: 'fire' }, m)); closePanel();
+}
+function fireSpawn(m) {
+  const L = { x: m.x, y: .8, z: m.z, c: [1.8, .75, .3], fl: .35, on: true, zone: 'out' }; LIGHTS.push(L);
+  CAMPF.push({ x: m.x, z: m.z, t: 0, L }); AU.noise(1.5, .3, 0, 900, 400, 1, 'lowpass', .4, .5);
+}
+function updateFires(dt) {
+  for (let i = CAMPF.length - 1; i >= 0; i--) {
+    const f = CAMPF[i]; f.t += dt;
+    if (P.zone === 'out' && Math.abs(f.x - P.x) < 50 && Math.abs(f.z - P.z) < 50) {
+      if (R() < dt * 14) part(f.x + rr(-.25, .25), .15, f.z + rr(-.25, .25), rr(-.3, .3), rr(1, 2.2), rr(-.3, .3), rr(.5, 1.1), [1, .45 + R() * .3, .1], rr(4, 9), -.5, true);
+      if (R() < dt * 3) part(f.x, .9, f.z, rr(-.2, .2), rr(.5, 1), rr(-.2, .2), 3, [.3, .28, .26], 40, -.2, false, true, .4);
+    }
+    // crackling fire is a small noise source
+    f.nT = (f.nT || 0) - dt; if (f.nT <= 0 && !isClient()) { f.nT = 3; noise(f.x, f.z, 6, null); }
+    if (f.t > 160) { f.L.on = false; const k = LIGHTS.indexOf(f.L); if (k >= 0) LIGHTS.splice(k, 1); CAMPF.splice(i, 1); }
+  }
+}
+
+/* ---------- the dog ---------- */
+let DOG = null, DOGM = null;
+function dogSpawnHost() {
+  if (isClient() || DOG || !MODELS.dog || S.day < 5 || S.flags.dogDead) return;
+  const c = S.flags.dogX != null ? { x: S.flags.dogX, z: S.flags.dogZ } : LANDMARKS.find(l => l.id === 'camp');
+  DOG = { x: c.x + 3, z: c.z + 2, yaw: 0, spd: 0, st: S.flags.dogTame ? 'follow' : 'stray', hp: 120, owner: S.flags.dogOwner || NET.pid, zone: S.flags.dogTame ? 'bunker' : 'out' };
+  if (S.flags.dogTame) { DOG.x = 498; DOG.z = 2; }
+}
+function dogOwner() { const o = DOG && DOG.owner; if (!o || o === NET.pid || !RP.get(o)) return P; return RP.get(o); }
+function updateDogHost(dt) {
+  if (!DOG || isClient()) return;
+  const o = dogOwner();
+  if (DOG.st === 'follow') {
+    if (DOG.zone !== o.zone) { DOG.zone = o.zone; DOG.x = o.x - 1.2; DOG.z = o.z + 1; }
+    const d = Math.hypot(o.x - DOG.x, o.z - DOG.z);
+    const f = fwd(o.yaw || 0), gx = o.x - f[0] * 1.8 + Math.cos(o.yaw || 0) * 1.2, gz = o.z - f[1] * 1.8 - Math.sin(o.yaw || 0) * 1.2;
+    const gd = Math.hypot(gx - DOG.x, gz - DOG.z);
+    if (gd > 1) { const sp = gd > 6 ? 6.5 : gd > 2.5 ? 3.5 : 1.5; moveEnt(DOG, gx, gz, sp, dt, .25); DOG.spd = sp; } else { DOG.spd = 0; DOG.yaw = lerpA(DOG.yaw, o.yaw || 0, dt * 2); }
+    if (d > 40) { DOG.x = o.x - 1; DOG.z = o.z + 1; }
+    // smells danger
+    DOG.gT = (DOG.gT || 0) - dt;
+    if (DOG.zone === 'out' && DOG.gT <= 0) { let best = null, bd = 22; for (const m of MONS) if (m.alive) { const md = Math.hypot(m.x - DOG.x, m.z - DOG.z); if (md < bd) { bd = md; best = m; } } if (best) { DOG.gT = rr(6, 10); hev('dog', { k: 'growl', x: r2(best.x), z: r2(best.z) }); dogGrowl(best.x, best.z); } }
+    // fetches things now and then
+    DOG.fT = (DOG.fT == null ? rr(90, 180) : DOG.fT) - dt; if (DOG.fT <= 0 && DOG.zone === 'out') { DOG.fT = rr(120, 220); const r = R(), i = S.inv; const txt = r < .3 ? (i.food++, 'bir konserve') : r < .55 ? (i.ammo.p += 6, '6 mermi') : r < .75 ? (i.cloth++, 'bir parça kumaş') : r < .9 ? (i.batt++, 'bir pil') : (i.cash += 25, '25₺'); btoast('Karabaş ağzında ' + txt + ' getirdi!', 3); NET.dirty = true; }
+    // monsters can hurt it
+    for (const m of MONS) if (m.alive && (m.state === 'attack') && Math.hypot(m.x - DOG.x, m.z - DOG.z) < 1.6 && R() < dt * 1.5) { DOG.hp -= MDEF[m.type].dmg * .5; AU.play('hurt', .4, 0, 1.8); if (DOG.hp <= 0) { S.flags.dogDead = 1; btoast('Karabaş... öldü. Son ana kadar seni korudu.', 6); hev('dog', { k: 'dead' }); P.san = Math.max(0, (P.san || 100) - 25); DOG = null; NET.dirty = true; return; } }
+  } else { DOG.spd = 0; DOG.yaw += dt * .3 * Math.sin(T * .2); }
+  S.flags.dogX = r2(DOG.x); S.flags.dogZ = r2(DOG.z);
+}
+function dogGrowl(x, z) { const s = spat(x, z); AU.growl(.7, s[1], 1.9); AU.play('snarl', .35, s[1], 1.7); if (Math.hypot(x - P.x, z - P.z) < 30) toast('Karabaş hırlıyor... ' + dirName(x, z) + ' tarafında bir şey var.', 2.5); }
+function dirName(x, z) { const a = Math.atan2(-(x - P.x), -(z - P.z)) - P.yaw, d = ((a % TAU) + TAU + Math.PI) % TAU - Math.PI; return Math.abs(d) < .6 ? 'ön' : Math.abs(d) > 2.4 ? 'arka' : d > 0 ? 'sol' : 'sağ'; }
+const DOGINT = { id: 'dog', hold: .6, r: 2.8, label: () => DOG && DOG.st === 'stray' ? 'Köpeği evcilleştir (1 çiğ et ya da yiyecek)' : 'Karabaş\'ı sev', fn: () => {
+  if (!DOG) return;
+  if (DOG.st === 'stray') { if (S.inv.meat > 0) S.inv.meat--; else if (S.inv.food > 0) S.inv.food--; else { toast('Ona verecek yiyeceğin yok. Seni kokluyor ve geri çekiliyor.', 3); return; } NET.dirty = true; hostDo('dogtame', { pid: NET.pid }); unlock('kopek'); toast('Köpek eline yaklaştı... Artık seninle. Adı: Karabaş.', 4); }
+  else { P.san = Math.min(100, (P.san || 100) + 12); AU.play('pant', .3, 0, 1.6); toast('Karabaş kuyruğunu sallıyor. (+akıl sağlığı)', 2); }
+} };
+function renderDog(zone) {
+  if (!DOG || !MODELS.dog || DOG.zone !== zone) { if (DOGM) DOGM.root.visible = false; return; }
+  if (isClient() && DOG.tx != null) { DOG.x = lerp(DOG.x, DOG.tx, Math.min(1, DT * 3)); DOG.z = lerp(DOG.z, DOG.tz, Math.min(1, DT * 3)); }
+  if (!DOGM) { const r = SkeletonUtils.clone(MODELS.dog.scene); const root = new THREE.Group(); root.add(r); r.scale.setScalar(MODELS.dog.k); scene.add(root); const mx = new THREE.AnimationMixer(r); const A = {}; for (const k of ['idle', 'walk', 'run']) if (MODELS.dog.clips[k]) { A[k] = mx.clipAction(MODELS.dog.clips[k]); A[k].play(); A[k].setEffectiveWeight(0); } DOGM = { root, mx, A }; }
+  const s = DOG.spd || 0, wr = smooth(3, 5, s), ww = smooth(.2, 1.5, s) * (1 - wr), wi = Math.max(0, 1 - wr - ww);
+  if (DOGM.A.idle) DOGM.A.idle.setEffectiveWeight(wi); if (DOGM.A.walk) { DOGM.A.walk.setEffectiveWeight(ww); DOGM.A.walk.timeScale = clamp(s / 1.5, .6, 1.6); } if (DOGM.A.run) { DOGM.A.run.setEffectiveWeight(wr); DOGM.A.run.timeScale = clamp(s / 5, .7, 1.4); }
+  DOGM.mx.update(DT); DOGM.root.visible = true; DOGM.root.position.set(DOG.x, 0, DOG.z); DOGM.root.rotation.y = DOG.yaw + Math.PI;
+}
+
+/* ---------- sanity ---------- */
+let HALLU = null;
+function updateSanity(dt) {
+  if (P.san == null) P.san = 100; if (S.phase === 'menu' || P.zmb) return;
+  let d = 0; const out = P.zone === 'out', night = dayK() < .45;
+  if (out && night && !P.flOn && !P.nv) d -= .22;
+  if (out && night) d -= .05;
+  if (S.chaseOn || chaseOn) d -= .6;
+  if (MONS.some(m => m.alive && m.type === 'butcher' && Math.hypot(m.x - P.x, m.z - P.z) < 30)) d -= .9;
+  if (P.zone === 'bunker') d += .35; if (DOG && DOG.st === 'follow' && DOG.zone === P.zone && Math.hypot(DOG.x - P.x, DOG.z - P.z) < 6) d += .12;
+  if (out && CAMPF.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 5)) d += .3;
+  P.san = clamp(P.san + d * dt, 0, 100);
+  $('sanb').style.width = P.san + '%'; $('sanw').classList.toggle('low', P.san < 40);
+  // hallucinations get worse the lower it goes
+  S.halT = (S.halT == null ? 20 : S.halT) - dt; if (S.halT > 0 || P.san > 60) return;
+  S.halT = rr(10, 28) * (.5 + P.san / 120);
+  const r = R();
+  if (r < .3) { AU.play('hw', .25 + (60 - P.san) / 120, rr(-1, 1), rr(.8, 1)); }
+  else if (r < .55) { for (let i = 0; i < 4; i++) setTimeout(() => AU.step(.5, true), i * 420); }
+  else if (r < .8 && out && P.san < 45) { const f = fwd(P.yaw), side = R() < .5 ? -1 : 1, a = P.yaw + side * rr(.5, .9); HALLU = { x: P.x - Math.sin(a) * rr(14, 22), z: P.z - Math.cos(a) * rr(14, 22), t: 3, e: { s: 1 } }; }
+  else if (P.san < 25) { jumpscare(); }
+  else AU.play('whisper', .4, rr(-1, 1));
+  if (P.san < 30 && isMP() && R() < .5) { const r2_ = pick([...RP.values()]); if (r2_) r2_.halT = T + .7; }
+}
+function renderHallu(zone) {
+  if (!HALLU || zone !== 'out') return;
+  HALLU.t -= DT; const dx = HALLU.x - P.x, dz = HALLU.z - P.z, l = Math.hypot(dx, dz), f = fwd(P.yaw);
+  if (HALLU.t <= 0 || (dx * f[0] + dz * f[1]) / l > .97) { if (HALLU.e._ch) HALLU.e._ch.root.visible = false; HALLU = null; return; }
+  const ch = charFor(HALLU.e, RIG.stalker); ch.update(DT, { x: HALLU.x, z: HALLU.z, yaw: Math.atan2(-dx, -dz) + Math.PI, spd: 0, blood: .6 });
+}
+
+/* ---------- the Butcher ---------- */
+let BUTCH = null;
+function butcherHost(dt) {
+  if (isClient() || S.phase !== 'day' || S.day < 15) return;
+  BUTCH = MONS.find(m => m.alive && m.type === 'butcher') || null;
+  if (BUTCH || dayK() > .45 || S.flags.butchD === S.day) return;
+  S.flags.butchD = S.day; if (R() > DK(.25, .4, .7)) return;
+  const H = humansOut(); if (!H.length) return; const h = pick(H), a = R() * TAU;
+  const m = spawnMon('butcher', h.x + Math.sin(a) * 85, h.z + Math.cos(a) * 85); if (!m) return;
+  m.state = 'invest'; m.tx = h.x; m.tz = h.z; btoast('Uzaktan zincir sesleri geliyor... KASAP avlanıyor.', 6); hev('snd', { s: 'roar', v: .6, sh: 0 });
+}
+function butcherSounds(dt) {
+  for (const m of MONS) {
+    if (!m.alive || m.type !== 'butcher') continue;
+    const s = spat(m.x, m.z); if (s[2] > 60) continue;
+    m.chT = (m.chT || 0) - dt * Math.max(.4, (m.spd || 0) / 1.5);
+    if (m.chT <= 0) { m.chT = rr(.35, .6); AU.play(R() < .5 ? 'tink' : 'metal', s[0] * .9, s[1], rr(.55, .8)); }
+    m.brT = (m.brT || 0) - dt; if (m.brT <= 0 && s[2] < 30) { m.brT = rr(2.2, 3.5); AU.play('pant', s[0] * 1.1, s[1], .5); }
+    if (m.state === 'chase' && !m.roared) { m.roared = 1; AU.roar(s[0] * 1.2); AU.scream(s[0], s[1]); }
+    if (m.state !== 'chase') m.roared = 0;
+  }
+}
+
+/* ---------- hiding ---------- */
+const HIDES = [];
+function hideIn(h) {
+  if (P.car || P.down || P.zmb) return;
+  P.hidden = h; P.hx = P.x; P.hz = P.z; P.x = h.x; P.z = h.z; P.flOn = false; P.breath = P.breath == null ? 100 : P.breath; P.yaw = h.yaw;
+  $('hideo').hidden = false; AU.play('door', .35, 0, 1.4); toast('Saklandın. Yakına gelirlerse nefesini tut (Boşluk / koş tuşu). E: çık', 4);
+}
+function unhide(pushed) {
+  const h = P.hidden; if (!h) return; P.hidden = null; $('hideo').hidden = true;
+  const f = fwd(h.yaw); collide(h.x + f[0] * 1.3, h.z + f[1] * 1.3, .4); P.x = CX; P.z = CZ; AU.play('door', .4, 0, 1.2);
+  if (pushed) { shake(.8); AU.scream(1, 0); toast('BULDU SENİ!', 2); }
+}
+function updateHide(dt) {
+  if (!P.hidden) { if (P.breath != null && P.breath < 100) P.breath = Math.min(100, P.breath + dt * 15); return; }
+  const hold = INP.k.Space || INP.sprint;
+  if (hold) P.breath -= dt * 17; else P.breath = Math.min(100, P.breath + dt * 11);
+  $('breathb').style.width = Math.max(0, P.breath) + '%'; $('hideo').classList.toggle('hold', !!hold);
+  if (P.breath <= 0) { P.breath = 15; AU.play('pant', 1, 0, 1); noise(P.x, P.z, 10, P); toast('Nefesin kesildi!', 1.5); }
+  // nearby mutants sniff around
+  S.hideT = (S.hideT || 0) - dt; if (S.hideT > 0) return; S.hideT = 1;
+  for (const m of MONS) {
+    if (!m.alive) continue; const d = Math.hypot(m.x - P.x, m.z - P.z); if (d > 3.4) continue;
+    if (m.type === 'butcher' && d < 3) S.nearButch = T;
+    const p = hold && P.breath > 0 ? (m.type === 'butcher' ? .08 : 0) : (m.type === 'butcher' ? .55 : .3);
+    if (R() < p) { unhide(true); if (!isClient()) { m.state = 'chase'; m.src = P; } else noise(P.x, P.z, 20, P, true); return; }
+  }
+  if (S.nearButch && T - S.nearButch > 8 && !MONS.some(m => m.alive && m.type === 'butcher' && Math.hypot(m.x - P.x, m.z - P.z) < 10)) { S.nearButch = 0; unlock('sakla'); }
+}
+const HIDEINT = { id: 'hide', hold: .3, label: () => 'Saklan', fn: () => { if (HIDEINT.h) hideIn(HIDEINT.h); } };
+
+/* ---------- vehicle upgrades ---------- */
+const CUP = { armor: 1, ram: 2, gun: 4 };
+function nearestCar(r) { if (P.car) return P.car; let best = null, bd = r || 10; for (const c of CARS) if (!c.dead) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } } return best; }
+function carUpgrade(bit) { const c = nearestCar(); if (!c) return false; hostDo('cup', { i: CARS.indexOf(c), b: bit }); c.up = (c.up || 0) | bit; return true; }
+function carExtras(c) {
+  const m = c._m; if (!m || (m.userData.up || 0) === (c.up || 0)) return; m.userData.up = c.up || 0;
+  if (m.userData.ex) m.remove(m.userData.ex); const g = new THREE.Group(); m.userData.ex = g; m.add(g);
+  const dark = MATS.gunMetal, plate = new THREE.MeshStandardMaterial({ color: 0x3a3c3a, metalness: .6, roughness: .55 });
+  const L = c.type === 'armored' ? 3.1 : 2.6, W = c.type === 'armored' ? 1.25 : 1.05;
+  if (c.up & 1) for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.06, .55, L * 1.4), plate); p.position.set(s * (W + .04), .9, 0); p.castShadow = true; g.add(p); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.08, .06, .06), dark); b.position.set(s * (W + .08), .9 + (i % 2 ? .18 : -.18), -L * .5 + i * L * .33); g.add(b); } }
+  if (c.up & 2) { for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(.07, .45, 6).rotateX(-Math.PI / 2), dark); sp.position.set(-W * .8 + i * W * .4, .6, -L - .35); g.add(sp); } const bar = new THREE.Mesh(new THREE.BoxGeometry(W * 2, .35, .12), plate); bar.position.set(0, .6, -L - .1); g.add(bar); }
+  if (c.up & 4) { const tu = new THREE.Group(); const base = new THREE.Mesh(new THREE.CylinderGeometry(.3, .35, .25, 12), dark); const bar = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.1, 8).rotateX(Math.PI / 2), dark); bar.position.set(0, .15, -.55); const box = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .4), plate); box.position.y = .15; tu.add(base, bar, box); tu.position.set(0, c.type === 'armored' ? 2.4 : 1.85, .2); g.add(tu); m.userData.turret = tu; }
+}
+function turretTick(dt) {
+  const c = P.car; if (!c || !(c.up & 4) || c.dead) return;
+  P.tcd = (P.tcd || 0) - dt;
+  if ((INP.fire || INP.firePressed) && P.tcd <= 0) {
+    INP.firePressed = false;
+    if (S.inv.ammo.r <= 0) { if (T - (P.tdry || 0) > 1) { P.tdry = T; AU.dry(); toast('Tavan silahında mermi yok (tüfek mermisi)', 1.5); } return; }
+    P.tcd = .11; S.inv.ammo.r--; const yaw = c.yaw + (P.lookYaw || 0), p = P.pitch || 0, f = fwd(yaw);
+    const ox = c.x + f[0] * .3, oy = c.type === 'armored' ? 2.6 : 2.05, oz = c.z + f[1] * .3;
+    shootRay(ox, oy, oz, f[0] * Math.cos(p), Math.sin(p), f[1] * Math.cos(p), 30, 70, P, true);
+    AU.shot('r', 1, 0); P.muzzle = .05; shake(.08); noise(c.x, c.z, 45, P, true); relay({ k: 'shot', a: 'r' });
+  }
 }
 
 // ---- 6_main.js
@@ -3302,6 +3913,7 @@ addEventListener('keydown', e => {
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
     case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
     case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
+    case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
   }
 });
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
@@ -3382,7 +3994,8 @@ function toMenu() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b) return; AU.init(); AU.ui();
   const m = b.dataset.m;
-  if (m === 'new') startNewGame();
+  if (m === 'new') { $('panel').dataset.lobby = '0'; newGamePanel(false); }
+  if (m === 'rec') recordsPanel();
   else if (m === 'cont') ACT.load();
   else if (m === 'q') { applyPreset((SET.q + 1) % 4); }
   else if (m === 'set') { settingsPanel('menu'); return; }
@@ -3404,16 +4017,24 @@ function update(dt) {
   AU.heliTick(HELI && !(HELI.up > 200) && S.phase !== 'menu' ? Math.pow(clamp(1 - Math.hypot(P.x - 10, P.z + 165) / 260, 0, 1), 1.4) * (P.zone === 'out' ? .95 : .06) : 0);
   if (S.phase === 'menu') { T += dt; return; }
   if (S.ui) return;
+  // photo mode: a single-player game freezes, multiplayer keeps running underneath
+  if (PHOTO.on) { photoTick(dt); INP.mx = INP.my = 0; if (!isMP()) return; }
+  // slow motion (death camera)
+  if (S.slowmo > 0) { S.slowmo -= dt; dt *= .35; }
   T += dt;
-  look();
+  if (!PHOTO.on) look();
   if (S.phase === 'intro') updateIntro(dt);
   else if (S.phase === 'scramble') updateScramble(dt);
   else if (S.phase === 'blast') updateBlast(dt);
   else if (S.phase === 'siege') updateSiege(dt);
-  else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 2) { S.deadT2 = 0; ending('olum'); } }
+  else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 3.2) { S.deadT2 = 0; ending('olum'); } }
   if (P.alive && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
   interpRP(dt);
   updateFeatures(dt);
+  updateZombiePlayer(dt); updateHide(dt); updateSanity(dt); updateCold(dt); updateFires(dt); turretTick(dt);
+  if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
+  butcherSounds(dt);
+  S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
   updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
@@ -3493,6 +4114,7 @@ function setupPost() {
   const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: q.msaa });
   composer = new EffectComposer(renderer, rt);
   rpWorld = new RenderPass(scene, camera); composer.addPass(rpWorld);
+  if (q.ao) { try { const ao = new GTAOPass(scene, camera, 16, 16); ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = .9; ao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.6, thickness: 1, scale: 1, samples: 12 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); composer.addPass(ao); } catch (e) { } }
   rpVM = new RenderPass(vmScene, vmCam); rpVM.clear = false; rpVM.clearDepth = true; composer.addPass(rpVM);
   if (q.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), .5, .55, .92); composer.addPass(bloomPass); } else bloomPass = null;
   gradePass = new ShaderPass(GRADE); composer.addPass(gradePass);
@@ -3672,15 +4294,15 @@ function fillParticles(zone, cx, cy, cz) {
 const DECALS = [];
 let BLOODGEO, HOLEGEO;
 function initDecals() { BLOODGEO = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2); HOLEGEO = new THREE.PlaneGeometry(.09, .09); }
-function addDecal(m) { const z = P.zone; m.userData.zone = z; (G[z === 'house' ? 'house' : z] || G.town).add(m); DECALS.push(m); if (DECALS.length > 70) { const o = DECALS.shift(); o.parent && o.parent.remove(o); } }
-function bloodPool(x, z, size) { if (P.zone !== 'out' && P.zone !== 'house') return; const m = new THREE.Mesh(BLOODGEO, MATS.blood); m.position.set(x, .025 + Math.random() * .01, z); m.rotation.y = Math.random() * TAU; m.scale.setScalar(.05); m.userData.grow = size; m.receiveShadow = true; addDecal(m); }
+function addDecal(m) { const z = P.zone; m.userData.zone = z; (G[z === 'house' ? 'house' : z] || G.town).add(m); DECALS.push(m); if (DECALS.length > 150) { const o = DECALS.shift(); o.parent && o.parent.remove(o); } }
+function bloodPool(x, z, size, gs) { if (P.zone !== 'out' && P.zone !== 'house') return; const m = new THREE.Mesh(BLOODGEO, MATS.blood); m.position.set(x, .025 + Math.random() * .01, z); m.rotation.y = Math.random() * TAU; m.scale.setScalar(.05); m.userData.grow = size; m.userData.gs = gs || .6; m.userData.pool = 1; m.receiveShadow = true; addDecal(m); }
 function bulletHole(x, y, z, c) {
   if (!c) return; const m = new THREE.Mesh(HOLEGEO, MATS.hole);
   const dx = Math.min(Math.abs(x - c.x0), Math.abs(x - c.x1)), dz = Math.min(Math.abs(z - c.z0), Math.abs(z - c.z1)), dy = Math.abs(y - c.y1);
   if (dy < dx && dy < dz) { m.rotation.x = -Math.PI / 2; y += .01; } else if (dx < dz) { m.rotation.y = Math.PI / 2; x += Math.abs(x - c.x0) < Math.abs(x - c.x1) ? -.01 : .01; } else { z += Math.abs(z - c.z0) < Math.abs(z - c.z1) ? -.01 : .01; }
   m.position.set(x, y, z); m.rotation.z = Math.random() * TAU; addDecal(m);
 }
-function updateDecals(dt) { for (const m of DECALS) if (m.userData.grow) { const s = m.scale.x; if (s < m.userData.grow) m.scale.setScalar(Math.min(m.userData.grow, s + dt * .6 * m.userData.grow)); } }
+function updateDecals(dt) { for (const m of DECALS) { const u = m.userData; if (u.grow) { const s = m.scale.x; if (s < u.grow) m.scale.setScalar(Math.min(u.grow, s + dt * (u.gs || .6) * u.grow)); } if (u.drip != null && u.drip < u.dmax) { u.drip = Math.min(u.dmax, u.drip + dt * u.dsp); m.scale.y = 1 + u.drip; m.position.y = u.y0 - u.drip * u.h0 * .5; } } }
 
 /* ---------- simple rigid-body physics (shells, debris, cans) ---------- */
 const PHYS = [];
@@ -3702,7 +4324,7 @@ function updatePhys(dt) {
     p.addScaledVector(b.v, dt);
     collide(p.x, p.z, b.r); if (CHIT && p.y < CHIT.y1) { const nx = CX - p.x, nz = CZ - p.z; p.x = CX; p.z = CZ; if (Math.abs(nx) > Math.abs(nz)) b.v.x *= -b.bounce; else b.v.z *= -b.bounce; }
     if (p.y < b.r) {
-      p.y = b.r; if (Math.abs(b.v.y) > 1) { if (b.snd === 'tink') { const s = spat(p.x, p.z); AU.tink(Math.min(1, Math.abs(b.v.y) / 4) * s[0], s[1]); } }
+      p.y = b.r; if (b.blood && Math.abs(b.v.y) > 1.2) bloodSplat(p.x, p.z, rr(.1, .22)); if (Math.abs(b.v.y) > 1) { if (b.snd === 'tink') { const s = spat(p.x, p.z); AU.tink(Math.min(1, Math.abs(b.v.y) / 4) * s[0], s[1]); } }
       b.v.y *= -b.bounce; b.v.x *= .6; b.v.z *= .6; b.w.multiplyScalar(.5);
       if (Math.abs(b.v.y) < .3 && b.v.x * b.v.x + b.v.z * b.v.z < .02) { b.sleep = true; b.v.set(0, 0, 0); }
     }
@@ -3778,7 +4400,8 @@ function syncChars(zone) {
     ch.update(DT, { x: a.x, z: a.z, yaw: a.yaw, spd: a.spd || 0, aim: a.shootT > 0, pitch: 0, crouch: P.crouch && zone === 'out' && (a.spd || 0) < 2, stun: a.hurtT > 0 ? a.hurtT * .5 : 0, dead: a.alive ? null : a.deadT });
   }
   for (const r of RP.values()) {
-    if (r.zone !== zone || r.car >= 0) continue;
+    if (r.zone !== zone || r.car >= 0 || r.hd) continue;
+    if (r.zmb || (r.halT && T < r.halT)) { const zc = charFor(r, r.trz ? RIG.pzT : RIG.pz); const at = r.atkT && T - r.atkT < .5 ? (T - r.atkT) / .5 : null; zc.update(DT, { x: r.x, z: r.z, yaw: r.yaw, spd: r.spd || 0, atk: at, blood: .7 }); continue; }
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
@@ -3788,12 +4411,15 @@ function syncChars(zone) {
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
   if (zone === 'out') for (const m of MONS) {
     const dx = m.x - P.x, dz = m.z - P.z; if (dx * dx + dz * dz > 130 * 130) continue;
-    const ch = charFor(m, RIG[m.type]);
-    const st = { x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead };
+    const ch = charFor(m, (m.type === 'stalker' || m.type === 'crawler') && MODELS.xbot && MODELS.xbot !== MODELS.soldier && m.id % 3 === 0 ? RIG[m.type + 'X'] : RIG[m.type]);
+    const lh = m.lastHit, st = { x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
+    if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
+    // wounded mutants leave a trail
+    if (m.alive && (m.hitN || 0) > 1 && m.spd > .5) { m.trail = (m.trail || 0) + DT * m.spd; if (m.trail > 1.3) { m.trail = 0; bloodSplat(m.x + rr(-.2, .2), m.z + rr(-.2, .2), rr(.06, .13)); } }
     if (m.state === 'attack' || m.state === 'slam') st.atk = 1 - clamp((m.atkT || 0) / (m.type === 'boss' ? .8 : .5), 0, 1); else if (m.atkAnim > 0) st.atk = .8;
     ch.update(DT, st);
     if ((m.type === 'brute' || m.type === 'boss') && m.alive && m.spd > .5) { m.stepT = (m.stepT || 0) + DT * m.spd / (m.type === 'boss' ? 3 : 2); if (m.stepT > 1) { m.stepT = 0; const s = spat(m.x, m.z); AU.thud(s[0] * 1.3, s[1]); if (s[2] < 25) shake((25 - s[2]) / 25 * (m.type === 'boss' ? .9 : .5)); } }
-    if (!m.alive && !m.pooled && m.dead > .5) { m.pooled = 1; bloodPool(m.x, m.z, rr(.8, 1.3) * Math.min(2.5, m.sc)); AU.thud(spat(m.x, m.z)[0], 0); }
+    if (!m.alive && !m.pooled && m.dead > .5) { m.pooled = 1; if (!RAGDOLL_ON()) bloodPool(m.x, m.z, rr(.8, 1.3) * Math.min(2.5, m.sc)); AU.thud(spat(m.x, m.z)[0], 0); }
   }
 }
 const STAD_NPC = [[0, -150, 0, 1], [20, -150, 0, 1], [10, -146, 0, 0], [-4, -160, -Math.PI / 2, 1], [24, -160, Math.PI / 2, 1], [6, -172, Math.PI, 0], [15, -172, Math.PI, 0]];
@@ -3819,7 +4445,10 @@ function render() {
   for (const k in G) G[k].visible = (k === zone) || (k === 'town' && zone === 'out');
   // camera
   let cx, cy, cz, cyaw, cp, roll = 0;
-  if (cctv) { cx = 6; cy = 4.8; cz = -17; cyaw = Math.atan2(-(0 - cx), -(-6 - cz)) + Math.sin(T * .2) * .35; cp = -.32; }
+  const dc = {};
+  if (PHOTO.on) { cx = PHOTO.x; cy = PHOTO.y; cz = PHOTO.z; cyaw = PHOTO.yaw; cp = PHOTO.p; }
+  else if (!P.car && deathCam(dc)) { cx = dc.x; cy = dc.y; cz = dc.z; cyaw = dc.yaw; cp = dc.p; collide(cx, cz, .3); cx = CX; cz = CZ; }
+  else if (cctv) { cx = 6; cy = 4.8; cz = -17; cyaw = Math.atan2(-(0 - cx), -(-6 - cz)) + Math.sin(T * .2) * .35; cp = -.32; }
   else if (S.phase === 'menu') { const a = T * .03; cx = 30 + Math.sin(a) * 40; cz = 45 + Math.cos(a) * 30; cy = 9 + Math.sin(T * .1) * 2; cyaw = Math.atan2(-(5 - cx), -(0 - cz)); cp = -.12; }
   else if (P.car) { const c = P.car, ca = Math.cos(c.yaw), sa = Math.sin(c.yaw), lx = -.42, lz = c.type === 'armored' ? -.6 : -.25; cx = c.x + ca * lx + sa * lz; cz = c.z - sa * lx + ca * lz; cy = (c.type === 'armored' ? 2.05 : 1.55) + (c.bob || 0); cyaw = c.yaw + P.lookYaw; cp = P.pitch; roll = -clamp(c.spd, -10, 10) * .002 + (c.roll || 0); }
   else {
@@ -3870,19 +4499,22 @@ function render() {
     m.position.set(c.x, c.bob, c.z); m.rotation.set(c.pitchA, c.yaw, c.roll, 'YXZ');
     c._body.material = c.dead ? MATS.burnt : MATS.metal;
   }
-  if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); }
+  RD_ACTIVE = 0;
+  if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); renderDog(zone); renderHallu(zone); for (const c of CARS) carExtras(c); }
+  // your own body: seen in the death camera and in photo mode
+  if ((dc.x != null || PHOTO.on) && zone === P.zone && !P.car && !P.hidden) { const me = charFor(P, P.zmb ? (P.zmb === 2 ? RIG.pzT : RIG.pz) : RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, yaw: P.yaw, spd: 0, dead: (S.phase === 'dead' || P.zdead) ? 1 : null, imp: P.lastImp || [rr(-2, 2), 0, rr(-2, 2)], blood: .8 }); }
   // jumpscare: a mutant face right in the camera
   if (S.jump > 0 && S.phase !== 'menu') {
     S.jump -= DT; if (!jumpCh) jumpCh = new Char(RIG.stalker);
     const k = S.jump, f = fwd(cyaw); jumpCh.update(DT, { x: cx + f[0] * (.55 + (1 - k) * .3), z: cz + f[1] * (.55 + (1 - k) * .3), y: cy - 1.85 + rr(-.03, .03), yaw: cyaw + Math.PI + rr(-.1, .1), spd: 0, atk: 1 - k, blood: .8 });
     muzzleL.position.set(cx + f[0] * .3, cy, cz + f[1] * .3); muzzleL.color.setRGB(1, .2, .15); muzzleL.intensity = 30;
   } else { muzzleL.color.setRGB(1, .7, .44); if (jumpCh) jumpCh.root.visible = false; }
-  updateDoors(DT); updateDecals(DT); updatePhys(DT);
+  updateDoors(DT); updateDecals(DT); updatePhys(DT); updateGore(DT); updateShafts(cx, cy, cz, zone);
   fillParticles(zone, cx, cy, cz);
   sweepChars();
   if (jumpCh && S.jump > 0) jumpCh.root.visible = true;
   // first-person
-  const showVM = !(S.phase === 'menu' || cctv || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
+  const showVM = !(S.phase === 'menu' || cctv || PHOTO.on || dc.x != null || P.hidden || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
   updateViewmodel(DT, showVM);
   vmCam.fov = 58; vmCam.updateProjectionMatrix();
   // post
@@ -3891,8 +4523,114 @@ function render() {
   renderer.clear();
   if (composer) composer.render();
   else { renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+  if (PHOTO.shot) { PHOTO.shot = false; photoDoCapture(); }
 }
 const FL = { x: 0, y: 0, z: -1 };
+
+// ---- 6b_fx.js
+/* ================= FX: liquid blood, wall splatter, footprints, light shafts ================= */
+let SPLAT_MAT = null, WALLB_MAT = null, FOOT_MAT = null, SNOWF_MAT = null, SPLATGEO = null, WALLGEO = null, FOOTGEO = null;
+function splatTexture(drip) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = drip ? 256 : 128; const g = c.getContext('2d');
+  const blob = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(80,4,4,${a})`); gr.addColorStop(.7, `rgba(60,2,2,${a * .9})`); gr.addColorStop(1, 'rgba(40,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+  blob(64, 64, 30, 1); for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, d = 20 + Math.random() * 38; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 2 + Math.random() * 7, .9); }
+  if (drip) for (let i = 0; i < 7; i++) { const x = 40 + Math.random() * 48, w = 2 + Math.random() * 4, l = 60 + Math.random() * 120; const gr = g.createLinearGradient(0, 70, 0, 70 + l); gr.addColorStop(0, 'rgba(70,3,3,.95)'); gr.addColorStop(.85, 'rgba(60,2,2,.8)'); gr.addColorStop(1, 'rgba(60,2,2,0)'); g.fillStyle = gr; g.fillRect(x - w / 2, 70, w, l); blob(x, 70 + l * .86, w * .9, .8); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function fxInit() {
+  if (SPLAT_MAT) return;
+  const base = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, roughness: .1, metalness: .05 };
+  SPLAT_MAT = new THREE.MeshStandardMaterial(Object.assign({ map: splatTexture(false), color: 0xb02020 }, base));
+  WALLB_MAT = new THREE.MeshStandardMaterial(Object.assign({ map: splatTexture(true), color: 0xb02020 }, base));
+  const fc = document.createElement('canvas'); fc.width = 32; fc.height = 64; const g = fc.getContext('2d'); g.fillStyle = 'rgba(90,6,6,.9)'; g.beginPath(); g.ellipse(16, 22, 9, 16, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(16, 50, 7, 9, 0, 0, TAU); g.fill();
+  const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+  FOOT_MAT = new THREE.MeshStandardMaterial(Object.assign({ map: ft, color: 0x902020 }, base));
+  const sc = document.createElement('canvas'); sc.width = 32; sc.height = 64; const s2 = sc.getContext('2d'); s2.fillStyle = 'rgba(40,50,70,.55)'; s2.beginPath(); s2.ellipse(16, 22, 9, 16, 0, 0, TAU); s2.fill(); s2.beginPath(); s2.ellipse(16, 50, 7, 9, 0, 0, TAU); s2.fill();
+  const st = new THREE.CanvasTexture(sc); SNOWF_MAT = new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  SPLATGEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); WALLGEO = new THREE.PlaneGeometry(1, 2); FOOTGEO = new THREE.PlaneGeometry(.13, .26).rotateX(-Math.PI / 2);
+}
+let splatBudget = 0;
+function bloodSplat(x, z, s) {
+  if ((P.zone !== 'out' && P.zone !== 'house') || splatBudget <= 0) return; splatBudget--; fxInit();
+  // merge with a nearby splat instead of stacking hundreds of decals
+  for (let i = DECALS.length - 1; i >= Math.max(0, DECALS.length - 25); i--) { const m = DECALS[i]; if (m.userData.splat && Math.abs(m.position.x - x) < .12 && Math.abs(m.position.z - z) < .12) { m.userData.grow = Math.min(.9, (m.userData.grow || m.scale.x) + s * .25); return; } }
+  const m = new THREE.Mesh(SPLATGEO, SPLAT_MAT); m.position.set(x, .028 + Math.random() * .008, z); m.rotation.y = Math.random() * TAU; m.scale.set(s * rr(.8, 1.3), 1, s * rr(.8, 1.3)); m.userData.splat = 1; m.userData.pool = 1; m.receiveShadow = true; addDecal(m);
+}
+function wallBlood(x, y, z, c, s) {
+  if ((P.zone !== 'out' && P.zone !== 'house') || splatBudget <= 0) return; splatBudget -= 2; fxInit();
+  const m = new THREE.Mesh(WALLGEO, WALLB_MAT); const k = s || rr(.35, .6);
+  const dx = Math.min(Math.abs(x - c.x0), Math.abs(x - c.x1)), dz = Math.min(Math.abs(z - c.z0), Math.abs(z - c.z1));
+  if (dx < dz) { m.rotation.y = Math.PI / 2 * (Math.abs(x - c.x0) < Math.abs(x - c.x1) ? -1 : 1); x = Math.abs(x - c.x0) < Math.abs(x - c.x1) ? c.x0 - .012 : c.x1 + .012; }
+  else { m.rotation.y = Math.abs(z - c.z0) < Math.abs(z - c.z1) ? Math.PI : 0; z = Math.abs(z - c.z0) < Math.abs(z - c.z1) ? c.z0 - .012 : c.z1 + .012; }
+  m.position.set(x, y, z); m.scale.set(k, k * .5, 1); m.rotation.z = rr(-.15, .15);
+  // the splatter keeps running down the wall
+  m.userData.drip = 0; m.userData.dmax = rr(.4, 1.1); m.userData.dsp = rr(.05, .14); m.userData.y0 = y; m.userData.h0 = k; addDecal(m);
+}
+// called from the particle update: blood droplets land, stick and spread
+function bloodParticle(p) {
+  if (p.y <= .03) { if (Math.random() < .45) bloodSplat(p.x, p.z, rr(.05, .14)); p.l = 0; return; }
+  if ((p.n = (p.n || 0) + 1) % 3) return;
+  const c = blocked(p.x, p.z, .02); if (c && p.y < (c.y1 || 3)) { if (Math.random() < .3) wallBlood(p.x, p.y, p.z, c, rr(.2, .45)); p.l = 0; }
+}
+// bloody / snowy footprints
+const FOOT = { wet: 0, side: 1, d: 0 };
+function footstepFx(x, z, yaw, sp) {
+  if (P.zone !== 'out') return;
+  FOOT.d += sp; if (FOOT.d < .75) return; FOOT.d = 0; FOOT.side = -FOOT.side; fxInit();
+  // stepping in a pool soaks the boots
+  for (let i = DECALS.length - 1; i >= Math.max(0, DECALS.length - 60); i--) { const m = DECALS[i]; if (m.userData.pool && Math.hypot(m.position.x - x, m.position.z - z) < m.scale.x * .5) { FOOT.wet = 12; break; } }
+  const snow = WX_SNOW.value > .5;
+  if (FOOT.wet <= 0 && !snow) return;
+  const r = Math.cos(yaw), s = -Math.sin(yaw), fx = x + r * .12 * FOOT.side, fz = z + s * .12 * FOOT.side;
+  const m = new THREE.Mesh(FOOTGEO, FOOT.wet > 0 ? FOOT_MAT : SNOWF_MAT); m.position.set(fx, .03, fz); m.rotation.y = yaw; if (FOOT.wet > 0) { m.material = FOOT_MAT; FOOT.wet--; m.scale.setScalar(.6 + FOOT.wet / 20); }
+  m.userData.foot = T; addDecal(m);
+  if (snow) TRACKS.push({ x: fx, z: fz, t: T }); if (TRACKS.length > 120) TRACKS.shift();
+}
+const TRACKS = [];
+
+/* ---------- volumetric light shafts ---------- */
+let SHAFT = null, LAMPSH = [];
+function shaftMat(k) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uI: { value: 0 }, uT: { value: 0 }, uC: { value: new THREE.Color(1, .93, .8) }, uL: { value: k } },
+    vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP = position; vec4 w = modelViewMatrix * vec4(position,1.0); vV = normalize(-w.xyz); vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * w; }',
+    fragmentShader: `uniform float uI, uT, uL; uniform vec3 uC; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      void main(){ float ax = clamp(-vP.y / uL + .5, 0., 1.); float fall = pow(1. - ax, 1.6) * smoothstep(0., .06, ax);
+        float edge = pow(abs(dot(vN, vV)), 1.6); float dust = .65 + .35 * n2(vec2(atan(vP.x, vP.z) * 3., vP.y * .6 - uT * .4)) * n2(vP.xz * 2.5 + uT * .15);
+        gl_FragColor = vec4(uC * uI * fall * edge * dust, 1.0); }`
+  });
+}
+function initShafts() {
+  // cone pointing along -Y, apex at origin
+  const L = 16, geo = new THREE.ConeGeometry(Math.tan(.5) * L, L, 28, 1, true).translate(0, -L / 2, 0);
+  SHAFT = new THREE.Mesh(geo, shaftMat(L)); SHAFT.frustumCulled = false; SHAFT.renderOrder = 5; scene.add(SHAFT); SHAFT.visible = false;
+  const lg = new THREE.ConeGeometry(2.6, 6, 20, 1, true).translate(0, -3, 0);
+  for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(lg, shaftMat(6)); m.material.uniforms.uC.value.setRGB(1, .7, .45); m.visible = false; m.renderOrder = 5; scene.add(m); LAMPSH.push(m); }
+}
+const _sd = new THREE.Vector3(), _up = new THREE.Vector3(0, -1, 0);
+function updateShafts(cx, cy, cz, zone) {
+  splatBudget = Math.min(30, splatBudget + 6);
+  if (!SHAFT) initShafts();
+  const on = Q().shafts && S.phase !== 'menu';
+  const fogK = clamp(scene.fog.density * 30, .25, 1.6), night = zone === 'out' ? 1 - dayK() * .85 : 1;
+  SHAFT.visible = on && flashL.intensity > 0;
+  if (SHAFT.visible) {
+    SHAFT.position.copy(flashL.position); _sd.subVectors(flashL.target.position, flashL.position).normalize(); SHAFT.quaternion.setFromUnitVectors(_up, _sd);
+    const car = !!P.car; SHAFT.scale.set(car ? 1.4 : 1, car ? 1.6 : 1, car ? 1.4 : 1);
+    SHAFT.material.uniforms.uI.value = .075 * fogK * night * (P.nv ? .3 : 1) * (flashL.intensity / 45); SHAFT.material.uniforms.uT.value = T;
+  }
+  // nearest street lamps glow through the haze
+  let n = 0;
+  if (on && zone === 'out' && !nevOn('blackout')) for (const l of LIGHTS) { if (n >= LAMPSH.length) break; if (!l.on || l.zone !== 'out' || l.y < 3.5) continue; if (Math.abs(l.x - cx) > 40 || Math.abs(l.z - cz) > 40) continue; const m = LAMPSH[n++]; m.visible = true; m.position.set(l.x, l.y - .1, l.z); m.material.uniforms.uI.value = .05 * fogK * night * (1 - l.fl * .5 * (1 + Math.sin(T * 17 + l.x))); m.material.uniforms.uT.value = T; }
+  for (; n < LAMPSH.length; n++) LAMPSH[n].visible = false;
+  // world wetness and snow cover follow the weather
+  const wetT = nevOn('rain') ? 1 : SEASON().k === 'spring' && zone === 'out' ? .35 : 0, snowT = SEASON().k === 'winter' ? 1 : 0;
+  WX_WET.value += (wetT - WX_WET.value) * Math.min(1, DT * .2); WX_SNOW.value += (snowT - WX_SNOW.value) * Math.min(1, DT * .3);
+}
+function screenBlood() { const e = $('sblood'); if (!e) return; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 
 // ---- 7_net.js
 /* ================= MULTIPLAYER (Socket.io "/sn") ================= */
@@ -3944,9 +4682,9 @@ async function netConnect() {
 }
 function netLost(err) { toast(err || 'Odadan düşüldü', 4); NET.code = null; NET.on = false; mpPanel(); }
 function mkRP(p) { return { pid: p.pid, name: p.name || 'Oyuncu', slot: p.slot || 0, x: 0, z: 0, tx: 0, tz: 0, yaw: 0, tyaw: 0, pitch: 0, zone: 'house', cr: 0, w: 'fist', fl: 0, hp: 100, alive: true, isRemote: true, lastNoiseT: -9, spd: 0, ph: 0, car: -1, talkT: -9, shotT: -9 }; }
-const humansOut = () => { const L = []; if (P.zone === 'out' && P.alive) L.push(P); for (const r of RP.values()) if (r.zone === 'out' && r.alive) L.push(r); return L; };
+const humansOut = () => { const L = []; if (P.zone === 'out' && P.alive && !P.zmb) L.push(P); for (const r of RP.values()) if (r.zone === 'out' && r.alive && !r.zmb) L.push(r); return L; };
 function nearestHumanDist(x, z) { let d = 1e9; for (const h of humansOut()) d = Math.min(d, Math.hypot(h.x - x, h.z - z)); return d; }
-const humansAlive = () => (P.alive ? 1 : 0) + [...RP.values()].filter(r => r.alive).length;
+const humansAlive = () => (P.alive && !P.zmb ? 1 : 0) + [...RP.values()].filter(r => r.alive && !r.zmb).length;
 
 /* ---------- broadcast helpers ---------- */
 function hsend(m, vol) { if (NET.on && NET.host && NET.sock) NET.sock.emit(vol ? 'hv' : 'h', m); }
@@ -3987,11 +4725,11 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
-function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper', 'butcher'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0, P.hidden ? 1 : 0, P.zmb === 2 ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
-  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0]);
+  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.zmb ? 3 : r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0, r.hd ? 1 : 0, r.trz ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
     m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0)]),
@@ -4000,7 +4738,7 @@ function hostSnap() {
   };
 }
 function hostSlow() {
-  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0, sgr: STRANGERS.map(s => [s.id, r2(s.x), r2(s.z), r2(s.yaw), s.model, s.st === 'leave' ? 1 : 0, s.kind]) };
+  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0, sgr: STRANGERS.map(s => [s.id, r2(s.x), r2(s.z), r2(s.yaw), s.model, s.st === 'leave' ? 1 : 0, s.kind]), dog: DOG ? [r2(DOG.x), r2(DOG.z), r2(DOG.yaw), DOG.st === 'follow' ? 1 : 0, DOG.zone, r2(DOG.spd || 0)] : 0, cup: CARS.map(c => c.up || 0) };
 }
 function netSendFull(pid) { if (!NET.sock || !NET.host) return; NET.sock.emit('to', { pid, m: { t: 'full', ph: S.phase, ck: snapshot() } }); NET.dirty = true; }
 function netHost(dt) {
@@ -4017,7 +4755,7 @@ function onClientMsg(pid, m) {
   if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === pid); r = mkRP(lp || { pid }); RP.set(pid, r); }
   switch (m.t) {
     case 'p':
-      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.talk = m.tk; r.car = m.car;
+      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.zmb = m.al === 3; r.hd = !!m.hd; r.trz = !!m.trz; r.talk = m.tk; r.car = m.car;
       if (m.car >= 0 && CARS[m.car]) { const c = CARS[m.car]; c.x = m.x; c.z = m.z; c.yaw = m.cy; c.hp = m.chp; c.spd = m.cs; c.dead = !!m.cd; c.driver = pid; }
       break;
     case 'd': applyDiff(m.d); break;
@@ -4055,7 +4793,7 @@ function netClient(dt) {
   NET.sendT -= dt; NET.slowT -= dt;
   if (NET.sendT <= 0) {
     NET.sendT = 1 / 12; const c = P.car;
-    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.down ? 2 : 1) : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
+    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, hd: P.hidden ? 1 : 0, trz: P.zmb === 2 ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
   }
   if (NET.slowT <= 0) { NET.slowT = .25; const d = clientDiff(); if (d) csend({ t: 'd', d }); }
 }
@@ -4064,7 +4802,7 @@ function applyPlayers(pl) {
   for (const a of pl) {
     if (a[0] === NET.pid) continue; seen.add(a[0]);
     let r = RP.get(a[0]); if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === a[0]); r = mkRP(lp || { pid: a[0] }); r.x = a[1]; r.z = a[2]; RP.set(a[0], r); }
-    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.down = a[9] === 2; r.hp = a[10]; r.car = a[11]; r.talk = a[12];
+    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.down = a[9] === 2; r.zmb = a[9] === 3; r.hp = a[10]; r.car = a[11]; r.talk = a[12]; r.hd = !!a[13]; r.trz = !!a[14];
   }
   for (const k of RP.keys()) if (!seen.has(k)) RP.delete(k);
 }
@@ -4108,6 +4846,8 @@ function onHostMsg(m) {
   if (m.t === 'w') {
     const pend = clientDiff(); if (pend) csend({ t: 'd', d: pend }); // bekleyen değişiklikleri önce gönder
     const mag = S.inv.mag; S.inv = m.inv; S.inv.mag = mag;
+    if (m.dog) { if (!DOG) DOG = {}; if (DOG.x == null) { DOG.x = m.dog[0]; DOG.z = m.dog[1]; } Object.assign(DOG, { tx: m.dog[0], tz: m.dog[1], yaw: m.dog[2], st: m.dog[3] ? 'follow' : 'stray', zone: m.dog[4], spd: m.dog[5] }); } else if (m.dog === 0) DOG = null;
+    if (m.cup) m.cup.forEach((u, i) => { if (CARS[i]) CARS[i].up = u; });
     if (m.sgr) { const keep = new Map(STRANGERS.map(s => [s.id, s])); STRANGERS.length = 0; for (const a of m.sgr) { const s = keep.get(a[0]) || { id: a[0] }; Object.assign(s, { x: a[1], z: a[2], yaw: a[3], model: a[4], st: a[5] ? 'leave' : 'idle', spd: a[5] ? 4 : 0, kind: a[6] }); STRANGERS.push(s); } }
     for (const key of ['taken', 'looted', 'cut']) S[key] = Object.assign({}, S[key], m[key]);
     for (const k in m.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], m.scrap[k]);
@@ -4139,6 +4879,11 @@ function onEvent(m) {
     case 'end': ending(m.end); break;
     case 'hurt': if (P.alive) hurtPlayer(m.d, m.boss ? null : { type: 'x' }); break;
     case 'revive': reviveMe(m.by); break;
+    case 'traitor': becomeTraitor(m.d); break;
+    case 'exile': exileMe(); break;
+    case 'zhurt': zmbHurt(m.d); break;
+    case 'ach': unlock(m.id); break;
+    case 'dog': if (m.k === 'growl') dogGrowl(m.x, m.z); else if (m.k === 'dead') toast('Karabaş öldü...', 5); break;
     case 'jump': jumpscare(); break;
     case 'snd': { const s = spat(m.x, m.z); if (m.s === 'roar') AU.roar(m.v || 1); else if (m.s === 'boom') AU.boom(); shake(m.sh || 0); break; }
   }
@@ -4148,6 +4893,8 @@ function onRelay(pid, m) {
   const s = spat(r.x, r.z);
   if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 14, 0, true); }
   else if (m.k === 'flare') flareSpawn(m, false);
+  else if (m.k === 'fire') fireSpawn(m);
+  else if (m.k === 'zswing') { r.atkT = T; AU.snarl(s[0], s[1]); }
   else if (m.k === 'down') { say(r.name, 'Vuruldum! Yerdeyim, kaldırın beni!', 3); AU.hurt(); }
   else if (m.k === 'shout') { AU.tone('sawtooth', 220, 160, .5, .4 * s[0], s[1], .5, .03, 0, [6, 8]); say(r.name, 'HEEEEY!', 1.2); }
   else if (m.k === 'swing') AU.swing();
@@ -4221,7 +4968,7 @@ function mpPanel() {
   <ul class="team">${rows}</ul>
   <h3>Yapay zekâ arkadaş</h3>
   <div class="row">${host ? `<button data-a="ai-">−</button><button class="ghost" disabled>${L.ai} kişi</button><button data-a="ai+">+</button>` : `<p class="dim">${L.ai} yapay zekâ arkadaş katılacak.</p>`}</div>
-  <div class="row">${host ? `<button class="pri" data-a="mpstart">${L.started ? 'YENİDEN BAŞLAT' : 'BAŞLAT'} (${L.players.length} kişi)</button>` : `<p class="dim">${L.started ? 'Oyun sürüyor, katılınıyor...' : 'Kurucunun başlatması bekleniyor...'}</p>`}
+  <div class="row">${host ? `<button class="pri" data-a="mpstart">${L.started ? 'YENİDEN BAŞLAT' : 'BAŞLAT'} (${L.players.length} kişi)</button><button data-a="rules">Kurallar: ${DIFF_N[SET.ng.diff]}${SET.ng.hc ? ' · Hardcore' : ''}${SET.ng.traitor ? ' · Hain' : ''}</button>` : `<p class="dim">${L.started ? 'Oyun sürüyor, katılınıyor...' : 'Kurucunun başlatması bekleniyor...'}</p>`}
   <button class="ghost" data-a="mpcopy">Kodu kopyala</button><button class="ghost" data-a="mpleave">Odadan çık</button></div>
   <p class="dim">Mikrofon: menüden ya da oyunda T tuşu / MİK butonu. Yakınındakiler seni duyar... mutantlar da.</p></div>`);
 }

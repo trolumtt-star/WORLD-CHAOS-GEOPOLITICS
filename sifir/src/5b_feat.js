@@ -8,6 +8,14 @@ function hostDo(a, o) { if (isClient()) csend(Object.assign({ t: 'act', a }, o |
 function hostAct2(a, o, pid) {
   if (a === 'turn') { const m = spawnMon('helper', o.x, o.z); if (m) { m.state = 'chase'; m.turned = o.n || 'oyuncu'; } btoast((o.n || 'Biri') + ' kan kaybından öldü... ve AYAĞA KALKTI.', 5); return true; }
   if (a === 'rev') { if (o.pid === NET.pid) reviveMe(o.by); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'revive', by: o.by } }); return true; }
+  if (a === 'zatk') { if (o.pid === NET.pid) hurtPlayer(o.d | 0, { type: 'x' }); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'hurt', d: o.d | 0 } }); return true; }
+  if (a === 'zatka') { const al = ALLY[o.i | 0]; if (al && al.alive) hurtAlly(al, o.d | 0); return true; }
+  if (a === 'pzhit') { if (o.pid === NET.pid) zmbHurt(o.d | 0); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'zhurt', d: o.d | 0 } }); return true; }
+  if (a === 'tturn') { btoast((o.n || 'Biri') + ' HAİNMİŞ! Gözlerinin önünde dönüştü!', 6); return true; }
+  if (a === 'sab') { sabotageHost(o.k); return true; }
+  if (a === 'vote') { voteHost(pid || NET.pid, o.t); return true; }
+  if (a === 'dogtame') { if (DOG) { DOG.st = 'follow'; DOG.owner = o.pid || pid || NET.pid; S.flags.dogTame = 1; S.flags.dogOwner = DOG.owner; NET.dirty = true; } return true; }
+  if (a === 'cup') { const c = CARS[o.i | 0]; if (c) { c.up = (c.up || 0) | (o.b | 0); NET.dirty = true; } return true; }
   if (a === 'qacc') { questAccept(o.i | 0); return true; }
   if (a === 'qpick') { const q = S.flags.q; if (q && !q.have) { q.have = 1; NET.dirty = true; btoast(q.k === 'child' ? 'Elif bulundu! Onu sığınağa götür.' : q.item + ' alındı. Sığınağa götür!', 4); AU.pickup(); } return true; }
   if (a === 'qdrop') { if (S.flags.q) { S.flags.q = null; NET.dirty = true; btoast('Görev bırakıldı.', 2); } return true; }
@@ -46,7 +54,7 @@ function updateDowned(dt) {
   }
 }
 // who on the team is lying on the ground and near me (for the E prompt)
-const REVINT = { id: 'rev', hold: 3, label: () => 'Ayağa kaldır: ' + (REVINT.r ? REVINT.r.name : ''), fn: () => { const r = REVINT.r; if (!r) return; hostDo('rev', { pid: r.pid, by: MYNAME || 'Takım arkadaşın' }); r.down = false; AU.pickup(); toast(r.name + ' ayağa kalktı!', 2); } };
+const REVINT = { id: 'rev', hold: 3, label: () => 'Ayağa kaldır: ' + (REVINT.r ? REVINT.r.name : ''), fn: () => { const r = REVINT.r; if (!r) return; hostDo('rev', { pid: r.pid, by: MYNAME || 'Takım arkadaşın' }); unlock('kurtar'); r.down = false; AU.pickup(); toast(r.name + ' ayağa kalktı!', 2); } };
 // AI teammates come and pick you up
 function allyRevive(a, dt) {
   if (!P.down || P.zone !== 'out' || a.mode === 'hold') return false;
@@ -295,6 +303,9 @@ function dynInteract(f, bd) {
     for (const r of RP.values()) if (r.down && r.zone === 'out') { REVINT.r = r; tryIt(REVINT, r.x, r.z, 2.2); }
     for (const s of STRANGERS) if (s.st !== 'leave') { const save = best; tryIt(SGINT, s.x, s.z, 2.6); if (best === SGINT && save !== SGINT) SGINT.s = s; }
     const q = S.flags.q; if (q && q.x != null && !q.have && (q.k === 'fetch' || q.k === 'child')) tryIt(QINT, q.x, q.z, 2.4);
+    for (const h of HIDES) if (Math.abs(h.x - P.x) < 2.2 && Math.abs(h.z - P.z) < 2.2) { const save = best; tryIt(HIDEINT, h.x, h.z, 2); if (best === HIDEINT && save !== HIDEINT) HIDEINT.h = h; }
+  }
+  if (DOG && DOG.zone === P.zone) { tryIt(DOGINT, DOG.x, DOG.z, 2.8);
   }
   return best ? { it: best, sc: bd } : null;
 }

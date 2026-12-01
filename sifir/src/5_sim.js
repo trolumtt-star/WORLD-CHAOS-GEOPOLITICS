@@ -1,5 +1,6 @@
 /* ================= NOISE / HEARING ================= */
 function noise(x, z, r, src, loud) {
+  if (src === P && P.zmb) return;
   if (src === P) { P.noise = Math.max(P.noise, r); P.lastNoiseT = T; } else if (src) src.lastNoiseT = T;
   if (isClient()) { if (src === P && P.zone === 'out') csend({ t: 'n', x: r2(x), z: r2(z), r: Math.round(r), l: loud ? 1 : 0 }); return; }
   for (const m of MONS) {
@@ -44,6 +45,7 @@ function look() {
 }
 function updatePlayer(dt) {
   if (P.car) { updateDrive(dt); return; }
+  if (P.hidden) { P.vx = P.vz = 0; P.eye = lerp(P.eye, 1.15, dt * 6); const h = P.hidden; let d = ((P.yaw - h.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; P.yaw = h.yaw + clamp(d, -1.1, 1.1); return; }
   let mx = 0, mz = 0; const k = INP.k;
   if (k.KeyW || k.ArrowUp) mz += 1; if (k.KeyS || k.ArrowDown) mz -= 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
   mx += INP.jx; mz += INP.jy;
@@ -51,7 +53,8 @@ function updatePlayer(dt) {
   P.crouch = !!INP.crouch;
   P.sprint = (INP.sprint || k.ShiftLeft || k.ShiftRight) && mz > .3 && P.st > 3 && !P.crouch;
   if (P.down) { P.sprint = false; P.crouch = true; }
-  const spd = P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
+  if (P.zmb) { P.st = 100; P.crouch = false; }
+  const spd = P.zdead ? 0 : P.zmb ? (P.sprint ? 6.4 : 3.6) * (P.zmb === 2 ? 1.08 : 1) : P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
   const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const tvx = (f[0] * mz + rx * mx) * spd, tvz = (f[1] * mz + rz * mx) * spd;
   const a = Math.min(1, dt * 10); P.vx = lerp(P.vx || 0, tvx, a); P.vz = lerp(P.vz || 0, tvz, a);
@@ -65,7 +68,7 @@ function updatePlayer(dt) {
   if (sp > .4) {
     P.bob += dt * sp * 2.1; P.stepT += sp * dt;
     if (P.stepT > (P.sprint ? .95 : .72)) {
-      P.stepT = 0; AU.step(P.crouch ? .25 : P.sprint ? 1.25 : .7, P.zone === 'out');
+      P.stepT = 0; AU.step(P.crouch ? .25 : P.sprint ? 1.25 : .7, P.zone === 'out'); footstepFx(P.x, P.z, P.yaw, 1);
       noise(P.x, P.z, P.crouch ? 1.2 : P.sprint ? 15 : 5.5, P);
     }
   }
@@ -74,6 +77,7 @@ function updateWeapon(dt) {
   P.cd -= dt; P.swing = Math.max(0, P.swing - dt * 2.8); P.recoil = Math.max(0, P.recoil - dt * 7); P.muzzle -= dt;
   if (P.rel > 0) { P.rel -= dt; if (P.rel <= 0) finishReload(); }
   if (!S.inv.w[P.w]) P.w = 'fist';
+  if (P.zmb || P.hidden) { if (P.hidden) INP.firePressed = false; return; }
   if (P.down && P.w !== 'pistol') { INP.firePressed = false; return; }
   const W = WEAP[P.w];
   if (BUILD.on) { if (INP.firePressed) placeBuild(); INP.firePressed = false; return; }
@@ -89,6 +93,7 @@ function camDir() {
 }
 function fire(W) {
   const cd = camDir(), ox = P.x, oy = P.eye, oz = P.z;
+  if (!W.melee) { S.lastShotDay = S.day; S.killsAtShot = S.kills; }
   if (W.melee) {
     P.cd = W.rate; P.swing = 1; AU.swing(); noise(P.x, P.z, W.noise, P);
     const f = fwd(P.yaw); let best = null, bd = W.range;
@@ -138,7 +143,10 @@ function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
     t = raySphere(ox, oy, oz, dx, dy, dz, mp.head, .15 * s * hs); if (t < best) { best = t; hm = m; part_ = 2; sac = -1; }
     t = raySphere(ox, oy, oz, dx, dy, dz, mp.hips, .25 * s); if (t < best) { best = t; hm = m; part_ = 1; sac = -1; }
   }
+  let hzp = null;
+  if (shooter === P && !P.zmb) for (const r of RP.values()) if (r.zmb && r.zone === 'out' && !r.hd) { let t = raySphere(ox, oy, oz, dx, dy, dz, [r.x, 1.2, r.z], .34); if (t < best) { best = t; hm = null; hzp = r; part_ = 1; } t = raySphere(ox, oy, oz, dx, dy, dz, [r.x, 1.62, r.z], .17); if (t < best) { best = t; hm = null; hzp = r; part_ = 2; } }
   const hx = ox + dx * best, hy = oy + dy * best, hz = oz + dz * best;
+  if (hzp) { blood(hx, hy, hz, 12); AU.splat(1, 0); hostDo('pzhit', { pid: hzp.pid, d: Math.round(dmg * (part_ === 2 ? 2 : 1)) }); return; }
   if (tracer) for (let i = 1; i < 8; i++) { const t = Math.min(best, 40) * i / 8; part(ox + dx * t, oy + dy * t - .05, oz + dz * t, 0, 0, 0, .05, [1, .8, .45], 1.6, 0, true); }
   if (hm) {
     if (hm.type === 'boss') {
@@ -151,6 +159,12 @@ function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
 let CHIT_SHOT = null;
 function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
   if (!m.alive) return;
+  { const bone = hitBone(m, hy || 1.2), dx = (hx || m.x) - fx, dz = (hz || m.z) - fz, dl = Math.hypot(dx, dz) || 1, k = Math.min(9, 1.5 + dmg / 9);
+    const lethal = m.hp - dmg <= 0 && !isClient() || dmg >= 45;
+    m.lastHit = { t: T, bone, imp: [dx / dl * k, .8 + k * .15, dz / dl * k], gore: lethal && m.type !== 'boss' && (bone === 'Head' && dmg >= 30 ? 'Head' : (bone === 'LeftArm' || bone === 'RightArm') && dmg >= 35 ? bone.replace('Arm', 'ForeArm') : null) };
+    if ((bone === 'LeftUpLeg' || bone === 'RightUpLeg') && m.type !== 'boss' && m.type !== 'brute') m.limp = 1;
+    if (hx != null) { const c = rayCol(hx, hy || 1.2, hz, dx / dl, 0, dz / dl, 3); if (c != null && isFinite(c) && c < 3 && CHIT) wallBlood(hx + dx / dl * c, (hy || 1.2) + rr(-.2, .1), hz + dz / dl * c, CHIT, rr(.35, .7) * Math.min(1.4, dmg / 30)); }
+    if (Math.hypot(P.x - m.x, P.z - m.z) < 2.2 && dmg >= 30) screenBlood(); }
   m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); if (R() < .55) AU.mhit(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
   m.hp -= dmg; m.stun = .2;
@@ -213,6 +227,7 @@ function updateChase(dt) {
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
   if (!isClient()) { spawnDrop(m); questKill(m); }
+  onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
     S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
@@ -236,13 +251,14 @@ function chopTree(t) {
 }
 function selectWeapon(w) {
   if (w === 'melee') w = S.inv.w.axe ? 'axe' : 'fist';
+  if (S.flags.r_melee && WEAP[w] && !WEAP[w].melee) { toast('Kural: sadece yakın dövüş', 1.5); return; }
   if (!S.inv.w[w]) { toast(WEAP[w].name + ' yok', 1.2); return; }
   if (P.w !== w) { P.w = w; P.rel = 0; AU.click(); P.swing = 0; }
 }
 function cycleWeapon(d) { const L = ['fist', 'axe', 'pistol', 'shotgun', 'rifle'].filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
 function useMed() { if (P.down) { if (S.inv.med > 0) { if (!(P.selfRev > 0)) { P.selfRev = 5; toast('Yaranı sarıyorsun... 5 saniye kımıldama', 2); vmAction('heal', 5); } } else toast('İlk yardım çantan yok! Arkadaşını bekle.', 2); return; } if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
-function toggleFlash() { if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
+function toggleFlash() { if (S.flags.r_nolight) { toast('Kural: fener yok', 1.5); return; } if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
 function shout() { if (!canAct()) return; relay({ k: 'shout' }); AU.tone('sawtooth', 240, 170, .5, .35, 0, .5, .03, 0, [6, 8]); AU.noise(.5, .25, 0, 1200, 600, 2, 'bandpass', .5, .03); noise(P.x, P.z, 26, P, true); say('Sen', 'HEEEEY! BURADAYIM!', 1.5); }
 function teamCmd() {
   if (isClient()) { toast('Yapay zekâ ekibe kurucu komut verir', 2); return; }
@@ -254,8 +270,8 @@ function teamCmd() {
 function die() {
   if (!P.alive) return; P.alive = false; P.deadT = 0; AU.screech(1.2, 0); $('blood').style.opacity = 1;
   if (P.car) exitCar();
-  if (isMP()) { BUILD.on = false; toast('Bayıldın! Ekibin seni sığınağa taşıyacak. Yeni günde uyanırsın.', 6); return; }
-  S.phase = 'dead'; S.deadT = 0;
+  if (isMP()) { BUILD.on = false; P.alive = true; P.zdead = 3.5; P.zmb = 1; S.slowmo = 2; toast('Öldün...', 3); return; }
+  S.phase = 'dead'; S.deadT = 0; S.slowmo = 1.6; AU.stinger();
 }
 
 /* ================= DRIVING ================= */
@@ -288,13 +304,13 @@ function updateDrive(dt) {
   c.yaw -= st * dt * clamp(c.spd / 5, -1, 1) * 1.5; c.steer = st; c.acc = th;
   const f = fwd(c.yaw);
   collide(c.x + f[0] * c.spd * dt, c.z + f[1] * c.spd * dt, 1.6);
-  if (CHIT) { const imp = Math.abs(c.spd); if (imp > 3) { c.hp -= imp * (c.type === 'armored' ? .8 : 2.4); AU.bang(Math.min(1, imp / 12)); shake(imp / 25); sparks(c.x + f[0] * 2, 1, c.z + f[1] * 2, 8); if (CHIT.st && !isClient()) damageStruct(CHIT.st, imp * 8); } c.spd *= -.3; }
+  if (CHIT) { const imp = Math.abs(c.spd); if (imp > 3) { c.hp -= imp * (c.type === 'armored' ? .8 : 2.4) * (c.up & 1 ? .45 : 1); AU.bang(Math.min(1, imp / 12)); shake(imp / 25); sparks(c.x + f[0] * 2, 1, c.z + f[1] * 2, 8); if (CHIT.st && !isClient()) damageStruct(CHIT.st, imp * 8); } c.spd *= -.3; }
   c.x = CX; c.z = CZ; P.x = c.x; P.z = c.z;
   for (const m of MONS) {
     if (!m.alive) continue; const d = Math.hypot(m.x - c.x, m.z - c.z);
     if (d < (m.type === 'boss' ? 4 : 2.4) && Math.abs(c.spd) > 3) {
       if (m.type === 'boss') { c.spd *= -.5; c.hp -= 60; AU.bang(1); shake(.8); }
-      else { hitMon(m, Math.abs(c.spd) * 13, c.x, c.z, P); m.x += f[0] * 2; m.z += f[1] * 2; AU.bang(.8); shake(.3); c.spd *= .85; }
+      else { hitMon(m, Math.abs(c.spd) * 13 * (c.up & 2 ? 2.4 : 1), c.x, c.z, P, m.x, 1.1 * m.sc, m.z); m.x += f[0] * 2; m.z += f[1] * 2; AU.bang(.8); AU.splat(1, 0); shake(.3); c.spd *= c.up & 2 ? .97 : .85; if (!(c.up & 2)) c.hp -= 2; }
     }
   }
   c.nT -= dt; if (c.nT <= 0) { c.nT = .5; noise(c.x, c.z, 20 + Math.abs(c.spd) * 1.6, P); }
@@ -449,13 +465,16 @@ function spawnMon(type, x, z) {
   const d = MDEF[type];
   const m = { type, x, z, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
   m.id = ++MID;
-  if (type !== 'boss') { m.k = 1 + Math.max(0, (S.day || 1) - 5) * .008; const hk = 1 + Math.max(0, (S.day || 1) - 5) * .012; m.hp *= hk; m.maxhp = m.hp; }
+  if (type !== 'boss') { m.k = (1 + Math.max(0, (S.day || 1) - 5) * .008) * DK(.7, 1, 1.4); const hk = (1 + Math.max(0, (S.day || 1) - 5) * .012) * DK(.75, 1, 1.35); m.hp *= hk; m.maxhp = m.hp; }
   if (type === 'boss') { const k = isMP() ? 1 + RP.size * .5 : 1; m.sacs = [260 * k, 260 * k, 260 * k]; }
   MONS.push(m); return m;
 }
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
+  if (P.zmb) return;
+  if (P.hidden) unhide(true);
+  if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
   if (P.down) { P.downT -= dmg * .25; P.selfRev = 0; P.hurtT = 1; AU.hurt(); shake(.5); blood(P.x, .4, P.z, 4); return; }
   P.hp -= dmg; P.hurtT = 1; AU.hurt(); shake(.7); blood(P.x, P.eye - .3, P.z, 6);
@@ -464,8 +483,8 @@ function hurtPlayer(dmg, m) {
 }
 function monTargets(m) {
   const L = [];
-  if (P.zone === 'out' && P.alive) L.push(P);
-  for (const r of RP.values()) if (r.zone === 'out' && r.alive) L.push(r);
+  if (P.zone === 'out' && P.alive && !P.zmb && !P.hidden) L.push(P);
+  for (const r of RP.values()) if (r.zone === 'out' && r.alive && !r.zmb && !r.hd) L.push(r);
   for (const a of ALLY) if (a.alive && a.zone === 'out' && !a.inCar) L.push(a);
   return L;
 }
@@ -487,7 +506,7 @@ function updateMon(m, dt) {
     case 'sniff':
       m.t -= dt; if (m.t <= 0) { m.state = 'idle'; m.t = rr(2, 5); } break;
     case 'chase': {
-      sp = d.run * 1.1 * (S.phase === 'siege' || dayK() < .45 ? 1.17 : 1);
+      sp = d.run * 1.1 * (S.phase === 'siege' || dayK() < .45 ? 1.17 : 1) * (m.limp ? .62 : 1);
       const s = m.src;
       if (s && m.type !== 'boss') { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (sd < 5 * m.sc && sd > d.reach) sp *= 1.35; }
       if (s && (s === P || s.alive)) { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (T - (s.lastNoiseT || -9) < 1.6 || sd < 3.5 * m.sc) { m.tx = s.x; m.tz = s.z; } }
@@ -557,7 +576,7 @@ function director(dt) {
   const C0 = pick(H);
   S.spawnT = (S.spawnT || 0) - dt; if (S.spawnT > 0) return; S.spawnT = .8;
   const night = dayK() < .5;
-  let target = Math.min(Q().mon, Math.round(6 + Math.max(0, S.day - 5) * 1.3 + (night ? 7 : 0)));
+  let target = Math.min(Math.round(Q().mon * DK(1, 1, 1.3)), Math.round((6 + Math.max(0, S.day - 5) * 1.3 + (night ? 7 : 0)) * DK(.65, 1, 1.5)));
   target = Math.round(target * (1 + (H.length - 1) * .35));
   if (Math.hypot(C0.x, C0.z) < 20 && !night && S.day < 7) target = Math.min(target, 4);
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
@@ -591,7 +610,7 @@ const dayK = () => { const h = S ? S.clock : 12; return clamp((h - 5) / 3, 0, 1)
 /* ================= SURVIVAL ================= */
 function updateSurvival(dt) {
   P.hurtT -= dt;
-  if (S.phase === 'day' && (P.zone === 'out' || P.zone === 'market')) S.clock += dt / 45;
+  if (S.phase === 'day' && (P.zone === 'out' || P.zone === 'market')) S.clock += dt / 45 * (dayK() < .45 ? DK(1.25, 1, .7) : 1);
   if (P.flOn) { P.batt -= dt * .33; if (P.batt <= 0) { if (S.inv.batt > 0) { S.inv.batt--; P.batt = 100; toast('Pil değiştirildi', 1.5); } else { P.flOn = false; P.batt = 0; toast('Fenerin pili bitti!', 2); } } }
   if (P.zone !== 'out') { P.radLvl = 0; return; }
   let lvl = Math.max(0, 1.4 - (S.day - 5) * .25);
@@ -616,7 +635,7 @@ function updateSurvival(dt) {
 /* ================= PARTICLES ================= */
 function initAsh() { ASH = []; for (let i = 0; i < QUALS[3].ash; i++) ASH.push([rr(-16, 16), rr(0, 14), rr(-16, 16), rr(.3, 1.2)]); }
 function updateParts(dt) {
-  for (let i = PARTS.length - 1; i >= 0; i--) { const p = PARTS[i]; p.l -= dt; if (p.l <= 0) { PARTS.splice(i, 1); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < .02) { p.y = .02; p.vy *= -.2; p.vx *= .5; p.vz *= .5; } }
+  for (let i = PARTS.length - 1; i >= 0; i--) { const p = PARTS[i]; p.l -= dt; if (p.l <= 0) { PARTS.splice(i, 1); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.bl) { bloodParticle(p); if (p.l <= 0) continue; } if (p.y < .02) { p.y = .02; p.vy *= -.2; p.vx *= .5; p.vz *= .5; } }
   for (const f of FIRES) if (f.zone === P.zone && Math.abs(f.x - P.x) < 40 && Math.abs(f.z - P.z) < 40 && R() < dt * 10) part(f.x + rr(-.2, .2), f.y, f.z + rr(-.2, .2), rr(-.3, .3), rr(1, 2.5), rr(-.3, .3), rr(.5, 1.3), [1, .45 + R() * .35, .1], rr(2, 5), -.5, true);
   if (P.zone === 'bunker' && R() < dt * 4) part(rr(495, 505), rr(.5, 2.4), rr(-4, 4), rr(-.05, .05), rr(-.03, .03), rr(-.05, .05), 5, [.9, .8, .6], .8, 0, false, false, .5);
 }
@@ -626,6 +645,8 @@ const CARINT = { id: 'carint', hold: 0, label: () => !canAct() || S.phase === 's
 let PROMPT = null;
 function updateInteract(dt) {
   let best = null, bd = 1e9;
+  if (P.hidden) { PROMPT = null; if (INP.use) { INP.use = false; unhide(false); } return; }
+  if (P.zmb) { PROMPT = null; return; }
   if (P.down || CCTV.on) { PROMPT = null; P.holdId = null; if (CCTV.on && INP.use) { INP.use = false; cctvToggle(false); } return; }
   if (!S.ui && !P.car) {
     const f = fwd(P.yaw);
