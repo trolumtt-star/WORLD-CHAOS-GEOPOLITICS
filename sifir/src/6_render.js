@@ -79,6 +79,7 @@ function buildSceneStatics() {
   for (const d of Object.values(DOORS)) { d.userData.base = d.userData.base || 0; d.userData.open = 0; d.userData.t = 0; }
   // house pickups (bigger + glowing so they are easy to spot)
   for (const p of PROPS) { const mat = worldMat({ rough: .5, det: .3, glow: true }); const m = new THREE.Mesh(MESH[ITEMS[p.k].mesh], mat); m.position.set(p.x, p.y, p.z); m.rotation.y = p.rot; m.scale.setScalar(1.45); m.castShadow = true; G.house.add(m); p.mesh = m; }
+  for (const c of HOUSE_CH) { c.mesh = add(G.house, MESH[c.kind], worldMat({ rough: .6, det: .5, glow: true })); c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.rot; }
   // town props
   for (const t of TREES) { t.mesh = add(G.town, MESH.trees[t.v]); t.mesh.position.set(t.x, 0, t.z); t.mesh.rotation.y = t.x * 3; t.stump = add(G.town, MESH.stump); t.stump.position.set(t.x, 0, t.z); t.stump.visible = false; }
   for (const s of SCRAPS) { s.mesh = add(G.town, MESH.scrap[s.v], MATS.metal); s.mesh.position.set(s.x, 0, s.z); s.mesh.rotation.y = s.z; }
@@ -387,6 +388,7 @@ function render() {
   if (zone === 'out') {
     for (const t of TREES) { const cut = !!S.cut[t.id]; t.mesh.visible = !cut; t.stump.visible = cut; if (!cut && t.shakeT > 0) { t.shakeT -= DT; t.mesh.rotation.z = Math.sin(T * 40) * .03 * t.shakeT; } }
     for (const s of SCRAPS) { const left = S.scrap[s.id] == null ? s.left : S.scrap[s.id]; s.mesh.visible = left > 0; s.mesh.scale.setScalar(.5 + left * .15); }
+    for (const c of HOUSE_CH) if (c.mesh) { const done = !!S.taken[c.id]; if (done && c.mesh.material !== MATS.looted) c.mesh.material = MATS.looted; else if (!done) c.mesh.material.userData.glow.value = PROMPT && PROMPT.id === c.id ? .5 : .12 + .1 * Math.sin(T * 3); }
     for (const L of LOOTS) { if (!L.mesh) continue; const done = !!S.looted[L.id]; if (L.kind === 'note') { L.mesh.visible = !done; } else if (done && L.mesh.material !== MATS.looted) L.mesh.material = MATS.looted; if (!done && L.mesh.material.userData.glow) L.mesh.material.userData.glow.value = PROMPT && PROMPT.id === L.id ? .5 : (L.kind === 'note' ? .4 + .3 * Math.sin(T * 4) : 0); }
     for (const st of STRUCTS) { const m = structMesh(st); m.userData.used = T; m.material = st.hp < st.maxhp * .5 ? MATS.burnt : MATS.prop; }
     for (const [st, m] of SMESH) if (m.userData.used !== T) { G.town.remove(m); SMESH.delete(st); }

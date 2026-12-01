@@ -131,6 +131,12 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 .rng{display:flex;align-items:center;gap:10px}.rng b{min-width:52px;text-align:right;font:600 15px Oswald,sans-serif}
 .rng input{flex:1;accent-color:var(--haz);height:32px}
 @media(max-width:520px){.setrow{grid-template-columns:1fr}}
+.invp .pin{width:min(820px,100%)}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ic{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);padding:10px;display:grid;gap:4px;align-content:start}
+.ic b{font:600 15px Oswald,sans-serif;letter-spacing:.03em}.ic span{font-size:13px;color:var(--dim)}.ic em{font-size:12px;color:var(--haz);font-style:normal}
+.ic.off{opacity:.38}.ic.sel{border-color:var(--haz)}
+.ic button{min-height:36px;padding:6px 10px;font-size:14px;justify-content:center}
 #map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;border:2px solid var(--haz);box-shadow:0 10px 60px #000}
 /* TOUCH */
 #touch{position:fixed;inset:0;z-index:2}
@@ -155,8 +161,8 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 }
 #menu{overflow-y:auto}
 @media(max-height:520px){#menu{align-items:start;padding-top:16px}#menu h1{font-size:min(9vw,15vh)}.tag{margin:6px 0 12px;font-size:15px}.hz{margin-bottom:10px}.mb button{min-height:42px;padding:10px 14px}}
-body.touch #tr2{right:auto;left:max(10px,env(safe-area-inset-left));top:118px;flex-direction:column;transform:none;bottom:auto;gap:4px}
-body.touch #tr2 .tb.sm{width:50px;height:31px}
+body.touch #tr2{right:auto;left:max(10px,env(safe-area-inset-left));top:108px;flex-direction:column;transform:none;bottom:auto;gap:4px}
+body.touch #tr2 .tb.sm{width:50px;height:26px;font-size:10px}
 body.touch #toasts{top:21vh}body.touch .toast{font-size:13px;padding:6px 10px}
 body.touch #br{right:auto;left:50%;transform:translateX(-50%);top:6px;bottom:auto;text-align:center}
 body.touch #res,body.touch #team{display:none}body.touch #ammo{font-size:22px}body.touch #wname{font-size:12px}
@@ -208,7 +214,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
     </div>
     <div id="mhelp" hidden>
       <p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş · <b>Shift</b> koş · <b>C</b> eğil · <b>E</b> (basılı) etkileşim</p>
-      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
+      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>I</b> envanter · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
       <p>Telefonda: sol yarı yürüme çubuğu, sağ yarıyı sürükleyerek bak. Düşük grafik telefonda akıcı çalışır.</p>
       <p>Mutantlar <b>kör</b>. Işık seni ele vermez, <b>ses</b> verir. Mikrofonu açarsan kendi sesin de duyulur.</p>
     </div>
@@ -228,6 +234,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
   <div class="tb md" data-k="sprint" style="right:40px;bottom:214px">KOŞ</div>
   <div class="tb md" data-k="flash" style="right:196px;bottom:90px">FENER</div>
   <div id="tr2">
+    <div class="tb sm" data-k="inv" style="position:static">ÇANTA</div>
     <div class="tb sm" data-k="map" style="position:static">HRT</div>
     <div class="tb sm" data-k="build" style="position:static">İNŞA</div>
     <div class="tb sm" data-k="mask" style="position:static">MSK</div>

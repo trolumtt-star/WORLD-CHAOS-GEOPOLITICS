@@ -183,7 +183,7 @@ function onHostMsg(m) {
       const prevState = x.state, prevAlive = x.alive;
       x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
-      if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.screech(s[0] * .7, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
+      if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.die(s[0] * 1.1, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
     }
     MONS = next;

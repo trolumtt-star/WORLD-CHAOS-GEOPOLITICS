@@ -381,6 +381,8 @@ function buildTown(g) {
   for (let x = -16; x <= 16; x += 2) for (const z of [-14, 16]) if (R() < .6 && !(z === 16 && Math.abs(x) < 3)) { M4.trs(TM, x, .6, z, rr(-.2, .2), 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, 1.9, 1.2, .08, burnt(C('#8a7a5a'), .5)); }
   for (let z = -14; z <= 16; z += 2) for (const x of [-16, 16]) if (R() < .6) { M4.trs(TM, x, .6, z, 0, 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, .08, 1.2, 1.9, burnt(C('#8a7a5a'), .5)); }
   buildHouse(g, true);
+  // chests and cupboards inside our own (ruined) house
+  for (const [x, z, k, rot] of [[6.6, 4.7, 'cab', Math.PI], [-6.6, 5.2, 'cab', Math.PI], [-3.2, -1, 'crate', 0], [-7.2, -4.6, 'crate', .3], [4.6, -.9, 'cab', Math.PI], [9.6, 3.8, 'crate', 0], [12.6, -2.2, 'crate', 1], [10.4, -3.6, 'locker', 0]]) LOOTS.push({ id: 'hl' + LOOTS.length, x, y: 0, z, kind: k, table: 'home', rot });
   // buildings
   const BL = [];
   for (let x = -230; x <= 320; x += 24) for (let z = -230; z <= 320; z += 24) {
@@ -396,7 +398,7 @@ function buildTown(g) {
     }
   }
   // loot near buildings (door-side cabinets/fridges)
-  for (const [bx, bz] of BL) if (R() < .35) LOOTS.push({ id: 'lt' + LOOTS.length, x: bx + rr(-4, 4), y: 0, z: bz + (R() < .5 ? -1 : 1) * rr(7.5, 9), kind: pick(['cab', 'fridge', 'crate', 'body']), table: 'home' });
+  for (const [bx, bz] of BL) for (let q = 0; q < (R() < .4 ? 2 : 1); q++) if (R() < .7) LOOTS.push({ id: 'lt' + LOOTS.length, x: bx + rr(-4, 4), y: 0, z: bz + (R() < .5 ? -1 : 1) * rr(7.5, 9), kind: pick(['cab', 'fridge', 'crate', 'body']), table: 'home' });
   // yard trees near home
   for (const [x, z] of [[-12, -10], [12, 12], [-12, 12]]) TREES.push({ id: 'tr' + TREES.length, x, z, v: 2, hp: 3 });
   SCRAPS.push({ id: 'sc' + SCRAPS.length, x: -10, z: 9, v: 0, left: 4 }, { id: 'sc' + SCRAPS.length + 1, x: 18, z: -6, v: 1, left: 4 });

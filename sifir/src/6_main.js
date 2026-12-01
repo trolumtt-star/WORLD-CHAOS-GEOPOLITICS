@@ -47,6 +47,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c === 'Escape') { if (S.ui === 'map') toggleMap(); else if (S.ui) { if (!$('panel').querySelector('.end')) closePanel(); } else pauseMenu(); return; }
   if (c === 'KeyM') { toggleMap(); return; }
+  if (c === 'KeyI' || c === 'Tab') { e.preventDefault(); if (S.ui === 'panel' && $('panel').classList.contains('invp')) closePanel(); else if (!S.ui) invPanel(); return; }
   if (!gameActive()) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(c)) e.preventDefault();
   INP.k[c] = true;
@@ -115,7 +116,7 @@ function tbtn(k, down, el) {
   if (k === 'fire') { INP.fire = down; if (down) INP.firePressed = true; return; }
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
@@ -158,6 +159,8 @@ document.addEventListener('click', e => {
 let last = 0; const FPS = { n: 0, t: 0, v: 0 };
 function update(dt) {
   updateSubs(dt);
+  AU.music(S.phase === 'menu' ? 'menu' : S.phase === 'scramble' ? 'scramble' : S.phase === 'intro' || S.phase === 'blast' || S.phase === 'dead' ? null : S.phase === 'ending' ? 'safe' : S.phase === 'siege' ? 'boss' : P.zone !== 'out' ? (P.zone === 'house' ? null : 'safe') : BOSS && BOSS.alive && Math.hypot(BOSS.x - P.x, BOSS.z - P.z) < 90 ? 'boss' : chaseOn ? 'chase' : dayK() < .45 ? 'amb' : 'explore');
+  AU.musicTick(Math.min(.1, dt));
   if (S.phase === 'menu') { T += dt; return; }
   if (S.ui) return;
   T += dt;

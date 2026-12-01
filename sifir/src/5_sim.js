@@ -19,7 +19,7 @@ function hearM(m, x, z, src, strong) {
     if (m.type === 'screamer' && (!m.screamed || T - m.screamed > 12)) { m.screamed = T; AU.screech(s[0] * 1.3, s[1]); setTimeout(() => noise(m.x, m.z, 45, null, true), 350); }
     else if (m.type === 'boss') AU.roar(.5 + s[0] * .5);
     else if (m.state === 'chase' && s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); m.voice = rr(.8, 1.6); }
-    else AU.growl(s[0] * .9, s[1], m.type === 'crawler' ? 1.5 : 1);
+    else if (R() < .35) AU.moan(s[0], s[1]); else AU.growl(s[0] * .9, s[1], m.type === 'crawler' ? 1.3 : 1);
   }
 }
 
@@ -101,7 +101,7 @@ function fire(W) {
     }
     return;
   }
-  if (S.inv.mag[P.w] <= 0) { AU.click(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
+  if (S.inv.mag[P.w] <= 0) { AU.dry(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
   S.inv.mag[P.w]--; P.cd = W.rate; P.recoil = 1; P.muzzle = .06;
   P.pitch = clamp(P.pitch + W.kick, -1.4, 1.4); P.yaw += rr(-1, 1) * W.kick * .35;
   if (W.ammo !== 's') ejectShell(W.ammo);
@@ -149,7 +149,7 @@ function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
 let CHIT_SHOT = null;
 function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
   if (!m.alive) return;
-  m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
+  m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); if (R() < .55) AU.mhit(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
   m.hp -= dmg; m.stun = .2;
   blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6));
@@ -206,7 +206,7 @@ function updateChase(dt) {
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
   if (!isClient()) spawnDrop(m);
-  const s = spat(m.x, m.z); AU.screech(s[0] * .7, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
+  const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
     S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
     blocBig('ANA ÖLDÜ'); NET.dirty = true;
@@ -217,7 +217,7 @@ function killMon(m) {
 function reload() {
   const W = WEAP[P.w]; if (W.melee || P.rel > 0) return;
   if (S.inv.mag[P.w] >= W.mag || S.inv.ammo[W.ammo] <= 0) return;
-  P.rel = W.rel; AU.click(); setTimeout(() => AU.click(), W.rel * 500); noise(P.x, P.z, 3, P);
+  P.rel = W.rel; AU.reload(); setTimeout(() => AU.click(), W.rel * 500); noise(P.x, P.z, 3, P);
 }
 function finishReload() { const W = WEAP[P.w]; if (W.melee) return; const n = Math.min(W.mag - S.inv.mag[P.w], S.inv.ammo[W.ammo]); S.inv.mag[P.w] += n; S.inv.ammo[W.ammo] -= n; AU.click(); }
 function chopTree(t) {
@@ -537,16 +537,18 @@ function director(dt) {
   if (isClient() || S.phase !== 'day') return;
   const H = humansOut(); if (!H.length) return;
   const C0 = pick(H);
-  S.spawnT = (S.spawnT || 0) - dt; if (S.spawnT > 0) return; S.spawnT = 1.4;
+  S.spawnT = (S.spawnT || 0) - dt; if (S.spawnT > 0) return; S.spawnT = .8;
   const night = dayK() < .5;
-  let target = Math.min(Q().mon, Math.round(2 + (S.day - 5) * .9 + (night ? 4 : 0)));
+  let target = Math.min(Q().mon, Math.round(6 + Math.max(0, S.day - 5) * 1.3 + (night ? 7 : 0)));
   target = Math.round(target * (1 + (H.length - 1) * .35));
-  if (Math.hypot(C0.x, C0.z) < 25 && !night) target = Math.min(target, 2);
+  if (Math.hypot(C0.x, C0.z) < 20 && !night && S.day < 7) target = Math.min(target, 4);
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
-  const a = R() * TAU, d = rr(36, 62), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
-  if (nearestHumanDist(x, z) < 30) return;
+  const a = R() * TAU, d = rr(26, 52), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
+  if (nearestHumanDist(x, z) < 22) return;
   if (x < -245 || x > 325 || z < -245 || z > 325) return;
-  const r = R(); spawnMon(S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer', x, z);
+  const r = R(), ty = S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
+  spawnMon(ty, x, z);
+  if (ty !== 'brute' && R() < .35) for (let k = 0; k < 1 + (R() * 3 | 0); k++) { const m = spawnMon(R() < .6 ? 'stalker' : 'crawler', x + rr(-4, 4), z + rr(-4, 4)); if (m) m.state = 'idle'; }
   // rare scripted scare
   S.scareT = (S.scareT == null ? rr(90, 200) : S.scareT) - 1.4;
   if (S.scareT <= 0 && !P.car && C0 === P) {

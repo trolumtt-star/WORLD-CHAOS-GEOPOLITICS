@@ -227,7 +227,39 @@ const AU = {
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); let b = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = (b + .02 * w) / 1.02; d[i] = w * .5 + b * 3; } this.nb = nb;
     this.on = true;
-    this.bakeAll();
+    this.bakeAll().then(() => this.loadFiles());
+  },
+  // ---------- real recorded sounds (CC0, see README credits) ----------
+  // name: [files, keepSynth]  — recorded takes replace (or join) the synthesized ones
+  FILES: {
+    growl: [['groan0', 'groan1', 'groan2', 'groan3', 'groan4', 'growl0', 'growl1', 'growl2', 'growl3']],
+    scream: [['scream0', 'alert0', 'alert1', 'alert2', 'scream0'], 1], screech: [['alert0', 'alert1', 'alert2', 'scream0'], 1],
+    snarl: [['attack0', 'attack1', 'growl1', 'growl3']], mhit: [['mhit0', 'mhit1', 'mhit2']], die: [['zdie0', 'zdie1', 'edie0', 'edie1', 'edie2']],
+    hurt: [['hurt0', 'hurt1']], heart: [['heart0']], shotP: [['shotP']], shotR: [['shotR']], shotS: [['shotS']],
+    step: [['step0', 'step1', 'step2']], door: [['door0']], bang: [['slam0']], dry: [['dry0']], reload: [['rel0', 'rel1']], melee: [['melee0', 'melee1']], moans: [['moans']]
+  },
+  async loadFiles() {
+    const base = './assets/sfx/', cache = {};
+    const get = n => cache[n] || (cache[n] = fetch(base + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no))).catch(() => null));
+    for (const [name, [files, keep]] of Object.entries(this.FILES)) {
+      const bufs = (await Promise.all(files.map(get))).filter(Boolean); if (!bufs.length) continue;
+      const old = this.buf[name]; this.buf[name] = keep && old ? bufs.concat(Array.isArray(old) ? old : [old]) : bufs;
+    }
+    this.real = true;
+  },
+  // ---------- music (streamed, so long tracks cost no memory) ----------
+  MUS: { menu: ['m_menu', .5], explore: ['m_explore', .3], amb: ['m_amb', .45], chase: ['m_chase', .62], boss: ['m_boss', .6], safe: ['m_safe', .26], scramble: ['m_chase', .55] },
+  mus: {}, musWant: null,
+  music(k) { this.musWant = k; },
+  musicTick(dt) {
+    if (!this.on) return; const vol = (SET.mus != null ? SET.mus : .8) * (SET.vol != null ? SET.vol : .9);
+    const want = this.musWant && this.MUS[this.musWant] ? this.MUS[this.musWant][0] : null;
+    if (want && !this.mus[want]) { const a = new Audio('./assets/sfx/' + want + '.ogg'); a.loop = true; a.preload = 'auto'; a.volume = 0; this.mus[want] = { a, v: 0 }; }
+    for (const [f, m] of Object.entries(this.mus)) {
+      const tgt = f === want ? this.MUS[this.musWant][1] * vol : 0;
+      m.v += (tgt - m.v) * Math.min(1, dt * (tgt > m.v ? .8 : 1.6)); if (Math.abs(m.v - tgt) < .003) m.v = tgt;
+      try { m.a.volume = clamp(m.v, 0, 1); if (m.v > .001 && m.a.paused) m.a.play().catch(() => { }); else if (m.v <= .001 && !m.a.paused) m.a.pause(); } catch (e) { }
+    }
   },
   // ---------- playback ----------
   play(name, vol, pan, rate, delay) {
@@ -391,13 +423,13 @@ const AU = {
   shot(kind, vol, pan) { this.play(kind === 'p' ? 'shotP' : kind === 's' ? 'shotS' : 'shotR', .95 * (vol == null ? 1 : vol), pan); },
   click() { this.play('click', .5); }, swing() { this.play('swing', .6); }, chop() { this.play('chop', .8); }, metal() { this.play('metal', .5); },
   tink(v, p) { this.play('tink', .25 * (v == null ? 1 : v), p, 1 + Math.random() * .2); }, pickup() { this.play('pickup', .7); }, ui() { this.play('ui', .4); },
-  hurt() { this.play('hurt', .7); }, heart(v) { this.play('heart', .9 * v); }, geiger(v) { this.play('geiger', .5 * v, (Math.random() - .5) * .3); },
+  hurt() { this.play('hurt', .8); }, die(v, pan) { this.play('die', .95 * v, pan); }, mhit(v, pan) { this.play('mhit', .7 * v, pan); }, dry() { this.play(this.buf.dry ? 'dry' : 'click', .6); }, reload() { this.play('reload', .55); }, moan(v, pan) { const b = this.buf.moans; if (!b || !this.on || this.active > 24) return; const c = this.ctx, s = c.createBufferSource(); s.buffer = b[0]; s.playbackRate.value = .85 + Math.random() * .25; const g = c.createGain(), t = c.currentTime, d = 2.5 + Math.random() * 2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.min(1.2, .8 * v), t + .3); g.gain.setValueAtTime(Math.min(1.2, .8 * v), t + d - .4); g.gain.linearRampToValueAtTime(0, t + d); s.connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); g.connect(p); p.connect(this.master); } else g.connect(this.master); this.active++; s.onended = () => { this.active--; }; s.start(t, Math.random() * (b[0].duration - d - .2), d); }, heart(v) { this.play('heart', .9 * v); }, geiger(v) { this.play('geiger', .5 * v, (Math.random() - .5) * .3); },
   boom() { this.play('boom', 1.3, 0, 1); }, bang(v) { this.play('bang', .9 * (v == null ? 1 : v)); }, thud(v, p) { this.play('thud', .8 * v, p); }, splat(v, p) { this.play('splat', .7 * v, p); }, door() { this.play('door', .8); },
   screech(v, pan) { this.play('screech', .75 * v, pan); }, growl(v, pan, p) { this.play('growl', .8 * v, pan, (p || 1) * (.95 + Math.random() * .1)); },
   clicks(v, pan) { this.play('clicks', .8 * v, pan); },
   scream(v, pan) { this.play(Math.random() < .35 ? 'shriek' : 'scream', 1.05 * v, pan); }, snarl(v, pan) { this.play('snarl', .9 * v, pan); }, pant(v) { this.play('pant', .45 * v); },
   distant() { this.play('distant', .55, (Math.random() - .5) * 1.6); }, stinger() { this.play('stinger', 1, 0, 1); },
-  chase(on) { if (!this.ready) return; if (!this.chaseL) this.chaseL = this.loopBuf('chaseLoop', 0); if (this.chaseL) this.chaseL.g.gain.setTargetAtTime(on ? .55 : 0, this.ctx.currentTime, on ? .3 : 1.4); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
+  chase(on) { if (!this.ready) return; if (!this.chaseL) this.chaseL = this.loopBuf('chaseLoop', 0); if (this.chaseL) this.chaseL.g.gain.setTargetAtTime(on ? (this.real ? .22 : .55) : 0, this.ctx.currentTime, on ? .3 : 1.4); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
   siren(dur) {
     if (!this.on) return; const c = this.ctx, t = c.currentTime;
     for (const [det, pan] of [[0, -.4], [6, .4]]) {
@@ -799,6 +831,8 @@ function buildTown(g) {
   for (let x = -16; x <= 16; x += 2) for (const z of [-14, 16]) if (R() < .6 && !(z === 16 && Math.abs(x) < 3)) { M4.trs(TM, x, .6, z, rr(-.2, .2), 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, 1.9, 1.2, .08, burnt(C('#8a7a5a'), .5)); }
   for (let z = -14; z <= 16; z += 2) for (const x of [-16, 16]) if (R() < .6) { M4.trs(TM, x, .6, z, 0, 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, .08, 1.2, 1.9, burnt(C('#8a7a5a'), .5)); }
   buildHouse(g, true);
+  // chests and cupboards inside our own (ruined) house
+  for (const [x, z, k, rot] of [[6.6, 4.7, 'cab', Math.PI], [-6.6, 5.2, 'cab', Math.PI], [-3.2, -1, 'crate', 0], [-7.2, -4.6, 'crate', .3], [4.6, -.9, 'cab', Math.PI], [9.6, 3.8, 'crate', 0], [12.6, -2.2, 'crate', 1], [10.4, -3.6, 'locker', 0]]) LOOTS.push({ id: 'hl' + LOOTS.length, x, y: 0, z, kind: k, table: 'home', rot });
   // buildings
   const BL = [];
   for (let x = -230; x <= 320; x += 24) for (let z = -230; z <= 320; z += 24) {
@@ -814,7 +848,7 @@ function buildTown(g) {
     }
   }
   // loot near buildings (door-side cabinets/fridges)
-  for (const [bx, bz] of BL) if (R() < .35) LOOTS.push({ id: 'lt' + LOOTS.length, x: bx + rr(-4, 4), y: 0, z: bz + (R() < .5 ? -1 : 1) * rr(7.5, 9), kind: pick(['cab', 'fridge', 'crate', 'body']), table: 'home' });
+  for (const [bx, bz] of BL) for (let q = 0; q < (R() < .4 ? 2 : 1); q++) if (R() < .7) LOOTS.push({ id: 'lt' + LOOTS.length, x: bx + rr(-4, 4), y: 0, z: bz + (R() < .5 ? -1 : 1) * rr(7.5, 9), kind: pick(['cab', 'fridge', 'crate', 'body']), table: 'home' });
   // yard trees near home
   for (const [x, z] of [[-12, -10], [12, 12], [-12, 12]]) TREES.push({ id: 'tr' + TREES.length, x, z, v: 2, hp: 3 });
   SCRAPS.push({ id: 'sc' + SCRAPS.length, x: -10, z: 9, v: 0, left: 4 }, { id: 'sc' + SCRAPS.length + 1, x: 18, z: -6, v: 1, left: 4 });
@@ -1293,14 +1327,14 @@ function updateViewmodel(dt, show) {
 // ---- 4_game.js
 /* ================= SETTINGS ================= */
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
-const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vol: .9 };
+const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vol: .9, mus: .8 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('sn_set') || '{}')); } catch (e) { }
 const saveSet = () => { try { localStorage.setItem('sn_set', JSON.stringify(SET)); } catch (e) { } };
 const QUALS = [
-  { name: 'Düşük', scale: .7, mon: 7, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
-  { name: 'Orta', scale: .85, mon: 10, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Yüksek', scale: 1, mon: 14, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Ultra', scale: 1, mon: 18, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
+  { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
+  { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
+  { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
+  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
 const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr'];
 function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
@@ -1366,6 +1400,8 @@ const HOUSE_ITEMS = [
   ['shells', -2.1, .78, -5.5], ['flash', -2.6, .78, -5.45], ['radio', -3.6, 1.42, 5.68], ['mask', 13.55, 1.32, -4.5], ['batt', 13.55, .82, -3.5],
   ['axe', 13.4, .97, 1.5], ['crate', 10, .72, -5.5], ['jug', 9.2, .72, -5.4], ['cards', -5.1, .45, 2.9], ['bottle', -7.6, .62, 2.3]
 ];
+// chests/cupboards to empty during the 60-second scramble
+const HOUSE_CH = [{ id: 'hc0', x: -7.1, z: 4.6, kind: 'crate', rot: .2 }, { id: 'hc1', x: -7.2, z: -4.4, kind: 'crate', rot: -.3 }, { id: 'hc2', x: 9.4, z: 4.2, kind: 'crate', rot: 0 }, { id: 'hc3', x: 12.9, z: -1.6, kind: 'cab', rot: -Math.PI / 2 }, { id: 'hc4', x: 1.4, z: -4.9, kind: 'cab', rot: 0 }];
 const BROAD = {
   3: { who: 'Afet ve Acil Durum Yayını', l: ['Bu bir acil durum yayınıdır.', 'Şehrimize nükleer saldırı gerçekleştirilmiştir.', 'Sığınaklarınızdan en az kırk sekiz saat çıkmayın.', 'Suyunuzu ve yiyeceğinizi paylaştırın. Yardım yolda.'] },
   4: { who: 'Parazit', l: ['...cızzzt...', '...kuzey bölgesi... temas yok...', '...cızzzzzt...'], stat: 1 },
@@ -1452,6 +1488,7 @@ function setupInts() {
     id: p.id, zone: 'house', x: p.x, y: p.y, z: p.z, r: 1.7, hold: .35, label: () => ITEMS[p.k].name + ' al',
     cond: () => !S.taken[p.id], fn: () => { vmAction('pickup', .45); takeProp(p, true); }
   });
+  for (const c of HOUSE_CH) addInt({ id: c.id, zone: 'house', x: c.x, z: c.z, r: 1.8, hold: .7, label: () => c.kind === 'cab' ? 'Dolabı boşalt' : 'Sandığı boşalt', cond: () => !S.taken[c.id], fn: () => { S.taken[c.id] = 1; vmAction('pickup', .5); AU.pickup(); AU.play('thud', .4); const g = lootTable('hc'); toast(g.length ? '+ ' + g.join(', ') : 'Boş çıktı...', 2.5); } });
   addInt({ id: 'hdoor', zone: 'house', x: 0, z: -5.4, r: 2, label: () => 'SIĞINAĞA İN', fn: () => enterBunker() });
   addInt({ id: 'hfront', zone: 'house', x: 0, z: 5.5, r: 1.6, label: () => 'Kapı kilitli. Vakit yok, sığınağa in!', fn: () => { } });
   // bunker
@@ -1498,6 +1535,7 @@ function lootTable(t) {
   if (t === 'street' || t === 'car') { add(r() < .4, i => i.food += 1, '1 yiyecek'); add(r() < .35, i => i.water += 1, '1 su'); add(r() < .3, i => i.metal += 2, '2 metal'); add(r() < .25, i => i.batt += 1, '1 pil'); add(r() < .2, i => i.ammo.p += 6, '6 mermi'); add(r() < .12, i => i.ammo.s += 4, '4 fişek'); add(r() < .15, i => i.filters += 1, 'filtre'); }
   if (t === 'police') { if (!S.inv.w.pistol) add(true, i => { i.w.pistol = 1; i.mag.pistol = 12; }, 'TABANCA'); add(true, i => i.ammo.p += 12, '12 mermi'); add(r() < .4, i => i.ammo.s += 6, '6 fişek'); add(r() < .25, i => i.ammo.r += 15, '15 tüfek mermisi'); add(r() < .2 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); }
   if (t === 'hosp') { add(r() < .8, i => i.med += 1, 'ilk yardım'); add(r() < .4, i => i.filters += 1, 'filtre'); add(r() < .3, i => i.water += 2, '2 su'); }
+  if (t === 'hc') { add(true, i => i.food += 1 + (r() * 2 | 0), 'yiyecek'); add(r() < .7, i => i.water += 1, 'su'); add(r() < .35, i => i.med += 1, 'ilk yardım'); add(r() < .3, i => i.batt += 1, 'pil'); add(r() < .25, i => i.ammo.s += 4, '4 fişek'); add(r() < .2, i => i.wood += 3, '3 odun'); }
   if (t === 'gas') { add(r() < .5, i => i.batt += 2, '2 pil'); }
   if (t === 'home') { add(r() < .3, i => i.med += 1, 'ilk yardım'); add(r() < .25, i => i.batt += 1, 'pil'); add(r() < .2 && !S.inv.mask, i => { i.mask = 1; i.filters += 1; }, 'GAZ MASKESİ'); if (!S.inv.flash) add(r() < .3, i => i.flash = 1, 'EL FENERİ'); }
   return L;
@@ -1912,10 +1950,35 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
+/* ---------- inventory ---------- */
+function invPanel() {
+  if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
+  const i = S.inv, W = (k, extra) => { const w = WEAP[k], own = i.w[k]; return `<div class="ic ${own ? '' : 'off'} ${P.w === k ? 'sel' : ''}"><b>${w.name}</b><span>${own ? (w.melee ? (k === 'axe' ? 'Ağaç keser' : 'Her zaman') : `${i.mag[k]} / ${i.ammo[w.ammo]} mermi`) : 'Yok'}</span>${own && P.w !== k ? `<button data-a="equip" data-v="${k}">Kuşan</button>` : own ? '<em>Elinde</em>' : ''}</div>`; };
+  const C = (name, n, sub, act, lab) => `<div class="ic ${n ? '' : 'off'}"><b>${name}</b><span>${typeof n === 'number' ? '×' + n : n}${sub ? ' · ' + sub : ''}</span>${act && n ? `<button data-a="iuse" data-v="${act}">${lab}</button>` : ''}</div>`;
+  panel(`<h2>Envanter <small class="dim">· ${i.cash}₺</small></h2>
+  <h3>Silahlar</h3><div class="igrid">${['fist', 'axe', 'pistol', 'shotgun', 'rifle'].map(k => W(k)).join('')}</div>
+  <h3>Hayatta kalma <small class="dim">(yiyecek ve su ekibin ortak deposu)</small></h3><div class="igrid">
+  ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
+  ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
+  ${C('El feneri', i.flash ? '%' + Math.ceil(P.batt) : 0, i.batt + ' yedek pil', i.flash ? 'flash' : null, P.flOn ? 'Kapat' : 'Aç')}
+  ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
+  <h3>Malzeme</h3><div class="igrid">${C('Odun', i.wood, 'inşa / satış')}${C('Hurda metal', i.metal, 'inşa / satış')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
+  <h3>Gizli belgeler ${i.notes.length}/3</h3><div class="igrid">${[1, 2, 3].map(n => i.notes.includes(n) ? `<div class="ic"><b>${NOTES[n].t}</b><button data-a="rnote" data-v="${n}">Oku</button></div>` : `<div class="ic off"><b>???</b><span>Bulunmadı</span></div>`).join('')}</div>
+  <div class="row"><button data-a="close">Kapat (I)</button></div>`, 'invp');
+}
+function invUse(k) {
+  const i = S.inv;
+  if (k === 'eat' && i.food > 0) { if (P.hp >= 100) { toast('Karnın tok, canın dolu.', 2); return; } i.food--; P.hp = Math.min(100, P.hp + 15); AU.pickup(); vmAction('heal', .9); toast('Bir konserve yedin: +15 can', 2); }
+  else if (k === 'drink' && i.water > 0) { i.water--; P.st = 100; P.hp = Math.min(100, P.hp + 5); AU.pickup(); toast('Su içtin: kondisyon doldu', 2); }
+  else if (k === 'med') useMed();
+  else if (k === 'mask') toggleMask();
+  else if (k === 'flash') toggleFlash();
+  invPanel();
+}
 /* ---------- in-game settings ---------- */
 const OPTS = {
   preset: { n: 'Hazır ayar', vals: [0, 1, 2, 3], lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
@@ -1933,7 +1996,8 @@ const OPTS = {
 const SLIDERS = {
   fov: { n: 'Görüş açısı', min: 60, max: 95, step: 1, lab: v => Math.round(v) + '°' },
   sens: { n: 'Bakış hassasiyeti', min: .3, max: 2.5, step: .05, lab: v => (+v).toFixed(2) },
-  vol: { n: 'Ses seviyesi', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) }
+  vol: { n: 'Ses seviyesi', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) },
+  mus: { n: 'Müzik', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) }
 };
 let setFrom = null;
 function settingsPanel(from) {
@@ -1942,7 +2006,7 @@ function settingsPanel(from) {
   const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
   <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
-  <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
+  <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
   <div class="row"><button data-a="setBack">${setFrom === 'pause' ? 'Geri' : 'Tamam'}</button></div>`, 'setp');
 }
@@ -1964,7 +2028,7 @@ function pauseMenu() {
 }
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>
-  <p><b>E</b> (basılı) etkileşim · <b>F</b> el feneri · <b>R</b> şarjör · <b>1-4</b> silahlar · <b>H</b> ilk yardım · <b>G</b> gaz maskesi</p>
+  <p><b>I</b> envanter · <b>E</b> (basılı) etkileşim · <b>F</b> el feneri · <b>R</b> şarjör · <b>1-4</b> silahlar · <b>H</b> ilk yardım · <b>G</b> gaz maskesi</p>
   <p><b>B</b> inşa modu (<b>Z/X</b> parça, <b>R</b> döndür, <b>tık</b> yerleştir) · <b>Q</b> ekip: takip/bekle · <b>V</b> bağır (yem) · <b>M</b> harita · <b>Esc</b> duraklat</p>
   <p class="dim">Mutantlar KÖR. Işık seni ele vermez, SES verir. Mikrofonu açarsan kendi sesin de duyulur.</p></div>`;
 }
@@ -2021,7 +2085,7 @@ function hearM(m, x, z, src, strong) {
     if (m.type === 'screamer' && (!m.screamed || T - m.screamed > 12)) { m.screamed = T; AU.screech(s[0] * 1.3, s[1]); setTimeout(() => noise(m.x, m.z, 45, null, true), 350); }
     else if (m.type === 'boss') AU.roar(.5 + s[0] * .5);
     else if (m.state === 'chase' && s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); m.voice = rr(.8, 1.6); }
-    else AU.growl(s[0] * .9, s[1], m.type === 'crawler' ? 1.5 : 1);
+    else if (R() < .35) AU.moan(s[0], s[1]); else AU.growl(s[0] * .9, s[1], m.type === 'crawler' ? 1.3 : 1);
   }
 }
 
@@ -2103,7 +2167,7 @@ function fire(W) {
     }
     return;
   }
-  if (S.inv.mag[P.w] <= 0) { AU.click(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
+  if (S.inv.mag[P.w] <= 0) { AU.dry(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
   S.inv.mag[P.w]--; P.cd = W.rate; P.recoil = 1; P.muzzle = .06;
   P.pitch = clamp(P.pitch + W.kick, -1.4, 1.4); P.yaw += rr(-1, 1) * W.kick * .35;
   if (W.ammo !== 's') ejectShell(W.ammo);
@@ -2151,7 +2215,7 @@ function shootRay(ox, oy, oz, dx, dy, dz, dmg, range, shooter, tracer) {
 let CHIT_SHOT = null;
 function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
   if (!m.alive) return;
-  m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
+  m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); if (R() < .55) AU.mhit(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
   m.hp -= dmg; m.stun = .2;
   blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6));
@@ -2208,7 +2272,7 @@ function updateChase(dt) {
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
   if (!isClient()) spawnDrop(m);
-  const s = spat(m.x, m.z); AU.screech(s[0] * .7, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
+  const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
     S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
     blocBig('ANA ÖLDÜ'); NET.dirty = true;
@@ -2219,7 +2283,7 @@ function killMon(m) {
 function reload() {
   const W = WEAP[P.w]; if (W.melee || P.rel > 0) return;
   if (S.inv.mag[P.w] >= W.mag || S.inv.ammo[W.ammo] <= 0) return;
-  P.rel = W.rel; AU.click(); setTimeout(() => AU.click(), W.rel * 500); noise(P.x, P.z, 3, P);
+  P.rel = W.rel; AU.reload(); setTimeout(() => AU.click(), W.rel * 500); noise(P.x, P.z, 3, P);
 }
 function finishReload() { const W = WEAP[P.w]; if (W.melee) return; const n = Math.min(W.mag - S.inv.mag[P.w], S.inv.ammo[W.ammo]); S.inv.mag[P.w] += n; S.inv.ammo[W.ammo] -= n; AU.click(); }
 function chopTree(t) {
@@ -2539,16 +2603,18 @@ function director(dt) {
   if (isClient() || S.phase !== 'day') return;
   const H = humansOut(); if (!H.length) return;
   const C0 = pick(H);
-  S.spawnT = (S.spawnT || 0) - dt; if (S.spawnT > 0) return; S.spawnT = 1.4;
+  S.spawnT = (S.spawnT || 0) - dt; if (S.spawnT > 0) return; S.spawnT = .8;
   const night = dayK() < .5;
-  let target = Math.min(Q().mon, Math.round(2 + (S.day - 5) * .9 + (night ? 4 : 0)));
+  let target = Math.min(Q().mon, Math.round(6 + Math.max(0, S.day - 5) * 1.3 + (night ? 7 : 0)));
   target = Math.round(target * (1 + (H.length - 1) * .35));
-  if (Math.hypot(C0.x, C0.z) < 25 && !night) target = Math.min(target, 2);
+  if (Math.hypot(C0.x, C0.z) < 20 && !night && S.day < 7) target = Math.min(target, 4);
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
-  const a = R() * TAU, d = rr(36, 62), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
-  if (nearestHumanDist(x, z) < 30) return;
+  const a = R() * TAU, d = rr(26, 52), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
+  if (nearestHumanDist(x, z) < 22) return;
   if (x < -245 || x > 325 || z < -245 || z > 325) return;
-  const r = R(); spawnMon(S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer', x, z);
+  const r = R(), ty = S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
+  spawnMon(ty, x, z);
+  if (ty !== 'brute' && R() < .35) for (let k = 0; k < 1 + (R() * 3 | 0); k++) { const m = spawnMon(R() < .6 ? 'stalker' : 'crawler', x + rr(-4, 4), z + rr(-4, 4)); if (m) m.state = 'idle'; }
   // rare scripted scare
   S.scareT = (S.scareT == null ? rr(90, 200) : S.scareT) - 1.4;
   if (S.scareT <= 0 && !P.car && C0 === P) {
@@ -2693,6 +2759,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c === 'Escape') { if (S.ui === 'map') toggleMap(); else if (S.ui) { if (!$('panel').querySelector('.end')) closePanel(); } else pauseMenu(); return; }
   if (c === 'KeyM') { toggleMap(); return; }
+  if (c === 'KeyI' || c === 'Tab') { e.preventDefault(); if (S.ui === 'panel' && $('panel').classList.contains('invp')) closePanel(); else if (!S.ui) invPanel(); return; }
   if (!gameActive()) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(c)) e.preventDefault();
   INP.k[c] = true;
@@ -2761,7 +2828,7 @@ function tbtn(k, down, el) {
   if (k === 'fire') { INP.fire = down; if (down) INP.firePressed = true; return; }
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
@@ -2804,6 +2871,8 @@ document.addEventListener('click', e => {
 let last = 0; const FPS = { n: 0, t: 0, v: 0 };
 function update(dt) {
   updateSubs(dt);
+  AU.music(S.phase === 'menu' ? 'menu' : S.phase === 'scramble' ? 'scramble' : S.phase === 'intro' || S.phase === 'blast' || S.phase === 'dead' ? null : S.phase === 'ending' ? 'safe' : S.phase === 'siege' ? 'boss' : P.zone !== 'out' ? (P.zone === 'house' ? null : 'safe') : BOSS && BOSS.alive && Math.hypot(BOSS.x - P.x, BOSS.z - P.z) < 90 ? 'boss' : chaseOn ? 'chase' : dayK() < .45 ? 'amb' : 'explore');
+  AU.musicTick(Math.min(.1, dt));
   if (S.phase === 'menu') { T += dt; return; }
   if (S.ui) return;
   T += dt;
@@ -2931,6 +3000,7 @@ function buildSceneStatics() {
   for (const d of Object.values(DOORS)) { d.userData.base = d.userData.base || 0; d.userData.open = 0; d.userData.t = 0; }
   // house pickups (bigger + glowing so they are easy to spot)
   for (const p of PROPS) { const mat = worldMat({ rough: .5, det: .3, glow: true }); const m = new THREE.Mesh(MESH[ITEMS[p.k].mesh], mat); m.position.set(p.x, p.y, p.z); m.rotation.y = p.rot; m.scale.setScalar(1.45); m.castShadow = true; G.house.add(m); p.mesh = m; }
+  for (const c of HOUSE_CH) { c.mesh = add(G.house, MESH[c.kind], worldMat({ rough: .6, det: .5, glow: true })); c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.rot; }
   // town props
   for (const t of TREES) { t.mesh = add(G.town, MESH.trees[t.v]); t.mesh.position.set(t.x, 0, t.z); t.mesh.rotation.y = t.x * 3; t.stump = add(G.town, MESH.stump); t.stump.position.set(t.x, 0, t.z); t.stump.visible = false; }
   for (const s of SCRAPS) { s.mesh = add(G.town, MESH.scrap[s.v], MATS.metal); s.mesh.position.set(s.x, 0, s.z); s.mesh.rotation.y = s.z; }
@@ -3239,6 +3309,7 @@ function render() {
   if (zone === 'out') {
     for (const t of TREES) { const cut = !!S.cut[t.id]; t.mesh.visible = !cut; t.stump.visible = cut; if (!cut && t.shakeT > 0) { t.shakeT -= DT; t.mesh.rotation.z = Math.sin(T * 40) * .03 * t.shakeT; } }
     for (const s of SCRAPS) { const left = S.scrap[s.id] == null ? s.left : S.scrap[s.id]; s.mesh.visible = left > 0; s.mesh.scale.setScalar(.5 + left * .15); }
+    for (const c of HOUSE_CH) if (c.mesh) { const done = !!S.taken[c.id]; if (done && c.mesh.material !== MATS.looted) c.mesh.material = MATS.looted; else if (!done) c.mesh.material.userData.glow.value = PROMPT && PROMPT.id === c.id ? .5 : .12 + .1 * Math.sin(T * 3); }
     for (const L of LOOTS) { if (!L.mesh) continue; const done = !!S.looted[L.id]; if (L.kind === 'note') { L.mesh.visible = !done; } else if (done && L.mesh.material !== MATS.looted) L.mesh.material = MATS.looted; if (!done && L.mesh.material.userData.glow) L.mesh.material.userData.glow.value = PROMPT && PROMPT.id === L.id ? .5 : (L.kind === 'note' ? .4 + .3 * Math.sin(T * 4) : 0); }
     for (const st of STRUCTS) { const m = structMesh(st); m.userData.used = T; m.material = st.hp < st.maxhp * .5 ? MATS.burnt : MATS.prop; }
     for (const [st, m] of SMESH) if (m.userData.used !== T) { G.town.remove(m); SMESH.delete(st); }
@@ -3466,7 +3537,7 @@ function onHostMsg(m) {
       const prevState = x.state, prevAlive = x.alive;
       x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
-      if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.screech(s[0] * .7, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
+      if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.die(s[0] * 1.1, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
     }
     MONS = next;

@@ -14,7 +14,39 @@ const AU = {
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); let b = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = (b + .02 * w) / 1.02; d[i] = w * .5 + b * 3; } this.nb = nb;
     this.on = true;
-    this.bakeAll();
+    this.bakeAll().then(() => this.loadFiles());
+  },
+  // ---------- real recorded sounds (CC0, see README credits) ----------
+  // name: [files, keepSynth]  — recorded takes replace (or join) the synthesized ones
+  FILES: {
+    growl: [['groan0', 'groan1', 'groan2', 'groan3', 'groan4', 'growl0', 'growl1', 'growl2', 'growl3']],
+    scream: [['scream0', 'alert0', 'alert1', 'alert2', 'scream0'], 1], screech: [['alert0', 'alert1', 'alert2', 'scream0'], 1],
+    snarl: [['attack0', 'attack1', 'growl1', 'growl3']], mhit: [['mhit0', 'mhit1', 'mhit2']], die: [['zdie0', 'zdie1', 'edie0', 'edie1', 'edie2']],
+    hurt: [['hurt0', 'hurt1']], heart: [['heart0']], shotP: [['shotP']], shotR: [['shotR']], shotS: [['shotS']],
+    step: [['step0', 'step1', 'step2']], door: [['door0']], bang: [['slam0']], dry: [['dry0']], reload: [['rel0', 'rel1']], melee: [['melee0', 'melee1']], moans: [['moans']]
+  },
+  async loadFiles() {
+    const base = './assets/sfx/', cache = {};
+    const get = n => cache[n] || (cache[n] = fetch(base + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no))).catch(() => null));
+    for (const [name, [files, keep]] of Object.entries(this.FILES)) {
+      const bufs = (await Promise.all(files.map(get))).filter(Boolean); if (!bufs.length) continue;
+      const old = this.buf[name]; this.buf[name] = keep && old ? bufs.concat(Array.isArray(old) ? old : [old]) : bufs;
+    }
+    this.real = true;
+  },
+  // ---------- music (streamed, so long tracks cost no memory) ----------
+  MUS: { menu: ['m_menu', .5], explore: ['m_explore', .3], amb: ['m_amb', .45], chase: ['m_chase', .62], boss: ['m_boss', .6], safe: ['m_safe', .26], scramble: ['m_chase', .55] },
+  mus: {}, musWant: null,
+  music(k) { this.musWant = k; },
+  musicTick(dt) {
+    if (!this.on) return; const vol = (SET.mus != null ? SET.mus : .8) * (SET.vol != null ? SET.vol : .9);
+    const want = this.musWant && this.MUS[this.musWant] ? this.MUS[this.musWant][0] : null;
+    if (want && !this.mus[want]) { const a = new Audio('./assets/sfx/' + want + '.ogg'); a.loop = true; a.preload = 'auto'; a.volume = 0; this.mus[want] = { a, v: 0 }; }
+    for (const [f, m] of Object.entries(this.mus)) {
+      const tgt = f === want ? this.MUS[this.musWant][1] * vol : 0;
+      m.v += (tgt - m.v) * Math.min(1, dt * (tgt > m.v ? .8 : 1.6)); if (Math.abs(m.v - tgt) < .003) m.v = tgt;
+      try { m.a.volume = clamp(m.v, 0, 1); if (m.v > .001 && m.a.paused) m.a.play().catch(() => { }); else if (m.v <= .001 && !m.a.paused) m.a.pause(); } catch (e) { }
+    }
   },
   // ---------- playback ----------
   play(name, vol, pan, rate, delay) {
@@ -178,13 +210,13 @@ const AU = {
   shot(kind, vol, pan) { this.play(kind === 'p' ? 'shotP' : kind === 's' ? 'shotS' : 'shotR', .95 * (vol == null ? 1 : vol), pan); },
   click() { this.play('click', .5); }, swing() { this.play('swing', .6); }, chop() { this.play('chop', .8); }, metal() { this.play('metal', .5); },
   tink(v, p) { this.play('tink', .25 * (v == null ? 1 : v), p, 1 + Math.random() * .2); }, pickup() { this.play('pickup', .7); }, ui() { this.play('ui', .4); },
-  hurt() { this.play('hurt', .7); }, heart(v) { this.play('heart', .9 * v); }, geiger(v) { this.play('geiger', .5 * v, (Math.random() - .5) * .3); },
+  hurt() { this.play('hurt', .8); }, die(v, pan) { this.play('die', .95 * v, pan); }, mhit(v, pan) { this.play('mhit', .7 * v, pan); }, dry() { this.play(this.buf.dry ? 'dry' : 'click', .6); }, reload() { this.play('reload', .55); }, moan(v, pan) { const b = this.buf.moans; if (!b || !this.on || this.active > 24) return; const c = this.ctx, s = c.createBufferSource(); s.buffer = b[0]; s.playbackRate.value = .85 + Math.random() * .25; const g = c.createGain(), t = c.currentTime, d = 2.5 + Math.random() * 2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.min(1.2, .8 * v), t + .3); g.gain.setValueAtTime(Math.min(1.2, .8 * v), t + d - .4); g.gain.linearRampToValueAtTime(0, t + d); s.connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); g.connect(p); p.connect(this.master); } else g.connect(this.master); this.active++; s.onended = () => { this.active--; }; s.start(t, Math.random() * (b[0].duration - d - .2), d); }, heart(v) { this.play('heart', .9 * v); }, geiger(v) { this.play('geiger', .5 * v, (Math.random() - .5) * .3); },
   boom() { this.play('boom', 1.3, 0, 1); }, bang(v) { this.play('bang', .9 * (v == null ? 1 : v)); }, thud(v, p) { this.play('thud', .8 * v, p); }, splat(v, p) { this.play('splat', .7 * v, p); }, door() { this.play('door', .8); },
   screech(v, pan) { this.play('screech', .75 * v, pan); }, growl(v, pan, p) { this.play('growl', .8 * v, pan, (p || 1) * (.95 + Math.random() * .1)); },
   clicks(v, pan) { this.play('clicks', .8 * v, pan); },
   scream(v, pan) { this.play(Math.random() < .35 ? 'shriek' : 'scream', 1.05 * v, pan); }, snarl(v, pan) { this.play('snarl', .9 * v, pan); }, pant(v) { this.play('pant', .45 * v); },
   distant() { this.play('distant', .55, (Math.random() - .5) * 1.6); }, stinger() { this.play('stinger', 1, 0, 1); },
-  chase(on) { if (!this.ready) return; if (!this.chaseL) this.chaseL = this.loopBuf('chaseLoop', 0); if (this.chaseL) this.chaseL.g.gain.setTargetAtTime(on ? .55 : 0, this.ctx.currentTime, on ? .3 : 1.4); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
+  chase(on) { if (!this.ready) return; if (!this.chaseL) this.chaseL = this.loopBuf('chaseLoop', 0); if (this.chaseL) this.chaseL.g.gain.setTargetAtTime(on ? (this.real ? .22 : .55) : 0, this.ctx.currentTime, on ? .3 : 1.4); }, roar(v) { this.play('roar', 1.1 * v, 0, .95 + Math.random() * .1); }, whisper(v) { this.play('whisper', .5 * v, Math.random() - .5); }, scratch(v) { this.play('scratch', .8 * v, -.2); },
   siren(dur) {
     if (!this.on) return; const c = this.ctx, t = c.currentTime;
     for (const [det, pan] of [[0, -.4], [6, .4]]) {

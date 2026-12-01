@@ -1,13 +1,13 @@
 /* ================= SETTINGS ================= */
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
-const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vol: .9 };
+const SET = { q: IS_TOUCH ? 1 : 2, team: 4, voice: true, mic: false, sens: 1, vol: .9, mus: .8 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('sn_set') || '{}')); } catch (e) { }
 const saveSet = () => { try { localStorage.setItem('sn_set', JSON.stringify(SET)); } catch (e) { } };
 const QUALS = [
-  { name: 'Düşük', scale: .7, mon: 7, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
-  { name: 'Orta', scale: .85, mon: 10, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Yüksek', scale: 1, mon: 14, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
-  { name: 'Ultra', scale: 1, mon: 18, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
+  { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0 },
+  { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0 },
+  { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0 },
+  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4 }];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
 const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr'];
 function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
@@ -73,6 +73,8 @@ const HOUSE_ITEMS = [
   ['shells', -2.1, .78, -5.5], ['flash', -2.6, .78, -5.45], ['radio', -3.6, 1.42, 5.68], ['mask', 13.55, 1.32, -4.5], ['batt', 13.55, .82, -3.5],
   ['axe', 13.4, .97, 1.5], ['crate', 10, .72, -5.5], ['jug', 9.2, .72, -5.4], ['cards', -5.1, .45, 2.9], ['bottle', -7.6, .62, 2.3]
 ];
+// chests/cupboards to empty during the 60-second scramble
+const HOUSE_CH = [{ id: 'hc0', x: -7.1, z: 4.6, kind: 'crate', rot: .2 }, { id: 'hc1', x: -7.2, z: -4.4, kind: 'crate', rot: -.3 }, { id: 'hc2', x: 9.4, z: 4.2, kind: 'crate', rot: 0 }, { id: 'hc3', x: 12.9, z: -1.6, kind: 'cab', rot: -Math.PI / 2 }, { id: 'hc4', x: 1.4, z: -4.9, kind: 'cab', rot: 0 }];
 const BROAD = {
   3: { who: 'Afet ve Acil Durum Yayını', l: ['Bu bir acil durum yayınıdır.', 'Şehrimize nükleer saldırı gerçekleştirilmiştir.', 'Sığınaklarınızdan en az kırk sekiz saat çıkmayın.', 'Suyunuzu ve yiyeceğinizi paylaştırın. Yardım yolda.'] },
   4: { who: 'Parazit', l: ['...cızzzt...', '...kuzey bölgesi... temas yok...', '...cızzzzzt...'], stat: 1 },
@@ -159,6 +161,7 @@ function setupInts() {
     id: p.id, zone: 'house', x: p.x, y: p.y, z: p.z, r: 1.7, hold: .35, label: () => ITEMS[p.k].name + ' al',
     cond: () => !S.taken[p.id], fn: () => { vmAction('pickup', .45); takeProp(p, true); }
   });
+  for (const c of HOUSE_CH) addInt({ id: c.id, zone: 'house', x: c.x, z: c.z, r: 1.8, hold: .7, label: () => c.kind === 'cab' ? 'Dolabı boşalt' : 'Sandığı boşalt', cond: () => !S.taken[c.id], fn: () => { S.taken[c.id] = 1; vmAction('pickup', .5); AU.pickup(); AU.play('thud', .4); const g = lootTable('hc'); toast(g.length ? '+ ' + g.join(', ') : 'Boş çıktı...', 2.5); } });
   addInt({ id: 'hdoor', zone: 'house', x: 0, z: -5.4, r: 2, label: () => 'SIĞINAĞA İN', fn: () => enterBunker() });
   addInt({ id: 'hfront', zone: 'house', x: 0, z: 5.5, r: 1.6, label: () => 'Kapı kilitli. Vakit yok, sığınağa in!', fn: () => { } });
   // bunker
@@ -205,6 +208,7 @@ function lootTable(t) {
   if (t === 'street' || t === 'car') { add(r() < .4, i => i.food += 1, '1 yiyecek'); add(r() < .35, i => i.water += 1, '1 su'); add(r() < .3, i => i.metal += 2, '2 metal'); add(r() < .25, i => i.batt += 1, '1 pil'); add(r() < .2, i => i.ammo.p += 6, '6 mermi'); add(r() < .12, i => i.ammo.s += 4, '4 fişek'); add(r() < .15, i => i.filters += 1, 'filtre'); }
   if (t === 'police') { if (!S.inv.w.pistol) add(true, i => { i.w.pistol = 1; i.mag.pistol = 12; }, 'TABANCA'); add(true, i => i.ammo.p += 12, '12 mermi'); add(r() < .4, i => i.ammo.s += 6, '6 fişek'); add(r() < .25, i => i.ammo.r += 15, '15 tüfek mermisi'); add(r() < .2 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); }
   if (t === 'hosp') { add(r() < .8, i => i.med += 1, 'ilk yardım'); add(r() < .4, i => i.filters += 1, 'filtre'); add(r() < .3, i => i.water += 2, '2 su'); }
+  if (t === 'hc') { add(true, i => i.food += 1 + (r() * 2 | 0), 'yiyecek'); add(r() < .7, i => i.water += 1, 'su'); add(r() < .35, i => i.med += 1, 'ilk yardım'); add(r() < .3, i => i.batt += 1, 'pil'); add(r() < .25, i => i.ammo.s += 4, '4 fişek'); add(r() < .2, i => i.wood += 3, '3 odun'); }
   if (t === 'gas') { add(r() < .5, i => i.batt += 2, '2 pil'); }
   if (t === 'home') { add(r() < .3, i => i.med += 1, 'ilk yardım'); add(r() < .25, i => i.batt += 1, 'pil'); add(r() < .2 && !S.inv.mask, i => { i.mask = 1; i.filters += 1; }, 'GAZ MASKESİ'); if (!S.inv.flash) add(r() < .3, i => i.flash = 1, 'EL FENERİ'); }
   return L;
@@ -619,10 +623,35 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
+/* ---------- inventory ---------- */
+function invPanel() {
+  if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
+  const i = S.inv, W = (k, extra) => { const w = WEAP[k], own = i.w[k]; return `<div class="ic ${own ? '' : 'off'} ${P.w === k ? 'sel' : ''}"><b>${w.name}</b><span>${own ? (w.melee ? (k === 'axe' ? 'Ağaç keser' : 'Her zaman') : `${i.mag[k]} / ${i.ammo[w.ammo]} mermi`) : 'Yok'}</span>${own && P.w !== k ? `<button data-a="equip" data-v="${k}">Kuşan</button>` : own ? '<em>Elinde</em>' : ''}</div>`; };
+  const C = (name, n, sub, act, lab) => `<div class="ic ${n ? '' : 'off'}"><b>${name}</b><span>${typeof n === 'number' ? '×' + n : n}${sub ? ' · ' + sub : ''}</span>${act && n ? `<button data-a="iuse" data-v="${act}">${lab}</button>` : ''}</div>`;
+  panel(`<h2>Envanter <small class="dim">· ${i.cash}₺</small></h2>
+  <h3>Silahlar</h3><div class="igrid">${['fist', 'axe', 'pistol', 'shotgun', 'rifle'].map(k => W(k)).join('')}</div>
+  <h3>Hayatta kalma <small class="dim">(yiyecek ve su ekibin ortak deposu)</small></h3><div class="igrid">
+  ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
+  ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
+  ${C('El feneri', i.flash ? '%' + Math.ceil(P.batt) : 0, i.batt + ' yedek pil', i.flash ? 'flash' : null, P.flOn ? 'Kapat' : 'Aç')}
+  ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
+  <h3>Malzeme</h3><div class="igrid">${C('Odun', i.wood, 'inşa / satış')}${C('Hurda metal', i.metal, 'inşa / satış')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
+  <h3>Gizli belgeler ${i.notes.length}/3</h3><div class="igrid">${[1, 2, 3].map(n => i.notes.includes(n) ? `<div class="ic"><b>${NOTES[n].t}</b><button data-a="rnote" data-v="${n}">Oku</button></div>` : `<div class="ic off"><b>???</b><span>Bulunmadı</span></div>`).join('')}</div>
+  <div class="row"><button data-a="close">Kapat (I)</button></div>`, 'invp');
+}
+function invUse(k) {
+  const i = S.inv;
+  if (k === 'eat' && i.food > 0) { if (P.hp >= 100) { toast('Karnın tok, canın dolu.', 2); return; } i.food--; P.hp = Math.min(100, P.hp + 15); AU.pickup(); vmAction('heal', .9); toast('Bir konserve yedin: +15 can', 2); }
+  else if (k === 'drink' && i.water > 0) { i.water--; P.st = 100; P.hp = Math.min(100, P.hp + 5); AU.pickup(); toast('Su içtin: kondisyon doldu', 2); }
+  else if (k === 'med') useMed();
+  else if (k === 'mask') toggleMask();
+  else if (k === 'flash') toggleFlash();
+  invPanel();
+}
 /* ---------- in-game settings ---------- */
 const OPTS = {
   preset: { n: 'Hazır ayar', vals: [0, 1, 2, 3], lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
@@ -640,7 +669,8 @@ const OPTS = {
 const SLIDERS = {
   fov: { n: 'Görüş açısı', min: 60, max: 95, step: 1, lab: v => Math.round(v) + '°' },
   sens: { n: 'Bakış hassasiyeti', min: .3, max: 2.5, step: .05, lab: v => (+v).toFixed(2) },
-  vol: { n: 'Ses seviyesi', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) }
+  vol: { n: 'Ses seviyesi', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) },
+  mus: { n: 'Müzik', min: 0, max: 1, step: .05, lab: v => '%' + Math.round(v * 100) }
 };
 let setFrom = null;
 function settingsPanel(from) {
@@ -649,7 +679,7 @@ function settingsPanel(from) {
   const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
   <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
-  <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
+  <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
   <div class="row"><button data-a="setBack">${setFrom === 'pause' ? 'Geri' : 'Tamam'}</button></div>`, 'setp');
 }
@@ -671,7 +701,7 @@ function pauseMenu() {
 }
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>
-  <p><b>E</b> (basılı) etkileşim · <b>F</b> el feneri · <b>R</b> şarjör · <b>1-4</b> silahlar · <b>H</b> ilk yardım · <b>G</b> gaz maskesi</p>
+  <p><b>I</b> envanter · <b>E</b> (basılı) etkileşim · <b>F</b> el feneri · <b>R</b> şarjör · <b>1-4</b> silahlar · <b>H</b> ilk yardım · <b>G</b> gaz maskesi</p>
   <p><b>B</b> inşa modu (<b>Z/X</b> parça, <b>R</b> döndür, <b>tık</b> yerleştir) · <b>Q</b> ekip: takip/bekle · <b>V</b> bağır (yem) · <b>M</b> harita · <b>Esc</b> duraklat</p>
   <p class="dim">Mutantlar KÖR. Işık seni ele vermez, SES verir. Mikrofonu açarsan kendi sesin de duyulur.</p></div>`;
 }
