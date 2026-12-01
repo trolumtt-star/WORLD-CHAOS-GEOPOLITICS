@@ -37,9 +37,9 @@ await B.click('[data-m=mp]'); await sleep(4000);
 const list = await B.ev("return JSON.stringify(d.NET.rooms)"); log('list', list);
 check(/Test Sığınağı/.test(list) && /"locked":true/.test(list) && /"live":true/.test(list), 'B sees the live locked room');
 await B.ev(`d.NET.needPass='${code}'; d.mpPanel()`); await sleep(500);
-await B.fill('#rp_' + code, 'yanlis'); await B.click(`[data-a=mpjoinc][data-v=${code}]`); await sleep(2500);
+await B.fill('#rp_' + code, 'yanlis'); await B.click(`[data-a=mpjoinc][data-v="${code}"]`); await sleep(2500);
 check(!(await B.ev('return d.NET.code')) && /yanlış/i.test(await B.ev('return d.NET.status')), 'wrong password refused');
-await B.fill('#rp_' + code, 'gizli1'); await B.click(`[data-a=mpjoinc][data-v=${code}]`);
+await B.fill('#rp_' + code, 'gizli1'); await B.click(`[data-a=mpjoinc][data-v="${code}"]`);
 check(await until(B, `d.NET.code==='${code}'`, 20000), 'right password accepted');
 check(await until(B, "d.S.phase==='day'", 60000), 'B is in the running game');
 // fresh checkpoint with known cash, then everyone leaves → the room sleeps
@@ -53,7 +53,7 @@ check(/Test Sığınağı/.test(list2) && /"live":false/.test(list2), 'room is l
 // Ayse (owner, returning) wakes it up without typing the password and continues from day 2 with 777₺
 const A2 = await open('Ayse', 'pAyse');
 await A2.click('[data-m=mp]'); await sleep(4000);
-await A2.click(`[data-a=mpjoinc][data-v=${code}]`);
+await A2.click(`[data-a=mpjoinc][data-v="${code}"]`);
 check(await until(A2, "d.S.phase==='day' && d.NET.host", 60000), 'owner woke the sleeping world as host');
 check((await A2.ev('return d.S.day')) === dayA && (await A2.ev('return d.S.inv.cash')) === 777, 'world resumed from save (day ' + (await A2.ev('return d.S.day')) + ', cash ' + (await A2.ev('return d.S.inv.cash')) + ')');
 // owner can't delete while inside; after leaving, deletes it
