@@ -26,6 +26,7 @@ const lobby = new Lobby(io);
 // Sıfır Noktası (ayrı oyun): /sifir-noktasi/ sayfası + "/sn" oda sistemi
 const sifir = attachSifir(io);
 app.get(['/sifir', '/sifir-noktasi'], (_req, res) => res.redirect('/sifir-noktasi/'));
+app.get('/indir', (_req, res) => res.redirect('/indir/'));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, rooms: lobby.list() }));
 
