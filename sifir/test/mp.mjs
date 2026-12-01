@@ -50,8 +50,8 @@ for (const p of [H, ...C]) await p.ev("document.getElementById('panel').hidden=t
 // go outside
 await H.ev("d.S.day=12; d.S.clock=12;");
 await sleep(1500);
-for (const [i, p] of [H, ...C].entries()) { await p.ev("d.bunkerDoor()"); }
-await sleep(4000);
+for (const p of [H, ...C]) await p.ev("document.getElementById('panel').hidden=true; d.S.ui=null; d.bunkerDoor()");
+for (const p of [H, ...C]) { if (!(await until(p, "d.P.zone==='out'", 40000))) { await p.ev("d.S.ui=null; d.bunkerDoor()"); await until(p, "d.P.zone==='out'", 40000); } }
 for (const [i, p] of [H, ...C].entries()) await p.ev(`d.P.x=${40 + i * 2}; d.P.z=22; d.P.yaw=Math.PI/2; d.P.hp=100;`);
 await H.ev("d.MONS().length=0; d.S.spawnT=1e9;");
 await sleep(2500);
