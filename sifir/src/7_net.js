@@ -142,7 +142,7 @@ function hostAct(r, m) {
   else if (m.a === 'build') { placeStruct(m.type | 0, +m.x, +m.z, m.rot ? 1 : 0); NET.dirty = true; noise(m.x, m.z, 12, r); }
   else if (m.a === 'buy') { const it = SHOP[m.who] && SHOP[m.who].items[m.i]; if (it && (!it.c || it.c())) it.g(S.inv); NET.dirty = true; }
   else if (m.a === 'car') { const c = CARS[m.i]; if (c) c.driver = m.on ? r.pid : null; }
-  else if (m.a === 'sleep') toast(r.name + ' yatmak istiyor. Günü bitirmek için yatağa yat.', 4);
+  else if (m.a === 'sleep') { if (P.zmb && S.phase === 'day') { btoast(r.name + ' günü bitirdi.', 3); sleep('full'); } else toast(r.name + ' yatmak istiyor. Günü bitirmek için yatağa yat.', 4); }
   else if (m.a === 'final') toast(r.name + ' helikopterin yanında. Kararı sen ver!', 4);
   else if (m.a === 'shut' && S.phase === 'scramble' && S.count > 3) { S.count = .01; btoast(r.name + ' kapıyı kilitledi!', 3); }
 }

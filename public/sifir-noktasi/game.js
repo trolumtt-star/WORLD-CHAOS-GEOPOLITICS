@@ -1949,6 +1949,7 @@ function startDay(first) {
   for (const k of ['cloth', 'chem', 'meat', 'dirty', 'flares', 'walkie', 'nvg', 'fires']) if (S.inv[k] == null) S.inv[k] = 0;
   if (P.zmb && !S.flags.hc) { P.zmb = 0; P.zdead = 0; P.hp = 60; document.body.classList.remove('zmb'); setTimeout(() => toast('Ekip seni yakalayıp tedavi etti. Hâlâ titriyorsun ama insansın.', 6), 2500); }
   seasonDayStart(); dogSpawnHost();
+  if (P.zmb) setTimeout(() => { if (P.zmb) becomeZombie(P.zmb === 2); }, 600);
   if (!isClient() && S.flags.up_med && S.day % 3 === 0) { S.inv.med++; setTimeout(() => toast('Revir 1 ilk yardım çantası hazırladı.', 3), 3000); }
   if (P.down) { P.down = false; P.hp = Math.max(P.hp, 35); }
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
@@ -2681,6 +2682,7 @@ function teamCmd() {
   toast(hold ? 'Ekip: "Burada bekliyoruz."' : 'Ekip: "Arkandayız."', 2);
 }
 function die() {
+  if (P.zmb) return; // zombies don't die of hunger, radiation or exhaustion
   if (!P.alive) return; P.alive = false; P.deadT = 0; AU.screech(1.2, 0); $('blood').style.opacity = 1;
   if (P.car) exitCar();
   if (isMP()) { BUILD.on = false; P.alive = true; P.zdead = 3.5; P.zmb = 1; S.slowmo = 2; toast('Öldün...', 3); return; }
@@ -3035,10 +3037,11 @@ function updateSurvival(dt) {
   }
   P.radLvl = lvl * (1 - prot);
   P.rad = Math.min(100, P.rad + P.radLvl * dt * .5);
+  if (P.zmb) P.rad = 0;
   if (P.rad > 60) { P.hp -= (P.rad - 60) * .02 * dt; if (P.hp <= 0) die(); }
   S.gT = (S.gT || 0) - dt; const rate = lvl * (1 - prot * .6) * 6;
   if (S.gT <= 0 && rate > .15) { S.gT = rr(.2, 1.8) / rate; AU.geiger(Math.min(1, .35 + lvl * .15)); }
-  if (S.clock >= 29.5 && S.phase === 'day') { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
+  if (S.clock >= 29.5 && S.phase === 'day' && !P.zmb) { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
   // heartbeat
   let nd = 99; for (const m of MONS) if (m.alive && m.state === 'chase') nd = Math.min(nd, Math.hypot(m.x - P.x, m.z - P.z));
   S.hbT = (S.hbT || 0) - dt; if (nd < 14 && S.hbT <= 0) { S.hbT = .35 + nd * .04; AU.heart(clamp(1.2 - nd / 14, .2, 1)); }
@@ -4792,7 +4795,7 @@ function hostAct(r, m) {
   else if (m.a === 'build') { placeStruct(m.type | 0, +m.x, +m.z, m.rot ? 1 : 0); NET.dirty = true; noise(m.x, m.z, 12, r); }
   else if (m.a === 'buy') { const it = SHOP[m.who] && SHOP[m.who].items[m.i]; if (it && (!it.c || it.c())) it.g(S.inv); NET.dirty = true; }
   else if (m.a === 'car') { const c = CARS[m.i]; if (c) c.driver = m.on ? r.pid : null; }
-  else if (m.a === 'sleep') toast(r.name + ' yatmak istiyor. Günü bitirmek için yatağa yat.', 4);
+  else if (m.a === 'sleep') { if (P.zmb && S.phase === 'day') { btoast(r.name + ' günü bitirdi.', 3); sleep('full'); } else toast(r.name + ' yatmak istiyor. Günü bitirmek için yatağa yat.', 4); }
   else if (m.a === 'final') toast(r.name + ' helikopterin yanında. Kararı sen ver!', 4);
   else if (m.a === 'shut' && S.phase === 'scramble' && S.count > 3) { S.count = .01; btoast(r.name + ' kapıyı kilitledi!', 3); }
 }

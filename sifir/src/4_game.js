@@ -396,6 +396,7 @@ function startDay(first) {
   for (const k of ['cloth', 'chem', 'meat', 'dirty', 'flares', 'walkie', 'nvg', 'fires']) if (S.inv[k] == null) S.inv[k] = 0;
   if (P.zmb && !S.flags.hc) { P.zmb = 0; P.zdead = 0; P.hp = 60; document.body.classList.remove('zmb'); setTimeout(() => toast('Ekip seni yakalayıp tedavi etti. Hâlâ titriyorsun ama insansın.', 6), 2500); }
   seasonDayStart(); dogSpawnHost();
+  if (P.zmb) setTimeout(() => { if (P.zmb) becomeZombie(P.zmb === 2); }, 600);
   if (!isClient() && S.flags.up_med && S.day % 3 === 0) { S.inv.med++; setTimeout(() => toast('Revir 1 ilk yardım çantası hazırladı.', 3), 3000); }
   if (P.down) { P.down = false; P.hp = Math.max(P.hp, 35); }
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }

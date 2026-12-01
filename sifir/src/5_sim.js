@@ -268,6 +268,7 @@ function teamCmd() {
   toast(hold ? 'Ekip: "Burada bekliyoruz."' : 'Ekip: "Arkandayız."', 2);
 }
 function die() {
+  if (P.zmb) return; // zombies don't die of hunger, radiation or exhaustion
   if (!P.alive) return; P.alive = false; P.deadT = 0; AU.screech(1.2, 0); $('blood').style.opacity = 1;
   if (P.car) exitCar();
   if (isMP()) { BUILD.on = false; P.alive = true; P.zdead = 3.5; P.zmb = 1; S.slowmo = 2; toast('Öldün...', 3); return; }
@@ -622,10 +623,11 @@ function updateSurvival(dt) {
   }
   P.radLvl = lvl * (1 - prot);
   P.rad = Math.min(100, P.rad + P.radLvl * dt * .5);
+  if (P.zmb) P.rad = 0;
   if (P.rad > 60) { P.hp -= (P.rad - 60) * .02 * dt; if (P.hp <= 0) die(); }
   S.gT = (S.gT || 0) - dt; const rate = lvl * (1 - prot * .6) * 6;
   if (S.gT <= 0 && rate > .15) { S.gT = rr(.2, 1.8) / rate; AU.geiger(Math.min(1, .35 + lvl * .15)); }
-  if (S.clock >= 29.5 && S.phase === 'day') { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
+  if (S.clock >= 29.5 && S.phase === 'day' && !P.zmb) { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
   // heartbeat
   let nd = 99; for (const m of MONS) if (m.alive && m.state === 'chase') nd = Math.min(nd, Math.hypot(m.x - P.x, m.z - P.z));
   S.hbT = (S.hbT || 0) - dt; if (nd < 14 && S.hbT <= 0) { S.hbT = .35 + nd * .04; AU.heart(clamp(1.2 - nd / 14, .2, 1)); }
