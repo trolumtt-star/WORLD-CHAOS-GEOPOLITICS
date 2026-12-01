@@ -72,12 +72,14 @@ check(!(await C[0].ev('return d.P.down')), 'Ali revived by Veli');
 await C[0].ev("d.hurtPlayer(500)"); await sleep(800); await C[0].ev("d.P.downT=.05"); await sleep(7000); await C[0].ev('d.P.hp=170');
 check((await C[0].ev('return d.P.zmb')) === 1, 'Ali rose as a zombie');
 check(await H.ev(`return !!d.RP.get('${pids[1]}').zmb`), 'host sees Ali as zombie');
+await C[0].ev('d.P.x=36; d.P.z=22;'); await sleep(2000);
 const zhp = await C[0].ev('return d.P.hp');
 await H.ev(`const r=d.RP.get('${pids[1]}'); const ox=d.P.x, oy=1.6, oz=d.P.z; const dx=r.x-ox, dz=r.z-oz, dy=1.2-oy, l=Math.hypot(dx,dy,dz); d.shootRay(ox,oy,oz,dx/l,dy/l,dz/l,40,80,d.P,false);`); await sleep(2000);
 check((await C[0].ev('return d.P.hp')) < zhp, 'host bullet hurts zombie Ali (' + zhp + ' → ' + (await C[0].ev('return d.P.hp')) + ')');
 // zombie attacks Veli
 const vhp = await C[1].ev('return d.P.hp');
-await C[0].ev(`d.P.x=${44 + 1.2}; d.P.z=22; d.P.yaw=Math.PI/2; d.INP.firePressed=true;`); await sleep(1500);
+await C[0].ev(`d.P.x=${44 + 1.2}; d.P.z=22; d.P.yaw=Math.PI/2;`); await sleep(1500); await C[0].ev('d.INP.firePressed=true;'); await sleep(1500);
+log('claw dbg', await C[0].ev("return JSON.stringify({zmb:d.P.zmb, zd:d.P.zdead, zcd:d.P.zcd, ui:d.S.ui, x:d.P.x, rp:[...d.RP.values()].map(r=>[r.name,Math.round(r.x*10)/10,r.zone,r.alive,!!r.zmb,!!r.hd])})"), 'veli', await C[1].ev('return [d.P.hp, d.P.down, d.P.x]'));
 check((await C[1].ev('return d.P.hp')) < vhp || await C[1].ev('return d.P.down'), 'zombie Ali clawed Veli');
 // strangers sync to clients
 await C[1].ev('d.P.hp=100; d.P.down=false;');
@@ -91,7 +93,7 @@ check(!!(await H.ev('return d.S.flags.q')) && !!(await C[1].ev('return d.S.flags
 await C[1].ev("d.S.inv.flares=2; d.throwFlare()"); await sleep(1500);
 check((await H.ev('return d.FLARES.length')) >= 1, 'client flare simulated on host');
 // dog tamed by a client
-await H.ev("d.S.day=12; d.DOG=null; d.dogSpawnHost();"); await sleep(1500);
+await H.ev("d.MONS().length=0; d.S.day=12; d.S.flags.dogDead=0; d.DOG=null; d.dogSpawnHost();"); await sleep(1500); log('dog host', await H.ev('return JSON.stringify(d.DOG)'));
 await C[1].ev(`d.hostDo('dogtame', { pid: '${pids[2]}' })`); await sleep(2500);
 check((await C[1].ev('return d.DOG && d.DOG.st')) === 'follow', 'dog tamed by client and synced');
 // walkie-talkie voice (fake microphone)

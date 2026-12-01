@@ -2227,7 +2227,7 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), rulesok: () => { closePanel(); mpPanel(); }, ngopt: v => ngOpt(v), ngstart: () => { closePanel(); startNewGame(); }, sab: v => sabotage(v), vote: v => { closePanel(); if (String(v).startsWith('ai')) aiVote(+String(v).slice(2)); else hostDo('vote', { t: v }); }, trmenu: () => traitorPanel(), photo: () => photoToggle(true), phf: () => photoCycle(), phshot: () => photoCapture(), phexit: () => photoToggle(false), rules: () => { $('panel').dataset.lobby = '1'; newGamePanel(true); }, craft: v => craftDo(v), sgr: v => strangerGive(v), qacc: v => { hostDo('qacc', { i: +v }); setTimeout(questBoard, 300); }, qdrop: () => { hostDo('qdrop'); closePanel(); }, upg: v => upgradeBuy(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), rulesok: () => { closePanel(); mpPanel(); }, ngopt: v => ngOpt(v), ngstart: () => { closePanel(); startNewGame(); }, sab: v => sabotage(v), vote: v => { closePanel(); if (String(v).startsWith('ai')) aiVote(+String(v).slice(2)); else hostDo('vote', { v }); }, trmenu: () => traitorPanel(), photo: () => photoToggle(true), phf: () => photoCycle(), phshot: () => photoCapture(), phexit: () => photoToggle(false), rules: () => { $('panel').dataset.lobby = '1'; newGamePanel(true); }, craft: v => craftDo(v), sgr: v => strangerGive(v), qacc: v => { hostDo('qacc', { i: +v }); setTimeout(questBoard, 300); }, qdrop: () => { hostDo('qdrop'); closePanel(); }, upg: v => upgradeBuy(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
@@ -3099,7 +3099,7 @@ function hostAct2(a, o, pid) {
   if (a === 'pzhit') { if (o.pid === NET.pid) zmbHurt(o.d | 0); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'zhurt', d: o.d | 0 } }); return true; }
   if (a === 'tturn') { btoast((o.n || 'Biri') + ' HAİNMİŞ! Gözlerinin önünde dönüştü!', 6); return true; }
   if (a === 'sab') { sabotageHost(o.k); return true; }
-  if (a === 'vote') { voteHost(pid || NET.pid, o.t); return true; }
+  if (a === 'vote') { voteHost(pid || NET.pid, o.v); return true; }
   if (a === 'dogtame') { if (DOG) { DOG.st = 'follow'; DOG.owner = o.pid || pid || NET.pid; S.flags.dogTame = 1; S.flags.dogOwner = DOG.owner; NET.dirty = true; } return true; }
   if (a === 'cup') { const c = CARS[o.i | 0]; if (c) { c.up = (c.up || 0) | (o.b | 0); NET.dirty = true; } return true; }
   if (a === 'qacc') { questAccept(o.i | 0); return true; }
