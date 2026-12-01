@@ -791,8 +791,10 @@ const LANDMARKS = [
 function nearLandmark(x, z, pad) { for (const l of LANDMARKS) if (dist2(x, z, l.x, l.z) < (l.r + pad) ** 2) return l; return null; }
 function onRoad(x, z, pad) { for (const rz of ROADS_Z) if (Math.abs(z - rz) < 4.5 + pad) return true; for (const rx of ROADS_X) if (Math.abs(x - rx) < 4.5 + pad) return true; return false; }
 
+const BDOORS = [];
 function shell(g, x, z, w, d, h, door, c, ru) { // door side: 'n','s','e','w' ; gap 4m
   const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, gw = 2.2;
+  if (door) BDOORS.push(door === 'n' ? [x, z0, 0, -1] : door === 's' ? [x, z1, 0, 1] : door === 'w' ? [x0, z, -1, 0] : [x1, z, 1, 0]);
   const side = (s, a0, a1, b) => {
     if (door === s) { if (s === 'n' || s === 's') { wall(g, a0, b, x - gw, b, h, c, ru, .3); wall(g, x + gw, b, a1, b, h, c, ru, .3); box(g, null, x, h - .5, b, gw * 2, 1, .3, c); } else { wall(g, b, a0, b, z - gw, h, c, ru, .3); wall(g, b, z + gw, b, a1, h, c, ru, .3); box(g, null, b, h - .5, z, .3, 1, gw * 2, c); } }
     else if (s === 'n' || s === 's') wall(g, a0, b, a1, b, h, c, ru, .3); else wall(g, b, a0, b, a1, h, c, ru, .3);
@@ -853,6 +855,8 @@ function buildOutskirts(g) {
   for (let i = 0; i < 70; i++) {
     const onX = R() < .5, rd = onX ? pick(ROADS_X) : pick(ROADS_Z), side = R() < .5 ? -1 : 1, t = rr(WX0 + 30, WX1 - 30);
     const x = onX ? rd + side * 7.2 : t, z = onX ? t : rd + side * 7.2; if (nearLandmark(x, z, 6) || blocked(x, z, 1.4)) continue;
+    // keep clear of walls so a dumpster never plugs a doorway or an alley
+    { const near = []; colQuery(x - 2.8, z - 2.8, x + 2.8, z + 2.8, near); if (near.some(c => !c.dead && c.y1 > 1.3)) continue; }
     const yaw = onX ? side * Math.PI / 2 : (side > 0 ? 0 : Math.PI), rot = onX ? Math.PI / 2 : 0;
     M4.trs(TM, x, 0, z, 0, rot, 0, 1); box(g, TM, 0, .6, 0, 1.9, 1.2, 1.1, pick([C('#2f4a33'), C('#3a3f46'), C('#5a3a22')])); box(g, TM, 0, 1.24, -.05, 1.95, .08, 1.2, C('#2a2a28')); box(g, TM, -.95, .3, 0, .05, .2, .9, C('#222'));
     colAdd(x - (onX ? .55 : .95), z - (onX ? .95 : .55), x + (onX ? .55 : .95), z + (onX ? .95 : .55), 1.25);
