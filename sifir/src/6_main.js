@@ -65,10 +65,11 @@ addEventListener('keydown', e => {
     case 'KeyQ': teamCmd(); break; case 'KeyV': shout(); break;
     case 'KeyT': toggleMic(); break;
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
-    case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; break;
+    case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
+    case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
   }
 });
-addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
+addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
 addEventListener('blur', () => { INP.k = {}; INP.fire = false; INP.use = false; });
 document.addEventListener('pointerlockchange', () => { if (!locked() && !IS_TOUCH && gameActive()) setTimeout(() => { if (!locked() && gameActive()) pauseMenu(); }, 80); });
 $('gear').addEventListener('click', e => { e.stopPropagation(); AU.init(); if (S && S.ui) closePanel(); else pauseMenu(); });
@@ -120,7 +121,7 @@ function tbtn(k, down, el) {
   if (k === 'fire') { INP.fire = down; if (down) INP.firePressed = true; return; }
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'flare') { throwFlare(); return; } if (k === 'nv') { toggleNV(); return; } if (k === 'radio') { radioPTT(!RADIO.on); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
@@ -177,6 +178,7 @@ function update(dt) {
   else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 2) { S.deadT2 = 0; ending('olum'); } }
   if (P.alive && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
   interpRP(dt);
+  updateFeatures(dt);
   updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);

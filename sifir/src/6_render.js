@@ -209,6 +209,10 @@ function fillParticles(zone, cx, cy, cz) {
       const x = cx + ((a[0] - cx) % 32 + 48) % 32 - 16, z = cz + ((a[2] - cz) % 32 + 48) % 32 - 16;
       pa.set([x, cy - 4 + a[1], z], na * 3); ca.set([.75 * dk, .73 * dk, .7 * dk, .85], na * 4); sa[na++] = 3.2 * a[3];
     }
+    if (nevOn('rain')) for (let i = 0; i < 260 && na < PCAP; i++) {
+      const h = (i * 7.31) % 1, y = 12 - ((T * 14 + i * 1.37) % 12), x = cx + ((i * 13.7) % 30) - 15 + Math.sin(i) * 2, z = cz + ((i * 29.3) % 30) - 15;
+      pa.set([x, cy - 4 + y, z], na * 3); ca.set([.45, .7, .4, .55], na * 4); sa[na++] = 2.2 + h;
+    }
   }
   for (const [pts, n] of [[PTS_A, na], [PTS_B, nb]]) { const g = pts.geometry; g.setDrawRange(0, n); g.attributes.position.needsUpdate = g.attributes.pcol.needsUpdate = g.attributes.size.needsUpdate = true; }
 }
@@ -282,6 +286,11 @@ function computeEnv(zone, clock) {
     const a = (h - 6) / 13 * Math.PI; sd = [-Math.cos(a) * .7, -Math.max(.3, Math.sin(a)), -.5];
     if (S.phase !== 'menu') { const rd = Math.hypot(P.x - 200, P.z - 60); if (rd < 70) { const t = 1 - rd / 70; fogC = mix3(fogC, [.22, .36, .16], t * .6); fog *= 1 + t * .4; } }
   }
+  if (zone === 'out' && nevOn('fog')) { fog *= 2.6; fogC = mix3(fogC, [.12, .13, .12], .5); }
+  if (nevOn('blackout') && zone === 'bunker') { hemiI *= .25; exp *= .7; }
+  if (nevOn('rain') && zone === 'out') { fogC = mix3(fogC, [.08, .12, .07], .5); fog *= 1.4; }
+  // night vision / infrared camera: amplify whatever ambient light there is
+  if ((P.nv || S.cctv) && S.phase !== 'menu') { const amp = 1 - Math.min(1, hemiI / .85); sky = mix3(sky, [.85, .85, .85], amp); gnd = mix3(gnd, [.38, .38, .38], amp); hemiI = Math.max(hemiI, 1.05); fogC = mix3(fogC, [.1, .11, .1], amp); fog *= .6; exp = Math.max(exp, S.cctv ? 2.8 : 1.6); }
   if (S.flicker > 0 && (zone === 'house' || zone === 'bunker')) { S.flicker -= DT; if (R() < .25) { hemiI *= .2; exp *= .6; } }
   const SC = THREE.SRGBColorSpace;
   scene.fog.color.setRGB(fogC[0], fogC[1], fogC[2], SC); scene.fog.density = fog; scene.background.copy(scene.fog.color);
@@ -293,7 +302,8 @@ function computeEnv(zone, clock) {
 }
 function pickLights(zone, cx, cz) {
   const c = [];
-  for (const l of LIGHTS) { if (!l.on || l.zone !== zone) continue; const d = dist2(l.x, l.z, cx, cz); if (d < 55 * 55) c.push([d, l]); }
+  const bo = nevOn('blackout');
+  for (const l of LIGHTS) { if (!l.on || l.zone !== zone || (bo && l.c[0] < 3)) continue; const d = dist2(l.x, l.z, cx, cz); if (d < 55 * 55) c.push([d, l]); }
   c.sort((a, b) => a[0] - b[0]);
   let n = 0;
   for (const r of RP.values()) if (r.fl && r.zone === zone && r.alive && n < 1) { const f = fwd(r.yaw), L = PTL[n++]; L.position.set(r.x + f[0] * 2.5, 1.3, r.z + f[1] * 2.5); L.color.setRGB(1, .95, .85); L.intensity = 6; L.distance = 12; }
@@ -321,7 +331,7 @@ function syncChars(zone) {
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
-    ch.update(DT, { x: r.x, z: r.z, yaw: r.yaw, spd: r.spd || 0, aim: r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.alive ? null : T - r.deadAt });
+    ch.update(DT, { x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
@@ -354,11 +364,12 @@ const _cam = new THREE.Vector3();
 let jumpCh = null;
 function render() {
   resize();
-  const zone = S.phase === 'menu' ? 'out' : P.zone;
+  const cctv = S.cctv && P.zone === 'bunker', zone = S.phase === 'menu' || cctv ? 'out' : P.zone;
   for (const k in G) G[k].visible = (k === zone) || (k === 'town' && zone === 'out');
   // camera
   let cx, cy, cz, cyaw, cp, roll = 0;
-  if (S.phase === 'menu') { const a = T * .03; cx = 30 + Math.sin(a) * 40; cz = 45 + Math.cos(a) * 30; cy = 9 + Math.sin(T * .1) * 2; cyaw = Math.atan2(-(5 - cx), -(0 - cz)); cp = -.12; }
+  if (cctv) { cx = 6; cy = 4.8; cz = -17; cyaw = Math.atan2(-(0 - cx), -(-6 - cz)) + Math.sin(T * .2) * .35; cp = -.32; }
+  else if (S.phase === 'menu') { const a = T * .03; cx = 30 + Math.sin(a) * 40; cz = 45 + Math.cos(a) * 30; cy = 9 + Math.sin(T * .1) * 2; cyaw = Math.atan2(-(5 - cx), -(0 - cz)); cp = -.12; }
   else if (P.car) { const c = P.car, ca = Math.cos(c.yaw), sa = Math.sin(c.yaw), lx = -.42, lz = c.type === 'armored' ? -.6 : -.25; cx = c.x + ca * lx + sa * lz; cz = c.z - sa * lx + ca * lz; cy = (c.type === 'armored' ? 2.05 : 1.55) + (c.bob || 0); cyaw = c.yaw + P.lookYaw; cp = P.pitch; roll = -clamp(c.spd, -10, 10) * .002 + (c.roll || 0); }
   else {
     cx = P.x; cz = P.z; cyaw = P.yaw; cp = P.pitch;
@@ -376,7 +387,7 @@ function render() {
   const cpp = Math.cos(cp), spp = Math.sin(cp), cyy = Math.cos(cyaw), syy = Math.sin(cyaw), fx = -syy * cpp, fy = spp, fz = -cyy * cpp;
   flashL.intensity = 0;
   if (P.car && !P.car.dead && S.phase !== 'menu') { const f = fwd(P.car.yaw); flashL.position.set(P.car.x + f[0] * 2.5, 1.1, P.car.z + f[1] * 2.5); flashL.target.position.set(P.car.x + f[0] * 20, .2, P.car.z + f[1] * 20); flashL.intensity = 120; flashL.angle = .62; }
-  else if (P.flOn && S.phase !== 'menu') {
+  else if (P.flOn && S.phase !== 'menu' && !cctv) {
     flashL.position.set(cx + cyy * .22 - fx * .1, cy - .16, cz - syy * .22 - fz * .1);
     const k = Math.min(1, DT * 14); FL.x = lerp(FL.x, fx, k); FL.y = lerp(FL.y, fy, k); FL.z = lerp(FL.z, fz, k);
     flashL.target.position.set(flashL.position.x + FL.x * 10, flashL.position.y + FL.y * 10, flashL.position.z + FL.z * 10);
@@ -408,7 +419,7 @@ function render() {
     m.position.set(c.x, c.bob, c.z); m.rotation.set(c.pitchA, c.yaw, c.roll, 'YXZ');
     c._body.material = c.dead ? MATS.burnt : MATS.metal;
   }
-  if (S.phase !== 'menu') syncChars(zone);
+  if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); }
   // jumpscare: a mutant face right in the camera
   if (S.jump > 0 && S.phase !== 'menu') {
     S.jump -= DT; if (!jumpCh) jumpCh = new Char(RIG.stalker);
@@ -420,7 +431,7 @@ function render() {
   sweepChars();
   if (jumpCh && S.jump > 0) jumpCh.root.visible = true;
   // first-person
-  const showVM = !(S.phase === 'menu' || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
+  const showVM = !(S.phase === 'menu' || cctv || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
   updateViewmodel(DT, showVM);
   vmCam.fov = 58; vmCam.updateProjectionMatrix();
   // post

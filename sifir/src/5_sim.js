@@ -4,7 +4,7 @@ function noise(x, z, r, src, loud) {
   if (isClient()) { if (src === P && P.zone === 'out') csend({ t: 'n', x: r2(x), z: r2(z), r: Math.round(r), l: loud ? 1 : 0 }); return; }
   for (const m of MONS) {
     if (!m.alive || m.flee) continue;
-    const d = Math.sqrt(dist2(x, z, m.x, m.z)), R_ = r * MDEF[m.type].hear;
+    const d = Math.sqrt(dist2(x, z, m.x, m.z)), R_ = r * MDEF[m.type].hear * (nevOn('rain') ? .6 : 1);
     if (d > R_) continue;
     hearM(m, x, z, src, loud || d < R_ * .55);
   }
@@ -50,17 +50,18 @@ function updatePlayer(dt) {
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
   P.crouch = !!INP.crouch;
   P.sprint = (INP.sprint || k.ShiftLeft || k.ShiftRight) && mz > .3 && P.st > 3 && !P.crouch;
-  const spd = P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
+  if (P.down) { P.sprint = false; P.crouch = true; }
+  const spd = P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
   const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const tvx = (f[0] * mz + rx * mx) * spd, tvz = (f[1] * mz + rz * mx) * spd;
   const a = Math.min(1, dt * 10); P.vx = lerp(P.vx || 0, tvx, a); P.vz = lerp(P.vz || 0, tvz, a);
   // jump + gravity
-  if (INP.jump) { INP.jump = false; if ((P.y || 0) <= .001 && !P.crouch && P.st > 8) { P.vy = 4.6; P.st -= 8; AU.step(.6, P.zone === 'out'); } }
+  if (INP.jump) { INP.jump = false; if ((P.y || 0) <= .001 && !P.crouch && !P.down && P.st > 8) { P.vy = 4.6; P.st -= 8; AU.step(.6, P.zone === 'out'); } }
   if ((P.y || 0) > 0 || (P.vy || 0) > 0) { P.vy = (P.vy || 0) - 13.5 * dt; P.y = (P.y || 0) + P.vy * dt; if (P.y <= 0) { const imp = -P.vy; P.y = 0; P.vy = 0; if (imp > 3) { AU.thud(.45, 0); shake(.15); noise(P.x, P.z, 7, P); } } }
   collide(P.x + P.vx * dt, P.z + P.vz * dt, .32, P.y || 0); P.x = CX; P.z = CZ;
   const sp = Math.hypot(P.vx, P.vz);
   P.st = clamp(P.st + (P.sprint && sp > 1 ? -16 : 11) * dt, 0, 100);
-  P.eye = lerp(P.eye, P.crouch ? 1.05 : 1.65, dt * 10);
+  P.eye = lerp(P.eye, P.down ? .42 : P.crouch ? 1.05 : 1.65, dt * (P.down ? 4 : 10));
   if (sp > .4) {
     P.bob += dt * sp * 2.1; P.stepT += sp * dt;
     if (P.stepT > (P.sprint ? .95 : .72)) {
@@ -73,6 +74,7 @@ function updateWeapon(dt) {
   P.cd -= dt; P.swing = Math.max(0, P.swing - dt * 2.8); P.recoil = Math.max(0, P.recoil - dt * 7); P.muzzle -= dt;
   if (P.rel > 0) { P.rel -= dt; if (P.rel <= 0) finishReload(); }
   if (!S.inv.w[P.w]) P.w = 'fist';
+  if (P.down && P.w !== 'pistol') { INP.firePressed = false; return; }
   const W = WEAP[P.w];
   if (BUILD.on) { if (INP.firePressed) placeBuild(); INP.firePressed = false; return; }
   const want = W.auto ? INP.fire : INP.firePressed; INP.firePressed = false;
@@ -210,7 +212,7 @@ function updateChase(dt) {
 }
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
-  if (!isClient()) spawnDrop(m);
+  if (!isClient()) { spawnDrop(m); questKill(m); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
     S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
@@ -238,7 +240,7 @@ function selectWeapon(w) {
   if (P.w !== w) { P.w = w; P.rel = 0; AU.click(); P.swing = 0; }
 }
 function cycleWeapon(d) { const L = ['fist', 'axe', 'pistol', 'shotgun', 'rifle'].filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
-function useMed() { if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
+function useMed() { if (P.down) { if (S.inv.med > 0) { if (!(P.selfRev > 0)) { P.selfRev = 5; toast('Yaranı sarıyorsun... 5 saniye kımıldama', 2); vmAction('heal', 5); } } else toast('İlk yardım çantan yok! Arkadaşını bekle.', 2); return; } if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
 function toggleFlash() { if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
 function shout() { if (!canAct()) return; relay({ k: 'shout' }); AU.tone('sawtooth', 240, 170, .5, .35, 0, .5, .03, 0, [6, 8]); AU.noise(.5, .25, 0, 1200, 600, 2, 'bandpass', .5, .03); noise(P.x, P.z, 26, P, true); say('Sen', 'HEEEEY! BURADAYIM!', 1.5); }
@@ -398,6 +400,7 @@ function updateAllies(dt) {
     if (a.inCar) { a.x = P.x; a.z = P.z; continue; }
     if (a.zone !== P.zone) continue;
     if (P.zone !== 'out') { a.spd = 0; const d = Math.hypot(P.x - a.x, P.z - a.z); if (d < 4) a.yaw = lerpA(a.yaw, Math.atan2(-(P.x - a.x), -(P.z - a.z)), dt * 2); continue; }
+    if (allyRevive(a, dt)) continue;
     // combat
     let tgt = null, td = a.sold ? 24 : 16;
     for (const m of MONS) if (m.alive && !m.flee) { const d = Math.hypot(m.x - a.x, m.z - a.z); if (d < td && (m.state === 'chase' || m.state === 'attack' || d < 6 || m.type === 'boss')) { td = d; tgt = m; } }
@@ -454,9 +457,10 @@ let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
+  if (P.down) { P.downT -= dmg * .25; P.selfRev = 0; P.hurtT = 1; AU.hurt(); shake(.5); blood(P.x, .4, P.z, 4); return; }
   P.hp -= dmg; P.hurtT = 1; AU.hurt(); shake(.7); blood(P.x, P.eye - .3, P.z, 6);
   if (m && m.type !== 'boss' && (T - lastJump > 40 || R() < .2)) jumpscare();
-  if (P.hp <= 0) die();
+  if (P.hp <= 0) { if (P.zone === 'out' && (S.phase === 'day' || S.phase === 'siege')) goDown(); else die(); }
 }
 function monTargets(m) {
   const L = [];
@@ -622,6 +626,7 @@ const CARINT = { id: 'carint', hold: 0, label: () => !canAct() || S.phase === 's
 let PROMPT = null;
 function updateInteract(dt) {
   let best = null, bd = 1e9;
+  if (P.down || CCTV.on) { PROMPT = null; P.holdId = null; if (CCTV.on && INP.use) { INP.use = false; cctvToggle(false); } return; }
   if (!S.ui && !P.car) {
     const f = fwd(P.yaw);
     for (const it of INT) {
@@ -634,6 +639,7 @@ function updateInteract(dt) {
     }
     if (P.zone === 'out' && S.phase !== 'siege') for (const st of STRUCTS) { const dx = st.x - P.x, dz = st.z - P.z, d = Math.hypot(dx, dz); if (d > 3.2) continue; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1) continue; const sc = d * (1.9 - dot) + .3; if (sc < bd) { bd = sc; best = DEMINT; DEMINT.st = st; DEMINT.id = 'dem' + st.id; } }
     if (P.zone === 'out' || P.zone === 'house') for (const c of CARS) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < 3.3 && d * .9 < bd) { bd = d * .9; best = CARINT; CARINT.car = c; } }
+    const dyn = dynInteract(f, bd); if (dyn) { bd = dyn.sc; best = dyn.it; }
   }
   PROMPT = best;
   if (best && INP.use) {

@@ -77,9 +77,10 @@ export function attachSifir(io) {
     s.on('cv', (d) => toHost(d, true));
     s.on('r', (d) => { if (room) s.to(room.code).emit('r', { pid: me.pid, m: d }); });
     s.on('voice', (a) => {
+      let r = 0; if (a && typeof a === 'object') { r = a.r ? 1 : 0; a = a.a; }
       if (!room || typeof a !== 'string' || a.length > 4000) return;
       const now = Date.now(); if (now - vWin > 1000) { vWin = now; vN = 0; } if (++vN > 25) return;
-      s.to(room.code).volatile.emit('voice', { pid: me.pid, a });
+      s.to(room.code).volatile.emit('voice', { pid: me.pid, a, r });
     });
     s.on('ck', (d) => { if (room && me.pid === room.host && typeof d === 'string' && d.length < 600000) room.ck = d; });
     s.on('leave', () => leave(true));

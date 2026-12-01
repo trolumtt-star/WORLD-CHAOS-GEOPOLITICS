@@ -39,7 +39,7 @@ async function netConnect() {
   s.on('h', m => onHostMsg(m));
   s.on('c', ({ pid, m }) => onClientMsg(pid, m));
   s.on('r', ({ pid, m }) => onRelay(pid, m));
-  s.on('voice', ({ pid, a }) => onVoice(pid, a));
+  s.on('voice', ({ pid, a, r }) => onVoice(pid, a, r));
   s.on('pjoin', d => { RP.set(d.pid, mkRP(d)); btoast(d.name + ' oyuna katıldı', 3); netSendFull(d.pid); });
   s.on('pleave', d => { const p = RP.get(d.pid); RP.delete(d.pid); if (p) btoast(p.name + ' oyundan ayrıldı', 3); });
   s.on('host', d => { NET.host = true; toast('Kurucu ayrıldı. Oyunu sen devraldın!', 5); if (d.ck) { loadSnap(d.ck); } else if (d.started && S.phase !== 'menu') { startDay(false); } });
@@ -61,7 +61,7 @@ function blocBig(t) { locBig(t); hsend({ t: 'e', k: 'loc', txt: t }); }
 function hev(k, o) { hsend(Object.assign({ t: 'e', k }, o || {})); }
 
 /* ---------- inventory / world diffs (client -> host) ---------- */
-const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash'], FLAGK = ['mask', 'radio', 'flash', 'cards'], AMK = ['p', 's', 'r'];
+const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash', 'cloth', 'chem', 'meat', 'dirty', 'flares'], FLAGK = ['mask', 'radio', 'flash', 'cards', 'walkie', 'nvg'], AMK = ['p', 's', 'r'];
 function invSnap(i) { return { n: NUMK.map(k => i[k]), a: AMK.map(k => i.ammo[k]), f: FLAGK.map(k => i[k]), w: Object.assign({}, i.w), notes: i.notes.slice() }; }
 function resetBase() { NET.base = invSnap(S.inv); NET.known = { taken: Object.assign({}, S.taken), looted: Object.assign({}, S.looted), cut: Object.assign({}, S.cut), scrap: Object.assign({}, S.scrap) }; }
 function clientDiff() {
@@ -91,10 +91,10 @@ function applyDiff(d) {
 
 /* ---------- host: snapshots ---------- */
 const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
-function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? 1 : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
+function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
-  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? 1 : 0, r.hp, r.car, r.talk ? 1 : 0]);
+  for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
     m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0)]),
@@ -103,7 +103,7 @@ function hostSnap() {
   };
 }
 function hostSlow() {
-  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0 };
+  return { t: 'w', drops: S.drops || [], inv: S.inv, taken: S.taken, looted: S.looted, cut: S.cut, scrap: S.scrap, flags: S.flags, heard: S.heard, morale: S.morale, kills: S.kills, st: STRUCTS.map(s => [s.id, s.type, s.x, s.z, s.rot, Math.round(s.hp)]), heli: HELI ? 1 : 0, sgr: STRANGERS.map(s => [s.id, r2(s.x), r2(s.z), r2(s.yaw), s.model, s.st === 'leave' ? 1 : 0, s.kind]) };
 }
 function netSendFull(pid) { if (!NET.sock || !NET.host) return; NET.sock.emit('to', { pid, m: { t: 'full', ph: S.phase, ck: snapshot() } }); NET.dirty = true; }
 function netHost(dt) {
@@ -120,7 +120,7 @@ function onClientMsg(pid, m) {
   if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === pid); r = mkRP(lp || { pid }); RP.set(pid, r); }
   switch (m.t) {
     case 'p':
-      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.talk = m.tk; r.car = m.car;
+      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.talk = m.tk; r.car = m.car;
       if (m.car >= 0 && CARS[m.car]) { const c = CARS[m.car]; c.x = m.x; c.z = m.z; c.yaw = m.cy; c.hp = m.chp; c.spd = m.cs; c.dead = !!m.cd; c.driver = pid; }
       break;
     case 'd': applyDiff(m.d); break;
@@ -135,6 +135,7 @@ function onClientMsg(pid, m) {
   }
 }
 function hostAct(r, m) {
+  if (hostAct2(m.a, m, r.pid)) return;
   if (m.a === 'radio') { if (P.zone === 'bunker' || r.zone === 'bunker') playRadio(); }
   else if (m.a === 'craftw') { craftWorld(m.k === 'armored' ? 'armored' : m.k === 'fix' ? 'fix' : 'pickup'); }
   else if (m.a === 'unbuild') { const st = STRUCTS.find(s => s.id === m.id); if (st) removeStruct(st); }
@@ -157,7 +158,7 @@ function netClient(dt) {
   NET.sendT -= dt; NET.slowT -= dt;
   if (NET.sendT <= 0) {
     NET.sendT = 1 / 12; const c = P.car;
-    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
+    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.down ? 2 : 1) : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
   }
   if (NET.slowT <= 0) { NET.slowT = .25; const d = clientDiff(); if (d) csend({ t: 'd', d }); }
 }
@@ -166,7 +167,7 @@ function applyPlayers(pl) {
   for (const a of pl) {
     if (a[0] === NET.pid) continue; seen.add(a[0]);
     let r = RP.get(a[0]); if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === a[0]); r = mkRP(lp || { pid: a[0] }); r.x = a[1]; r.z = a[2]; RP.set(a[0], r); }
-    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.hp = a[10]; r.car = a[11]; r.talk = a[12];
+    r.tx = a[1]; r.tz = a[2]; r.tyaw = a[3]; r.pitch = a[4]; r.zone = a[5]; r.cr = a[6]; r.w = a[7]; r.fl = a[8]; r.alive = !!a[9]; r.down = a[9] === 2; r.hp = a[10]; r.car = a[11]; r.talk = a[12];
   }
   for (const k of RP.keys()) if (!seen.has(k)) RP.delete(k);
 }
@@ -210,6 +211,7 @@ function onHostMsg(m) {
   if (m.t === 'w') {
     const pend = clientDiff(); if (pend) csend({ t: 'd', d: pend }); // bekleyen değişiklikleri önce gönder
     const mag = S.inv.mag; S.inv = m.inv; S.inv.mag = mag;
+    if (m.sgr) { const keep = new Map(STRANGERS.map(s => [s.id, s])); STRANGERS.length = 0; for (const a of m.sgr) { const s = keep.get(a[0]) || { id: a[0] }; Object.assign(s, { x: a[1], z: a[2], yaw: a[3], model: a[4], st: a[5] ? 'leave' : 'idle', spd: a[5] ? 4 : 0, kind: a[6] }); STRANGERS.push(s); } }
     for (const key of ['taken', 'looted', 'cut']) S[key] = Object.assign({}, S[key], m[key]);
     for (const k in m.scrap) S.scrap[k] = Math.min(S.scrap[k] == null ? 99 : S.scrap[k], m.scrap[k]);
     resetBase();
@@ -239,6 +241,7 @@ function onEvent(m) {
     case 'siegeEnd': toast('ŞAFAK SÖKTÜ. Dayanabildin!', 5); setTimeout(() => toBunker(), 2500); break;
     case 'end': ending(m.end); break;
     case 'hurt': if (P.alive) hurtPlayer(m.d, m.boss ? null : { type: 'x' }); break;
+    case 'revive': reviveMe(m.by); break;
     case 'jump': jumpscare(); break;
     case 'snd': { const s = spat(m.x, m.z); if (m.s === 'roar') AU.roar(m.v || 1); else if (m.s === 'boom') AU.boom(); shake(m.sh || 0); break; }
   }
@@ -247,6 +250,8 @@ function onRelay(pid, m) {
   if (!m) return; const r = RP.get(pid); if (!r || r.zone !== P.zone) return;
   const s = spat(r.x, r.z);
   if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 14, 0, true); }
+  else if (m.k === 'flare') flareSpawn(m, false);
+  else if (m.k === 'down') { say(r.name, 'Vuruldum! Yerdeyim, kaldırın beni!', 3); AU.hurt(); }
   else if (m.k === 'shout') { AU.tone('sawtooth', 220, 160, .5, .4 * s[0], s[1], .5, .03, 0, [6, 8]); say(r.name, 'HEEEEY!', 1.2); }
   else if (m.k === 'swing') AU.swing();
 }
@@ -388,21 +393,23 @@ const VC = {
     if (voice) { const want = Math.max(.8, Math.min(3, .12 / Math.max(rms, .005))); this.agc += (want - this.agc) * .15; }
     const n = frame.length, fd = 160, bytes = new Uint8Array(n);
     for (let i = 0; i < n; i++) { let v = frame[i] * this.agc; v = Math.tanh(v * 1.2) / 1.2; if (!was && i < fd) v *= i / fd; if (this.hang === 0 && !voice && i > n - fd) v *= (n - i) / fd; bytes[i] = linearToMu(v); }
-    NET.sock.emit('voice', toB64(bytes));
+    NET.sock.emit('voice', RADIO.on ? { a: toB64(bytes), r: 1 } : toB64(bytes));
   },
   stop() {
     if (!this.enabled) return; this.enabled = false; MIC.talk = false;
     try { if (this.node.port) this.node.port.onmessage = null; this.src.disconnect(); this.hp.disconnect(); this.lp.disconnect(); this.node.disconnect(); this.mute.disconnect(); } catch (e) { }
     try { this.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
   },
-  receive(id, d, a, pos) {
+  receive(id, d, a, pos, mode) {
     const ctx = AU.ctx; if (!ctx || ctx.state !== 'running') return;
     let sp = this.speakers.get(id);
     if (!sp) { const gain = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200; lp.connect(gain); if (pan) { gain.connect(pan); pan.connect(AU.master); } else gain.connect(AU.master); sp = { gain, pan, lp, next: 0, last: 0 }; this.speakers.set(id, sp); }
     const bytes = fromB64(a), outRate = ctx.sampleRate, ratio = outRate / VRATE, outLen = Math.round(bytes.length * ratio);
     const buf = ctx.createBuffer(1, outLen, outRate), ch = buf.getChannelData(0), prev = sp.last;
     for (let o = 0; o < outLen; o++) { const f = o / ratio - 1, i0 = Math.floor(f), t = f - i0; const s0 = i0 < 0 ? prev : MU_TABLE[bytes[i0]], s1 = MU_TABLE[bytes[Math.min(bytes.length - 1, i0 + 1)]]; ch[o] = s0 + (s1 - s0) * t; }
-    sp.gain.gain.setTargetAtTime(Math.pow(Math.max(0, 1 - d / this.range), 1.3) * 1.6, ctx.currentTime, .08);
+    if (mode === 'radio' && !sp.radio) { sp.radio = true; sp.lp.type = 'bandpass'; sp.lp.frequency.value = 1700; sp.lp.Q.value = .9; }
+    if (!sp.radio) { sp.lp.frequency.setTargetAtTime(mode === 'occ' ? 850 : 7200, ctx.currentTime, .15); }
+    sp.gain.gain.setTargetAtTime(sp.radio ? 2.2 : Math.pow(Math.max(0, 1 - d / this.range), 1.3) * 1.6 * (mode === 'occ' ? .5 : 1), ctx.currentTime, .08);
     if (sp.pan && pos) { const dx = pos.x - P.x, dz = pos.z - P.z, l = Math.hypot(dx, dz) || 1; sp.pan.pan.setTargetAtTime(clamp((dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / l, -.7, .7), ctx.currentTime, .1); }
     const now = ctx.currentTime, ahead = sp.next - now; if (ahead > .7) return;
     if (ahead < .01) { sp.next = now + .15; const f = Math.min(outLen, Math.round(outRate * .008)); for (let i = 0; i < f; i++) ch[i] *= i / f; }
@@ -410,11 +417,17 @@ const VC = {
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(sp.lp); src.start(sp.next); sp.next += outLen / outRate;
   }
 };
-function onVoice(pid, a) {
+function onVoice(pid, a, radio) {
   const r = RP.get(pid); if (!r || typeof a !== 'string') return;
   r.talkT = T;
-  const d = r.zone === P.zone ? Math.hypot(r.x - P.x, r.z - P.z) : 999; if (d > VC.range) return;
-  VC.receive(pid, d, a, r);
+  const d = r.zone === P.zone ? Math.hypot(r.x - P.x, r.z - P.z) : 999;
+  // walkie-talkie: anywhere, through a crackly little speaker
+  if (radio && S.inv.walkie && d > 6) { radioRx(); VC.receive(pid + 'r', 6, a, null, 'radio'); return; }
+  if (d > VC.range) return;
+  // proximity voice: walls muffle it
+  let occ = false;
+  if (d > 1.5) { const dx = (r.x - P.x) / d, dz = (r.z - P.z) / d, t = rayCol(P.x, 1.6, P.z, dx, 0, dz, d); occ = t != null && isFinite(t) && t < d - .6; }
+  VC.receive(pid, d, a, r, occ ? 'occ' : null);
 }
 async function toggleMic(on) {
   if (on == null) on = !VC.enabled;

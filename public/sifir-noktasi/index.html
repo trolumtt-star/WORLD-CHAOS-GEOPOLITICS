@@ -28,7 +28,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 Ba
 .bar{background:#000;height:0;transition:height .8s ease}
 #lbTop{bottom:auto}#lbBot{top:auto}
 .bar.on{height:11vh}
-#hud{position:fixed;inset:0;pointer-events:none;font-size:14px;text-shadow:0 1px 3px #000}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;font-size:14px;text-shadow:0 1px 3px #000}
 #hud.cine>*:not(#toasts){opacity:0}
 #tl{position:absolute;left:max(16px,env(safe-area-inset-left));top:14px;width:min(270px,44vw)}
 #dayl{font:700 20px/1.1 Oswald,sans-serif;letter-spacing:.06em}
@@ -137,6 +137,13 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 .ic b{font:600 15px Oswald,sans-serif;letter-spacing:.03em}.ic span{font-size:13px;color:var(--dim)}.ic em{font-size:12px;color:var(--haz);font-style:normal}
 .ic.off{opacity:.38}.ic.sel{border-color:var(--haz)}
 .ic button{min-height:36px;padding:6px 10px;font-size:14px;justify-content:center}
+#downed{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);display:grid;gap:6px;text-align:center;z-index:30;pointer-events:none;color:#fff;text-shadow:0 2px 8px #000}
+#downed b{font:700 42px Oswald,sans-serif;letter-spacing:.12em;color:#ff4a3a}#downed span{font:600 22px Oswald,sans-serif}#downed small{font-size:13px;color:#ddd;max-width:440px}
+#cctvo{position:fixed;inset:0;pointer-events:none;z-index:25;border:18px solid rgba(0,0,0,.55);background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 2px,transparent 2px 4px);font:600 15px 'Courier New',monospace;color:#cfe;padding:14px;display:flex;flex-direction:column;gap:4px}
+#cctvo .rec{color:#ff3a2a;animation:blink 1s steps(2) infinite}#cctvo small{position:absolute;bottom:18px;left:18px;opacity:.7}@keyframes blink{50%{opacity:0}}
+body.cctv #cv{filter:grayscale(1) contrast(1.3) brightness(1.1)}body.cctv #hud{visibility:hidden}
+body.nv #cv{filter:grayscale(1) sepia(1) hue-rotate(55deg) saturate(5) brightness(1.05) contrast(1.25)}
+#nvo{position:fixed;inset:0;pointer-events:none;z-index:1;display:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.85) 75%),repeating-linear-gradient(0deg,rgba(120,255,120,.05) 0 1px,transparent 1px 3px)}body.nv #nvo{display:block}
 .rsl{display:flex;flex-wrap:wrap;gap:6px 14px}.rs b{color:var(--haz)}
 .ic .cost{font-size:12px}.ic .cost em{font-style:normal;color:#cfc8b8;margin-right:6px}.ic .cost em.no{color:#e06a5a}
 .ic button:disabled{opacity:.45;cursor:default}
@@ -221,7 +228,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
     </div>
     <div id="mhelp" hidden>
       <p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş · <b>Shift</b> koş · <b>C</b> eğil · <b>E</b> (basılı) etkileşim</p>
-      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>I</b> envanter · <b>K</b> üretim · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
+      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>I</b> envanter · <b>K</b> üretim · <b>N</b> gece görüş · <b>X</b> fişek · <b>Y</b> telsiz · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
       <p>Telefonda: sol yarı yürüme çubuğu, sağ yarıyı sürükleyerek bak. Düşük grafik telefonda akıcı çalışır.</p>
       <p>Mutantlar <b>kör</b>. Işık seni ele vermez, <b>ses</b> verir. Mikrofonu açarsan kendi sesin de duyulur.</p>
     </div>
@@ -243,6 +250,9 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
   <div id="tr2">
     <div class="tb sm" data-k="inv" data-ic="backpack" style="position:static"></div>
     <div class="tb sm" data-k="craft" data-ic="tools" style="position:static"></div>
+    <div class="tb sm" data-k="radio" data-ic="radio" style="position:static"></div>
+    <div class="tb sm" data-k="nv" data-ic="eye" style="position:static"></div>
+    <div class="tb sm" data-k="flare" data-ic="flare" style="position:static"></div>
     <div class="tb sm" data-k="map" data-ic="map-2" style="position:static"></div>
     <div class="tb sm" data-k="build" data-ic="hammer" style="position:static"></div>
     <div class="tb sm" data-k="mask" data-ic="mask" style="position:static"></div>
@@ -252,11 +262,14 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
     <div class="tb sm" data-k="mic" data-ic="microphone" style="position:static"></div>
   </div>
 </div>
+<div id="downed" hidden><b>YERDESİN</b><span id="downT"></span><small>Takım arkadaşın E (basılı) ile kaldırabilir · H: ilk yardımla kendini sar · tabancayla ateş edebilirsin</small></div>
+<div id="cctvo" hidden><span class="rec">● REC</span><span id="cctvt"></span><small>E / dokun: kameradan çık</small></div>
+<div id="nvo"></div>
 <button id="gear" data-ic="settings" title="Duraklat / Ayarlar (ESC)" hidden></button>
 <div id="loading">YÜKLENİYOR</div>
 <noscript>Bu oyun için JavaScript gerekli.</noscript>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
 
-<script type="module" src="./game.js?v=mx4oey6j"></script>
+<script type="module" src="./game.js?v=mx4sstc5"></script>
 </body>
 </html>
