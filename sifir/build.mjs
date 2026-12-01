@@ -15,7 +15,7 @@ const debug = process.argv.includes('--debug');
 const files = fs.readdirSync(path.join(HERE, 'src')).filter((f) => f.endsWith('.js')).sort();
 let js = files.map((f) => `// ---- ${f}\n` + fs.readFileSync(path.join(HERE, 'src', f), 'utf8')).join('\n');
 js += '\nboot();\n';
-if (debug) js += '\nwindow.__dbg={get S(){return S},P,NET,RP,ALLY:()=>ALLY,MONS:()=>MONS,CARS:()=>CARS,startDay,bunkerDoor,spawnMon,ending,openSummary,sleep,wake,toMarket,blast,shootRay,STR:()=>STRUCTS,startSiege,loadSnap,get CK(){return CKPT},THREE,get scene(){return scene},QUALS,setupPost,get renderer(){return renderer},CHARS,get PROMPT(){return PROMPT},LOOTS,loot,HOUSE_CH,AU,BUILD,placeBuild,updateBuild,INP,pauseMenu,get chaseOn(){return chaseOn}};\n';
+if (debug) js += '\nwindow.__dbg={get S(){return S},P,NET,RP,ALLY:()=>ALLY,MONS:()=>MONS,CARS:()=>CARS,startDay,bunkerDoor,spawnMon,ending,openSummary,sleep,wake,toMarket,blast,shootRay,STR:()=>STRUCTS,startSiege,loadSnap,get CK(){return CKPT},THREE,get scene(){return scene},QUALS,setupPost,get renderer(){return renderer},CHARS,get PROMPT(){return PROMPT},LOOTS,loot,HOUSE_CH,AU,BUILD,placeBuild,collide,updateBuild,INP,pauseMenu,get chaseOn(){return chaseOn}};\n';
 const V = Date.now().toString(36);
 let html = fs.readFileSync(path.join(HERE, 'template.html'), 'utf8').replace('__V__', V);
 

@@ -559,7 +559,7 @@ function director(dt) {
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
   const a = R() * TAU, d = rr(26, 52), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
   if (nearestHumanDist(x, z) < 22) return;
-  if (x < -405 || x > 485 || z < -405 || z > 485) return;
+  if (x < WX0 + 15 || x > WX1 - 15 || z < WX0 + 15 || z > WX1 - 15) return;
   const pb = S.day >= 6 ? (night ? .17 : .07) + Math.min(.1, S.day * .001) : 0, ph = S.day >= 6 ? .14 : 0;
   const r = R(), ty = r < pb ? 'brute' : r < pb + ph ? 'helper' : r < .55 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
   spawnMon(ty, x, z);

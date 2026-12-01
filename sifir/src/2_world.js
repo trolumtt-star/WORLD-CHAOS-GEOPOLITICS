@@ -288,7 +288,8 @@ function buildMarket(g) {
 
 /* ---------- TOWN (post) ---------- */
 const ROADS_Z = [22, -80, 115, -270, 300], ROADS_X = [-48, 48, 140, -230, 330];
-const WX0 = -420, WX1 = 500;
+// world bounds: interiors live at x=+500 (bunker) and x=-500 (market), keep clear of them
+const WX0 = -420, WX1 = 470;
 const LANDMARKS = [
   { id: 'home', name: 'Sığınak (Evin)', x: 3, z: 0, r: 22 },
   { id: 'super', name: 'Süpermarket', x: 75, z: 45, r: 24 },
@@ -301,10 +302,10 @@ const LANDMARKS = [
   { id: 'base', name: 'Askeri Üs', x: -320, z: -330, r: 48, ic: 'tank' },
   { id: 'mall', name: 'Yıkık AVM', x: 260, z: 230, r: 34, ic: 'building-store' },
   { id: 'farm', name: 'Çiftlik', x: -330, z: 230, r: 44, ic: 'tractor' },
-  { id: 'forest', name: 'Kara Orman', x: 420, z: -300, r: 70, ic: 'trees' },
-  { id: 'nest', name: 'Devlerin Yuvası', x: 420, z: 90, r: 38, ic: 'skull' },
+  { id: 'forest', name: 'Kara Orman', x: 395, z: -320, r: 65, ic: 'trees' },
+  { id: 'nest', name: 'Devlerin Yuvası', x: 410, z: 90, r: 38, ic: 'skull' },
   { id: 'camp', name: 'Terk Edilmiş Kamp', x: -360, z: -40, r: 26, ic: 'tent' },
-  { id: 'church', name: 'Kilise (İmdat sesleri)', x: 150, z: 400, r: 26, ic: 'building-church' },
+  { id: 'church', name: 'Kilise (İmdat sesleri)', x: 150, z: 410, r: 26, ic: 'building-church' },
 ];
 function nearLandmark(x, z, pad) { for (const l of LANDMARKS) if (dist2(x, z, l.x, l.z) < (l.r + pad) ** 2) return l; return null; }
 function onRoad(x, z, pad) { for (const rz of ROADS_Z) if (Math.abs(z - rz) < 4.5 + pad) return true; for (const rx of ROADS_X) if (Math.abs(x - rx) < 4.5 + pad) return true; return false; }
@@ -419,7 +420,7 @@ function buildTown(g) {
     const x = S0 + (i + .5) * cs, z = S0 + (j + .5) * cs;
     let c = mix3(C('#57524b'), C('#6d665c'), R());
     if (dist2(x, z, 200, 60) < 60 * 60) c = mix3(c, C('#2d2f26'), .6);
-    if (dist2(x, z, -330, 230) < 50 * 50 || dist2(x, z, 420, -300) < 80 * 80) c = mix3(c, C('#3d3a26'), .55);
+    if (dist2(x, z, -330, 230) < 50 * 50 || dist2(x, z, 395, -320) < 75 * 75) c = mix3(c, C('#3d3a26'), .55);
     if (R() < .15) c = mix3(c, C('#3e3a33'), .6);
     gquad(g, x, 0, z, cs + .01, cs + .01, c);
   }
@@ -427,8 +428,8 @@ function buildTown(g) {
   for (let i = 0; i < 700; i++) { const x = rr(S0, S1), z = rr(S0, S1); gquad(g, x, .015, z, rr(1, 5), rr(1, 5), mix3(C('#8d8880'), C('#a29d95'), R()), 0, R() * 3); }
   // roads
   const asph = C('#2c2c2e'), line = C('#c8b450'), curb = C('#76726b');
-  for (const z of ROADS_Z) { box(g, null, 40, .03, z, 920, .05, 9, asph); for (let x = -418; x < 498; x += 6) box(g, null, x, .06, z, 3, .01, .15, line, .05); box(g, null, 40, .08, z - 5.2, 920, .16, 1.4, curb); box(g, null, 40, .08, z + 5.2, 920, .16, 1.4, curb); }
-  for (const x of ROADS_X) { box(g, null, x, .035, 40, 9, .05, 920, asph); for (let z = -418; z < 498; z += 6) box(g, null, x, .065, z, .15, .01, 3, line, .05); box(g, null, x - 5.2, .085, 40, 1.4, .16, 920, curb); box(g, null, x + 5.2, .085, 40, 1.4, .16, 920, curb); }
+  for (const z of ROADS_Z) { box(g, null, (WX0 + WX1) / 2, .03, z, WX1 - WX0, .05, 9, asph); for (let x = WX0 + 2; x < WX1 - 2; x += 6) box(g, null, x, .06, z, 3, .01, .15, line, .05); box(g, null, (WX0 + WX1) / 2, .08, z - 5.2, WX1 - WX0, .16, 1.4, curb); box(g, null, (WX0 + WX1) / 2, .08, z + 5.2, WX1 - WX0, .16, 1.4, curb); }
+  for (const x of ROADS_X) { box(g, null, x, .035, (WX0 + WX1) / 2, 9, .05, WX1 - WX0, asph); for (let z = WX0 + 2; z < WX1 - 2; z += 6) box(g, null, x, .065, z, .15, .01, 3, line, .05); box(g, null, x - 5.2, .085, (WX0 + WX1) / 2, 1.4, .16, WX1 - WX0, curb); box(g, null, x + 5.2, .085, (WX0 + WX1) / 2, 1.4, .16, WX1 - WX0, curb); }
   // cracks / craters on road
   for (let i = 0; i < 200; i++) { const onX = R() < .5; const x = onX ? pick(ROADS_X) + rr(-4, 4) : rr(WX0 + 10, WX1 - 10), z = onX ? rr(WX0 + 10, WX1 - 10) : pick(ROADS_Z) + rr(-4, 4); gquad(g, x, .07, z, rr(.1, .3), rr(1, 4), C('#141414'), 0, R() * 3); }
   // our yard: broken fence & house
