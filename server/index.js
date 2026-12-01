@@ -24,7 +24,7 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' }, pingInterval: 10000, pingTimeout: 20000 });
 const lobby = new Lobby(io);
 // Sıfır Noktası (ayrı oyun): /sifir-noktasi/ sayfası + "/sn" oda sistemi
-attachSifir(io);
+const sifir = attachSifir(io);
 app.get(['/sifir', '/sifir-noktasi'], (_req, res) => res.redirect('/sifir-noktasi/'));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, rooms: lobby.list() }));
@@ -35,7 +35,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, async () => {
     if (closing) return;
     closing = true;
-    try { await Promise.race([lobby.shutdown(), new Promise((r) => setTimeout(r, 20000))]); } finally { process.exit(0); }
+    try { await Promise.race([Promise.all([lobby.shutdown(), sifir.saveAll()]), new Promise((r) => setTimeout(r, 20000))]); } finally { process.exit(0); }
   });
 }
 

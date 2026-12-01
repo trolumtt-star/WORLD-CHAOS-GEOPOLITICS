@@ -670,7 +670,7 @@ function buy(i) {
 const ACT = {
   close: closePanel, sleep: v => sleep(v), wake, siege: startSiege, end: v => finalChoice(v), buy: v => buy(+v),
   new: () => { closePanel(); startNewGame(); }, menu: () => { closePanel(); if (isMP() || NET.code) mpLeave(); toMenu(); },
-  mpcreate: mpCreate, mpjoin: mpJoin, mpstart: mpStart, mpleave: mpLeave, lobby: () => { closePanel(); toMenu(); if (NET.host && NET.sock) NET.sock.emit('unstart'); NET.on = false; mpPanel(); },
+  mpcreate: mpCreate, mpjoin: () => mpJoin(), mpjoinc: v => mpJoin(v), mprefresh: () => mpRefresh(), mpdel: v => mpDelete(v), mpstart: mpStart, mpleave: mpLeave, lobby: () => { closePanel(); toMenu(); if (NET.host && NET.sock) NET.sock.emit('unstart'); NET.on = false; mpPanel(); },
   'ai+': () => NET.sock && NET.sock.emit('ai', NET.ai + 1), 'ai-': () => NET.sock && NET.sock.emit('ai', NET.ai - 1),
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },

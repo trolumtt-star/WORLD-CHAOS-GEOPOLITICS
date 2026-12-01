@@ -2227,7 +2227,7 @@ function buy(i) {
 const ACT = {
   close: closePanel, sleep: v => sleep(v), wake, siege: startSiege, end: v => finalChoice(v), buy: v => buy(+v),
   new: () => { closePanel(); startNewGame(); }, menu: () => { closePanel(); if (isMP() || NET.code) mpLeave(); toMenu(); },
-  mpcreate: mpCreate, mpjoin: mpJoin, mpstart: mpStart, mpleave: mpLeave, lobby: () => { closePanel(); toMenu(); if (NET.host && NET.sock) NET.sock.emit('unstart'); NET.on = false; mpPanel(); },
+  mpcreate: mpCreate, mpjoin: () => mpJoin(), mpjoinc: v => mpJoin(v), mprefresh: () => mpRefresh(), mpdel: v => mpDelete(v), mpstart: mpStart, mpleave: mpLeave, lobby: () => { closePanel(); toMenu(); if (NET.host && NET.sock) NET.sock.emit('unstart'); NET.on = false; mpPanel(); },
   'ai+': () => NET.sock && NET.sock.emit('ai', NET.ai + 1), 'ai-': () => NET.sock && NET.sock.emit('ai', NET.ai - 1),
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
@@ -4976,16 +4976,29 @@ function mpPanel() {
   if (!S) return;
   const L = NET.lobby;
   if (!NET.code || !L) {
-    panel(`<div class="mp"><h2>Arkadaşlarla oyna</h2><p class="dim">Biri oda kurar, 5 harfli kodu diğerlerine atar. En fazla 6 kişi. Boş yerleri yapay zekâ arkadaşlar doldurur.</p>
+    if (NET.rooms == null && !NET.listing) mpRefresh();
+    const R = NET.rooms || [];
+    const card = r => `<div class="rm ${r.live ? 'on' : ''}"><div><b>${r.locked ? ic('shield') : ''}${escH(r.name || r.code)}</b><span>${r.live ? `<em class="live">● ${r.players}/${r.max} içeride</em>` : `<em>uyuyor</em>`} · Gün ${r.day || 1} · ${escH(r.owner || '')}</span>${r.names ? `<small>${escH(r.names)}</small>` : ''}</div>
+      <div class="rb">${NET.needPass === r.code ? `<input id="rp_${r.code}" type="password" maxlength="32" placeholder="şifre" autocomplete="off">` : ''}<button class="pri" data-a="mpjoinc" data-v="${r.code}">${r.live ? 'Katıl' : 'Uyandır'}</button>${r.mine && !r.live ? `<button class="ghost" data-a="mpdel" data-v="${r.code}">Sil</button>` : ''}</div></div>`;
+    panel(`<div class="mp"><h2>Arkadaşlarla oyna</h2>
     <label class="fld">Adın<input id="mpName" maxlength="16" value="${escH(MYNAME)}" placeholder="Takma adın" autocomplete="off"></label>
+    <h3>Odalar <button class="ghost sm" data-a="mprefresh">Yenile</button></h3>
+    <div class="rooms">${NET.listing && !R.length ? '<p class="dim">Odalar yükleniyor...</p>' : R.length ? R.map(card).join('') : '<p class="dim">Şu an açık ya da kayıtlı oda yok. İlk odayı sen kur!</p>'}</div>
+    ${NET.persistent === false && R.length ? '<p class="dim">Not: sunucunun veritabanı kapalı, odalar sunucu yeniden başlayınca silinir.</p>' : ''}
+    <h3>Yeni oda kur</h3>
+    <label class="fld">Oda adı<input id="mpRoom" maxlength="24" placeholder="${escH(MYNAME)} sığınağı" autocomplete="off"></label>
+    <label class="fld">Şifre (isteğe bağlı)<input id="mpPass" type="password" maxlength="32" placeholder="boş bırakırsan herkes girebilir" autocomplete="off"></label>
     <div class="row"><button class="pri" data-a="mpcreate">Oda kur</button></div>
+    <h3>Kodla katıl</h3>
     <label class="fld">Oda kodu<input id="mpCode" maxlength="5" placeholder="ÖRN: KX7Q2" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em"></label>
+    ${NET.needPass && !R.some(r => r.code === NET.needPass) ? `<label class="fld">Şifre<input id="mpPass2" type="password" maxlength="32" autocomplete="off"></label>` : ''}
     <div class="row"><button data-a="mpjoin">Odaya katıl</button><button class="ghost" data-a="close">Geri</button></div>
-    ${NET.status ? `<p class="dim">${escH(NET.status)}</p>` : ''}</div>`); return;
+    <p class="dim">Oyundan herkes çıkınca dünya kapanmaz, uyur. Listeden "Uyandır" deyip kaldığınız günden devam edersiniz.</p>
+    ${NET.status ? `<p class="dim warn">${escH(NET.status)}</p>` : ''}</div>`); return;
   }
   const me = L.players.find(p => p.pid === NET.pid), host = me && me.host;
   const rows = L.players.map(p => `<li><b>${escH(p.name)}</b><span>${p.host ? 'kurucu' : ''}${p.on ? '' : ' · bağlantı yok'}</span></li>`).join('');
-  panel(`<div class="mp"><p class="kick">ODA KODU</p><h1 class="code">${L.code}</h1>
+  panel(`<div class="mp"><p class="kick">${L.locked ? ic('shield') + ' ' : ''}${escH(L.name || 'ODA')} · ODA KODU</p><h1 class="code">${L.code}</h1>
   <p class="dim">Bu kodu arkadaşlarına at. Uygulamada "Arkadaşlarla oyna" › kodu yaz › Katıl.</p>
   <ul class="team">${rows}</ul>
   <h3>Yapay zekâ arkadaş</h3>
@@ -4997,20 +5010,33 @@ function mpPanel() {
 async function mpCreate() {
   MYNAME = ($('mpName') && $('mpName').value.trim()) || MYNAME || 'Oyuncu'; try { localStorage.setItem('sn_name', MYNAME); } catch (e) { }
   try { await netConnect(); } catch (e) { NET.status = 'Sunucuya ulaşılamadı. İnternetini kontrol et.'; mpPanel(); return; }
-  NET.sock.emit('create', { pid: NET.pid, name: MYNAME, ai: 1 }, r => { if (!r.ok) { NET.status = r.err; mpPanel(); return; } NET.code = r.code; NET.host = true; NET.slot = 0; mpPanel(); });
+  const room = ($('mpRoom') && $('mpRoom').value.trim()) || '', pass = ($('mpPass') && $('mpPass').value) || '';
+  NET.sock.emit('create', { pid: NET.pid, name: MYNAME, ai: 1, room, pass }, r => { if (!r.ok) { NET.status = r.err; mpPanel(); return; } NET.code = r.code; NET.host = true; NET.slot = 0; mpPanel(); });
 }
-async function mpJoin() {
+async function mpJoin(codeArg) {
   MYNAME = ($('mpName') && $('mpName').value.trim()) || MYNAME || 'Oyuncu'; try { localStorage.setItem('sn_name', MYNAME); } catch (e) { }
-  const code = ($('mpCode') && $('mpCode').value || '').toUpperCase().trim(); if (code.length !== 5) { NET.status = 'Kod 5 karakter olmalı.'; mpPanel(); return; }
+  const code = (typeof codeArg === 'string' ? codeArg : ($('mpCode') && $('mpCode').value) || '').toUpperCase().trim(); if (code.length !== 5) { NET.status = 'Kod 5 karakter olmalı.'; mpPanel(); return; }
+  const pf = $('rp_' + code) || $('mpPass2'), pass = pf ? pf.value : '';
   try { await netConnect(); } catch (e) { NET.status = 'Sunucuya ulaşılamadı. İnternetini kontrol et.'; mpPanel(); return; }
-  NET.sock.emit('join', { code, pid: NET.pid, name: MYNAME }, r => {
-    if (!r.ok) { NET.status = r.err; mpPanel(); return; }
+  NET.status = 'Bağlanılıyor...'; mpPanel();
+  NET.sock.emit('join', { code, pid: NET.pid, name: MYNAME, pass }, r => {
+    if (!r.ok) { NET.status = r.err; if (r.needPass) NET.needPass = code; mpPanel(); return; }
+    NET.status = ''; NET.needPass = null;
     NET.code = r.code; NET.host = r.host; NET.slot = r.slot;
-    if (r.started) { NET.on = true; if (r.ck) { closePanel(); loadSnap(r.ck); } else toast('Oyun sürüyor, kurucudan bilgi bekleniyor...', 4); }
+    if (r.started) { NET.on = true; if (r.ck) { closePanel(); loadSnap(r.ck); if (r.host) setTimeout(() => toast('Uyuyan dünyayı uyandırdın: kaldığınız yerden devam. Kurucu sensin.', 6), 800); } else if (r.host) { closePanel(); startNewGame(); } else toast('Oyun sürüyor, kurucudan bilgi bekleniyor...', 4); }
     mpPanel();
   });
 }
-function mpLeave() { if (NET.sock) NET.sock.emit('leave'); NET.code = null; NET.lobby = null; NET.on = false; NET.host = true; RP.clear(); if (S.phase !== 'menu') toMenu(); mpPanel(); }
+async function mpRefresh() {
+  NET.listing = true; if (S.ui === 'panel' && $('panel').querySelector('.mp')) mpPanel();
+  try { await netConnect(); } catch (e) { NET.listing = false; NET.rooms = []; NET.status = 'Sunucuya ulaşılamadı (sunucu uyanıyor olabilir, 30 sn sonra Yenile).'; mpPanel(); return; }
+  NET.sock.emit('list', { pid: NET.pid }, r => { NET.listing = false; NET.rooms = (r && r.rooms) || []; NET.persistent = r && r.persistent; if (S.ui === 'panel' && $('panel').querySelector('.mp') && !NET.code) mpPanel(); });
+}
+function mpDelete(code) {
+  if (!NET.sock) return;
+  NET.sock.emit('del', { code, pid: NET.pid }, r => { if (!r || !r.ok) { NET.status = (r && r.err) || 'Silinemedi'; } else NET.status = 'Oda silindi.'; mpRefresh(); });
+}
+function mpLeave() { if (NET.sock) NET.sock.emit('leave'); NET.code = null; NET.lobby = null; NET.rooms = null; NET.on = false; NET.host = true; RP.clear(); if (S.phase !== 'menu') toMenu(); mpPanel(); }
 function onStart(d) {
   NET.on = true; NET.host = !!(d.players.find(p => p.pid === NET.pid) || {}).host; NET.ai = d.ai;
   RP.clear(); for (const p of d.players) if (p.pid !== NET.pid) RP.set(p.pid, mkRP(p));
