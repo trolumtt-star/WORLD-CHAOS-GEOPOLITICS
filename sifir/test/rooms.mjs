@@ -42,7 +42,8 @@ check(!(await B.ev('return d.NET.code')) && /yanlış/i.test(await B.ev('return 
 await B.fill('#rp_' + code, 'gizli1'); await B.click(`[data-a=mpjoinc][data-v=${code}]`);
 check(await until(B, `d.NET.code==='${code}'`, 20000), 'right password accepted');
 check(await until(B, "d.S.phase==='day'", 60000), 'B is in the running game');
-// everyone leaves → the room sleeps
+// fresh checkpoint with known cash, then everyone leaves → the room sleeps
+await A.ev("d.S.inv.cash=777; d.NET.sock.emit('ck', d.snapshot())"); const dayA = await A.ev('return d.S.day'); await sleep(2000);
 await A.ev('d.NET.sock.emit("leave")'); await B.ev('d.NET.sock.emit("leave")'); await sleep(3000);
 for (const b of browsers) await b.close(); browsers.length = 0;
 const C = await open('Cem', 'pCem');
@@ -54,7 +55,7 @@ const A2 = await open('Ayse', 'pAyse');
 await A2.click('[data-m=mp]'); await sleep(4000);
 await A2.click(`[data-a=mpjoinc][data-v=${code}]`);
 check(await until(A2, "d.S.phase==='day' && d.NET.host", 60000), 'owner woke the sleeping world as host');
-check((await A2.ev('return d.S.day')) >= 2 && (await A2.ev('return d.S.inv.cash')) === 777, 'world resumed from save (day ' + (await A2.ev('return d.S.day')) + ', cash ' + (await A2.ev('return d.S.inv.cash')) + ')');
+check((await A2.ev('return d.S.day')) === dayA && (await A2.ev('return d.S.inv.cash')) === 777, 'world resumed from save (day ' + (await A2.ev('return d.S.day')) + ', cash ' + (await A2.ev('return d.S.inv.cash')) + ')');
 // owner can't delete while inside; after leaving, deletes it
 await A2.ev('d.NET.sock.emit("leave")'); await sleep(2000);
 await C.ev(`d.NET.sock.emit('del', { code: '${code}', pid: 'pCem' }, r => window.__del1 = r)`); await sleep(1500);
