@@ -1,0 +1,24 @@
+name: Sifir Noktasi MP test
+on:
+  workflow_dispatch:
+jobs:
+  mp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --omit=dev --no-audit --no-fund
+      - run: npm install --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: node sifir/build.mjs --debug
+      - name: MP test
+        run: |
+          node server/index.js > server.log 2>&1 &
+          sleep 4
+          node sifir/test/mp.mjs
+      - if: always()
+        run: tail -40 server.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: mp-shots, path: mp-shots }

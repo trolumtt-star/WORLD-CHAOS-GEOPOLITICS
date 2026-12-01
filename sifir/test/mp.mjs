@@ -1,0 +1,108 @@
+// Multiplayer smoke test: real server + 3 headless browsers (host + 2 clients).
+// Run in CI: node server/index.js & node sifir/test/mp.mjs
+import { chromium } from 'playwright';
+import fs from 'fs';
+const URL = 'http://localhost:3000/sifir-noktasi/debug.html';
+const OUT = 'mp-shots'; fs.mkdirSync(OUT, { recursive: true });
+const log = (...a) => console.log('[mp]', ...a);
+const fails = []; const check = (ok, what) => { log(ok ? 'OK  ' : 'FAIL', what); if (!ok) fails.push(what); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const errs = [];
+async function open(name, ng) {
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, permissions: ['microphone'] });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(name + ' PE ' + String(e).slice(0, 300)));
+  pg.on('console', m => { if (m.type() === 'error' && !/favicon|fonts|404/.test(m.text())) errs.push(name + ' CE ' + m.text().slice(0, 200)); });
+  await pg.addInitScript(([n, g]) => { localStorage.clear(); localStorage.setItem('sn_set', JSON.stringify({ q: 0, name: n, ng: g })); }, [name, ng]);
+  await pg.goto(URL); await pg.waitForFunction(() => window.__dbg && document.querySelector('[data-m=mp]'), null, { timeout: 90000 }); await sleep(2500);
+  pg.ev = (js) => pg.evaluate('(()=>{const d=__dbg;' + js + '})()');
+  return pg;
+}
+const H = await open('Host', { diff: 1, hc: 0, traitor: 1, melee: 0, nolight: 0, halffood: 0 });
+await H.click('[data-m=mp]'); await sleep(500); await H.fill('#mpName', 'Host'); await H.click('[data-a=mpcreate]');
+await H.waitForSelector('.code', { timeout: 20000 }); const code = (await H.textContent('.code')).trim(); log('room', code);
+const C = [];
+for (const n of ['Ali', 'Veli']) { const p = await open(n, {}); await p.click('[data-m=mp]'); await sleep(400); await p.fill('#mpName', n); await p.fill('#mpCode', code); await p.click('[data-a=mpjoin]'); C.push(p); await sleep(1500); }
+await sleep(1500);
+check((await H.ev("return d.NET.lobby && d.NET.lobby.players.length")) === 3, 'lobby has 3 players');
+await H.click('[data-a=mpstart]'); await sleep(4000);
+await H.keyboard.press('Space'); await sleep(1500);
+// fast-forward the 60 s scramble: everybody into the bunker
+for (const p of [H, ...C]) await p.ev("d.P.x=0; d.P.z=-5;");
+await H.ev("d.ALLY().forEach(a=>{a.inside=true;a.zone='bunker'}); d.S.count=.2");
+for (let i = 0; i < 60; i++) { await sleep(1000); const ph = await Promise.all([H, ...C].map(p => p.ev('return d.S.phase'))); if (ph.every(x => x === 'day')) break; }
+const phases = await Promise.all([H, ...C].map(p => p.ev('return d.S.phase + "/" + d.P.zone')));
+check(phases.every(x => x.startsWith('day')), 'everyone reached day: ' + phases.join(' '));
+for (const p of [H, ...C]) await p.ev("document.getElementById('panel').hidden=true; d.S.ui=null;");
+const pids = await Promise.all([H, ...C].map(p => p.ev('return d.NET.pid')));
+// traitor: exactly one of the three is secretly infected (assigned ~4 s after start)
+await sleep(4000);
+const tr = await Promise.all([H, ...C].map(p => p.ev('return !!d.P.traitor')));
+check(tr.filter(Boolean).length === 1, 'exactly one traitor: ' + tr.join(','));
+for (const p of [H, ...C]) await p.ev("document.getElementById('panel').hidden=true; d.S.ui=null;");
+// go outside
+await H.ev("d.S.day=12; d.S.clock=12;");
+await sleep(1500);
+for (const [i, p] of [H, ...C].entries()) { await p.ev("d.bunkerDoor()"); }
+await sleep(4000);
+for (const [i, p] of [H, ...C].entries()) await p.ev(`d.P.x=${40 + i * 2}; d.P.z=22; d.P.yaw=Math.PI/2; d.P.hp=100;`);
+await H.ev("d.MONS().length=0; d.S.spawnT=1e9;");
+await sleep(2500);
+const zones = await Promise.all([H, ...C].map(p => p.ev('return d.P.zone')));
+check(zones.every(z => z === 'out'), 'everyone outside: ' + zones.join(','));
+const seen = await H.ev(`return [...d.RP.values()].map(r=>r.name+':'+Math.round(r.x)+','+Math.round(r.z)+':'+r.zone).join(' ')`);
+log('host sees', seen); check(/Ali:42,22:out/.test(seen) && /Veli:44,22:out/.test(seen), 'host sees client positions');
+// client kills a monster spawned by the host
+await H.ev("window.__m = d.spawnMon('stalker', 30, 22); __m.state='idle';"); await sleep(2500);
+await C[0].ev("const m=d.MONS().find(x=>x.alive); if(m){ const ox=d.P.x, oy=1.6, oz=d.P.z; const dx=m.x-ox, dz=m.z-oz, dy=1.2-oy, l=Math.hypot(dx,dy,dz); d.shootRay(ox,oy,oz,dx/l,dy/l,dz/l,500,80,d.P,false); }");
+await sleep(2500);
+check(!(await H.ev('return __m.alive')), 'client shot killed host monster');
+// downed + revive
+await C[0].ev("d.hurtPlayer(500)"); await sleep(2000);
+check(await H.ev(`return !!d.RP.get('${pids[1]}').down`), 'host sees Ali downed');
+check(await C[1].ev(`return !!d.RP.get('${pids[1]}').down`), 'Veli sees Ali downed');
+await C[1].ev(`d.hostDo('rev', { pid: '${pids[1]}', by: 'Veli' })`); await sleep(2500);
+check(!(await C[0].ev('return d.P.down')), 'Ali revived by Veli');
+// bleed out → zombie player
+await C[0].ev("d.hurtPlayer(500)"); await sleep(800); await C[0].ev("d.P.downT=.05"); await sleep(7000);
+check((await C[0].ev('return d.P.zmb')) === 1, 'Ali rose as a zombie');
+check(await H.ev(`return !!d.RP.get('${pids[1]}').zmb`), 'host sees Ali as zombie');
+const zhp = await C[0].ev('return d.P.hp');
+await H.ev(`const r=d.RP.get('${pids[1]}'); const ox=d.P.x, oy=1.6, oz=d.P.z; const dx=r.x-ox, dz=r.z-oz, dy=1.2-oy, l=Math.hypot(dx,dy,dz); d.shootRay(ox,oy,oz,dx/l,dy/l,dz/l,40,80,d.P,false);`); await sleep(2000);
+check((await C[0].ev('return d.P.hp')) < zhp, 'host bullet hurts zombie Ali (' + zhp + ' → ' + (await C[0].ev('return d.P.hp')) + ')');
+// zombie attacks Veli
+const vhp = await C[1].ev('return d.P.hp');
+await C[0].ev(`d.P.x=${44 + 1.2}; d.P.z=22; d.P.yaw=Math.PI/2; d.INP.firePressed=true;`); await sleep(1500);
+check((await C[1].ev('return d.P.hp')) < vhp || await C[1].ev('return d.P.down'), 'zombie Ali clawed Veli');
+// strangers sync to clients
+await C[1].ev('d.P.hp=100; d.P.down=false;');
+await H.ev("d.S.sgT=0; d.STRANGERS.length=0;"); await sleep(4000);
+const sgH = await H.ev('return d.STRANGERS.length'), sgC = await C[1].ev('return d.STRANGERS.length');
+check(sgH >= 1 && sgC === sgH, 'stranger synced to client (' + sgH + '/' + sgC + ')');
+// quest accepted by a client
+await C[1].ev("d.hostDo('qacc', { i: 0 })"); await sleep(2500);
+check(!!(await H.ev('return d.S.flags.q')) && !!(await C[1].ev('return d.S.flags.q')), 'client accepted quest, host+client see it');
+// flare from a client reaches host
+await C[1].ev("d.S.inv.flares=2; d.throwFlare()"); await sleep(1500);
+check((await H.ev('return d.FLARES.length')) >= 1, 'client flare simulated on host');
+// dog tamed by a client
+await H.ev("d.S.day=12; d.DOG=null; d.dogSpawnHost();"); await sleep(1500);
+await C[1].ev(`d.hostDo('dogtame', { pid: '${pids[2]}' })`); await sleep(2500);
+check((await C[1].ev('return d.DOG && d.DOG.st')) === 'follow', 'dog tamed by client and synced');
+// walkie-talkie voice (fake microphone)
+for (const p of [C[1], H]) await p.ev("d.S.inv.walkie=1");
+await H.ev("d.S.inv.walkie=1"); await sleep(1500);
+await H.ev("d.P.x=200; d.P.z=-100;");
+await C[1].ev("d.toggleMic(true)"); await sleep(1500); await C[1].ev("d.radioPTT(true)"); await sleep(4000);
+const rx = await H.ev(`return [...d.VC.speakers.keys()].join(',')`);
+log('host speakers', rx); check(rx.includes(pids[2] + 'r'), 'host received Veli over the radio');
+await C[1].ev("d.radioPTT(false)");
+// vote out Veli (2 of 3 votes)
+await H.ev(`d.hostDo('vote', { t: '${pids[2]}' })`); await C[0].ev(`d.hostDo('vote', { t: '${pids[2]}' })`); await sleep(2500);
+check((await C[1].ev('return d.P.exiled')) > 0, 'Veli voted out (exiled)');
+for (const [i, p] of [H, ...C].entries()) await p.screenshot({ path: `${OUT}/p${i}.png` });
+log('errors:', errs.length); for (const e of errs.slice(0, 30)) log(e);
+log('FAILS:', fails.length, fails.join(' | '));
+await browser.close();
+process.exit(fails.length || errs.length ? 1 : 0);
