@@ -40,6 +40,7 @@ async function netConnect() {
   s.on('c', ({ pid, m }) => onClientMsg(pid, m));
   s.on('r', ({ pid, m }) => onRelay(pid, m));
   s.on('voice', ({ pid, a, r }) => onVoice(pid, a, r));
+  s.on('rtc', ({ from, d }) => RTC.onSig(from, d));
   s.on('pjoin', d => { RP.set(d.pid, mkRP(d)); btoast(d.name + ' oyuna katıldı', 3); netSendFull(d.pid); });
   s.on('pleave', d => { const p = RP.get(d.pid); RP.delete(d.pid); if (p) btoast(p.name + ' oyundan ayrıldı', 3); });
   s.on('host', d => { NET.host = true; toast('Kurucu ayrıldı. Oyunu sen devraldın!', 5); if (d.ck) { loadSnap(d.ck); } else if (d.started && S.phase !== 'menu') { startDay(false); } });
@@ -254,7 +255,7 @@ function onEvent(m) {
   }
 }
 function onRelay(pid, m) {
-  if (!m) return; const r = RP.get(pid); if (!r || r.zone !== P.zone) return;
+  if (!m) return; const r = RP.get(pid); if (r && m.k === 'vr') { r.vr = !!m.on; return; } if (!r || r.zone !== P.zone) return;
   const s = spat(r.x, r.z);
   if (m.k === 'shot') { AU.shot(m.a, s[0] * .9, s[1]); r.shotT = T; part(r.x - Math.sin(r.yaw) * .7, 1.45, r.z - Math.cos(r.yaw) * .7, 0, 0, 0, .06, [1, .85, .5], 14, 0, true); }
   else if (m.k === 'flare') flareSpawn(m, false);
@@ -400,6 +401,7 @@ const VC = {
     if (this.enabled) return true; AU.init(); const ctx = AU.ctx;
     if (!ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Mikrofon desteklenmiyor');
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    RTC.setTrack(this.stream.getAudioTracks()[0] || null);
     this.src = ctx.createMediaStreamSource(this.stream);
     this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 7000;
     this.hp = ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 90;
@@ -422,16 +424,16 @@ const VC = {
     const rms = Math.sqrt(sum / frame.length); this.rms = rms;
     if (rms < this.noise * 2.5) this.noise = this.noise * .95 + rms * .05;
     const voice = rms > Math.max(.01, this.noise * 3), was = this.talking;
-    if (voice) this.hang = 5; else if (this.hang > 0) this.hang--;
+    if (voice) this.hang = 8; else if (this.hang > 0) this.hang--;
     this.talking = voice || this.hang > 0; MIC.talk = this.talking;
-    if (!this.talking || !NET.on || !NET.sock) return;
-    if (voice) { const want = Math.max(.8, Math.min(3, .12 / Math.max(rms, .005))); this.agc += (want - this.agc) * .15; }
+    if (!this.talking || !NET.on || !NET.sock || RTC.allUp()) return;
+    if (voice) { const want = Math.max(.8, Math.min(2.2, .12 / Math.max(rms, .005))); this.agc += (want - this.agc) * .15; }
     const n = frame.length, fd = 160, bytes = new Uint8Array(n);
     for (let i = 0; i < n; i++) { let v = frame[i] * this.agc; v = Math.tanh(v * 1.2) / 1.2; if (!was && i < fd) v *= i / fd; if (this.hang === 0 && !voice && i > n - fd) v *= (n - i) / fd; bytes[i] = linearToMu(v); }
     NET.sock.emit('voice', RADIO.on ? { a: toB64(bytes), r: 1 } : toB64(bytes));
   },
   stop() {
-    if (!this.enabled) return; this.enabled = false; MIC.talk = false;
+    if (!this.enabled) return; this.enabled = false; MIC.talk = false; RTC.setTrack(null);
     try { if (this.node.port) this.node.port.onmessage = null; this.src.disconnect(); this.hp.disconnect(); this.lp.disconnect(); this.node.disconnect(); this.mute.disconnect(); } catch (e) { }
     try { this.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
   },
@@ -447,13 +449,13 @@ const VC = {
     sp.gain.gain.setTargetAtTime(sp.radio ? 2.2 : Math.pow(Math.max(0, 1 - d / this.range), 1.3) * 1.6 * (mode === 'occ' ? .5 : 1), ctx.currentTime, .08);
     if (sp.pan && pos) { const dx = pos.x - P.x, dz = pos.z - P.z, l = Math.hypot(dx, dz) || 1; sp.pan.pan.setTargetAtTime(clamp((dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / l, -.7, .7), ctx.currentTime, .1); }
     const now = ctx.currentTime, ahead = sp.next - now; if (ahead > .7) return;
-    if (ahead < .01) { sp.next = now + .15; const f = Math.min(outLen, Math.round(outRate * .008)); for (let i = 0; i < f; i++) ch[i] *= i / f; }
+    if (ahead < .01) { sp.next = now + .25; const f = Math.min(outLen, Math.round(outRate * .008)); for (let i = 0; i < f; i++) ch[i] *= i / f; }
     sp.last = MU_TABLE[bytes[bytes.length - 1]];
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(sp.lp); src.start(sp.next); sp.next += outLen / outRate;
   }
 };
 function onVoice(pid, a, radio) {
-  const r = RP.get(pid); if (!r || typeof a !== 'string') return;
+  const r = RP.get(pid); if (!r || typeof a !== 'string' || RTC.ok(pid)) return;
   r.talkT = T;
   const d = r.zone === P.zone ? Math.hypot(r.x - P.x, r.z - P.z) : 999;
   // walkie-talkie: anywhere, through a crackly little speaker

@@ -107,7 +107,11 @@ await H.ev("d.S.inv.walkie=1"); await sleep(1500);
 await H.ev("d.P.x=200; d.P.z=-100;");
 await C[1].ev("d.toggleMic(true)"); await sleep(1500); await C[1].ev("d.radioPTT(true)"); await sleep(4000);
 const rx = await H.ev(`return [...d.VC.speakers.keys()].join(',')`);
-log('host speakers', rx); check(rx.includes(pids[2] + 'r'), 'host received Veli over the radio');
+const rtc = await H.ev(`const p=d.RTC.peers.get('${pids[2]}'); const r=d.RP.get('${pids[2]}'); return JSON.stringify({ up: !!(p&&p.up), lvl: p?+p.lvl.toFixed(3):0, vol: p&&p.el?+p.el.volume.toFixed(2):-1, vr: !!(r&&r.vr), peers: d.RTC.peers.size })`);
+log('host speakers', rx, 'rtc', rtc);
+check(/"up":true/.test(rtc), 'direct WebRTC voice link host <-> Veli');
+check(JSON.parse(rtc).lvl > 0.005, 'host hears Veli\'s microphone over WebRTC');
+check(rx.includes(pids[2] + 'r') || (/"vr":true/.test(rtc) && JSON.parse(rtc).vol > 0.5), 'host received Veli over the radio');
 await C[1].ev("d.radioPTT(false)");
 // vote out Veli (2 of 3 votes)
 await H.ev(`d.hostDo('vote', { v: '${pids[2]}' })`); await C[0].ev(`d.hostDo('vote', { v: '${pids[2]}' })`); await sleep(2500);

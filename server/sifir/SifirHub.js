@@ -141,7 +141,13 @@ export function attachSifir(io) {
       let r = 0; if (a && typeof a === 'object') { r = a.r ? 1 : 0; a = a.a; }
       if (!room || typeof a !== 'string' || a.length > 4000) return;
       const now = Date.now(); if (now - vWin > 1000) { vWin = now; vN = 0; } if (++vN > 25) return;
-      s.to(room.code).volatile.emit('voice', { pid: me.pid, a, r });
+      s.to(room.code).emit('voice', { pid: me.pid, a, r });
+    });
+    // WebRTC sesli sohbet için eşleştirme mesajları (teklif/cevap/aday) tek bir oyuncuya iletilir
+    s.on('rtc', (d) => {
+      if (!room || !d || typeof d.to !== 'string' || !d.d) return;
+      if (JSON.stringify(d.d).length > 16000) return;
+      const sid = sidOf(room, d.to); if (sid) nsp.to(sid).emit('rtc', { from: me.pid, d: d.d });
     });
     s.on('ck', (d) => { if (room && me.pid === room.host && typeof d === 'string' && d.length < 900000) { room.ck = d; const m = /"day":(\d+)/.exec(d); if (m) room.day = +m[1]; db.save(room); } });
     s.on('leave', () => leave(true));

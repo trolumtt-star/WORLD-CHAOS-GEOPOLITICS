@@ -71,7 +71,7 @@ const RADIO = { on: false, lastRx: 0, noiseT: 0 };
 function radioPTT(on) {
   if (on && !S.inv.walkie) { toast('Telsizin yok. Üretim (K) menüsünden yapabilirsin.', 2.5); return; }
   if (on && !VC.enabled) { toggleMic(true); }
-  if (RADIO.on === on) return; RADIO.on = on;
+  if (RADIO.on === on) return; RADIO.on = on; relay({ k: 'vr', on: on ? 1 : 0 });
   AU.noise(.12, .25, 0, 2500, 1800, 1, 'bandpass', .01, .05);
   const b = document.querySelector('[data-k=radio]'); if (b) b.classList.toggle('act', on);
   if (on) toast('TELSİZ: konuşuyorsun... herkes duyuyor (zombiler de)', 1.5);
