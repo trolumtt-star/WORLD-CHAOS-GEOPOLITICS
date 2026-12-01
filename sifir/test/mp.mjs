@@ -72,9 +72,11 @@ check(!(await C[0].ev('return d.P.down')), 'Ali revived by Veli');
 await C[0].ev("d.hurtPlayer(500)"); await sleep(800); await C[0].ev("d.P.downT=.05"); await sleep(7000); await C[0].ev('d.P.hp=170');
 check((await C[0].ev('return d.P.zmb')) === 1, 'Ali rose as a zombie');
 check(await H.ev(`return !!d.RP.get('${pids[1]}').zmb`), 'host sees Ali as zombie');
-await C[0].ev('d.P.x=36; d.P.z=22;'); await sleep(2000);
+await C[0].ev('d.P.x=36; d.P.z=22;');
+for (let i = 0; i < 8; i++) { await sleep(500); log('ali t' + i, await C[0].ev("return JSON.stringify({hp:d.P.hp, zd:d.P.zdead, zmb:d.P.zmb, al:d.P.alive, dn:d.P.down, x:Math.round(d.P.x), z:Math.round(d.P.z), zone:d.P.zone, ph:d.S.phase})")); }
 const zhp = await C[0].ev('return d.P.hp');
-await H.ev(`const r=d.RP.get('${pids[1]}'); const ox=d.P.x, oy=1.6, oz=d.P.z; const dx=r.x-ox, dz=r.z-oz, dy=1.2-oy, l=Math.hypot(dx,dy,dz); d.shootRay(ox,oy,oz,dx/l,dy/l,dz/l,40,80,d.P,false);`); await sleep(2000);
+await H.ev(`const r=d.RP.get('${pids[1]}'); const ox=d.P.x, oy=1.6, oz=d.P.z; const dx=r.x-ox, dz=r.z-oz, dy=1.2-oy, l=Math.hypot(dx,dy,dz); d.shootRay(ox,oy,oz,dx/l,dy/l,dz/l,40,80,d.P,false);`);
+for (let i = 0; i < 6; i++) { await sleep(400); log('ali after shot', await C[0].ev("return JSON.stringify({hp:d.P.hp, zd:d.P.zdead})"), 'host sees', await H.ev(`const r=d.RP.get('${pids[1]}'); return [Math.round(r.x),Math.round(r.z),r.zmb,r.hd]`)); }
 check((await C[0].ev('return d.P.hp')) < zhp, 'host bullet hurts zombie Ali (' + zhp + ' → ' + (await C[0].ev('return d.P.hp')) + ')');
 // zombie attacks Veli
 const vhp = await C[1].ev('return d.P.hp');
