@@ -7,9 +7,12 @@ const OUT = 'mp-shots'; fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log('[mp]', ...a);
 const fails = []; const check = (ok, what) => { log(ok ? 'OK  ' : 'FAIL', what); if (!ok) fails.push(what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+// one browser per player so every game loop keeps running at full speed (no background-tab throttling)
+const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+const browsers = [];
 const errs = [];
 async function open(name, ng) {
+  const browser = await chromium.launch({ args: ARGS }); browsers.push(browser);
   const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, permissions: ['microphone'] });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(name + ' PE ' + String(e).slice(0, 300)));
@@ -105,5 +108,5 @@ check((await C[1].ev('return d.P.exiled')) > 0, 'Veli voted out (exiled)');
 for (const [i, p] of [H, ...C].entries()) await p.screenshot({ path: `${OUT}/p${i}.png` });
 log('errors:', errs.length); for (const e of errs.slice(0, 30)) log(e);
 log('FAILS:', fails.length, fails.join(' | '));
-await browser.close();
+for (const b of browsers) await b.close();
 process.exit(fails.length || errs.length ? 1 : 0);
