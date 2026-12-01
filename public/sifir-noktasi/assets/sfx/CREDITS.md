@@ -24,3 +24,13 @@ Dosyalar kesildi, seviyelendi ve OGG Vorbis'e dönüştürüldü.
 | m_amb | Loopable Dungeon Ambience — https://opengameart.org/content/loopable-dungeon-ambience | JaggedStone |
 
 Hazır kesilmiş CC0 dosyalar şu açık kaynak projelerin ses klasörlerinden alındı (lisans kayıtları orada): Juan17la/laaf_game, HamaDler/sami-park-mayhem, mishariiigh/ArcadeZombieFPS.
+
+## Bu oyun için üretilen sesler
+
+| Dosya | Açıklama |
+|---|---|
+| help0-7 | Şehrin uzağından gelen "imdat / help me" çığlıkları. espeak-ng (GPL-3 araç; üretilen ses serbest) ile sentezlendi, perde, titreşim, mesafe filtresi ve yankı ile işlendi. |
+| hm0-4 | "Yalvaran" zombinin sesi: "help me / god help me" cümleleri sentezlendi, kalınlaştırıldı ve TERS çevrildi. |
+| hw0-2 | Aynı zombinin yakındayken fısıldadığı ters çevrilmemiş "help me". |
+
+Arayüz simgeleri: Tabler Icons (MIT), `sifir/icons/TABLER-LICENSE.txt`.

@@ -137,6 +137,10 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 .ic b{font:600 15px Oswald,sans-serif;letter-spacing:.03em}.ic span{font-size:13px;color:var(--dim)}.ic em{font-size:12px;color:var(--haz);font-style:normal}
 .ic.off{opacity:.38}.ic.sel{border-color:var(--haz)}
 .ic button{min-height:36px;padding:6px 10px;font-size:14px;justify-content:center}
+.rsl{display:flex;flex-wrap:wrap;gap:6px 14px}.rs b{color:var(--haz)}
+.ic .cost{font-size:12px}.ic .cost em{font-style:normal;color:#cfc8b8;margin-right:6px}.ic .cost em.no{color:#e06a5a}
+.ic button:disabled{opacity:.45;cursor:default}
+h3 .ico{width:18px;height:18px;display:inline-block;vertical-align:-3px;margin-right:4px}
 #map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;border:2px solid var(--haz);box-shadow:0 10px 60px #000}
 /* TOUCH */
 #touch{position:fixed;inset:0;z-index:2}
@@ -146,6 +150,9 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 .tb{position:absolute;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,255,255,.3);font:600 12px/1 Oswald,sans-serif;letter-spacing:.05em;color:#fff}
 .tb.dn{background:rgba(232,195,74,.45)}.tb.act{border-color:var(--haz);color:var(--haz)}
 .tb.big{width:86px;height:86px;font-size:15px}.tb.md{width:60px;height:60px}.tb.sm{width:46px;height:46px;border-radius:10px;font-size:11px}
+.ico{width:56%;height:56%;display:block;pointer-events:none}.tb.sm .ico{width:62%;height:62%}.tb.big .ico{width:50%;height:50%}
+#gear{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:40px;height:40px;padding:8px;border-radius:50%;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3);color:#fff;pointer-events:auto;min-height:0;display:grid;place-items:center;z-index:40}#gear .ico{width:100%;height:100%}#gear:hover{border-color:var(--haz);color:var(--haz)}
+.ic b .ico,.cr .ico{width:18px;height:18px;display:inline-block;vertical-align:-3px;margin-right:6px}
 #tr2{position:absolute;right:calc(max(12px,env(safe-area-inset-right)) + 250px);top:12px;display:flex;gap:6px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b0a08;font:600 20px Oswald,sans-serif;letter-spacing:.2em;color:var(--dim)}
 @media(max-width:700px){
@@ -161,8 +168,8 @@ button.pri.alt{background:transparent;color:var(--haz)}button.pri.alt span{color
 }
 #menu{overflow-y:auto}
 @media(max-height:520px){#menu{align-items:start;padding-top:16px}#menu h1{font-size:min(9vw,15vh)}.tag{margin:6px 0 12px;font-size:15px}.hz{margin-bottom:10px}.mb button{min-height:42px;padding:10px 14px}}
-body.touch #tr2{right:auto;left:max(10px,env(safe-area-inset-left));top:108px;flex-direction:column;transform:none;bottom:auto;gap:4px}
-body.touch #tr2 .tb.sm{width:50px;height:26px;font-size:10px}
+body.touch #tr2{right:auto;left:max(10px,env(safe-area-inset-left));top:108px;display:grid;grid-template-columns:repeat(2,40px);transform:none;bottom:auto;gap:5px}
+body.touch #tr2 .tb.sm{width:40px;height:34px}
 body.touch #toasts{top:21vh}body.touch .toast{font-size:13px;padding:6px 10px}
 body.touch #br{right:auto;left:50%;transform:translateX(-50%);top:6px;bottom:auto;text-align:center}
 body.touch #res,body.touch #team{display:none}body.touch #ammo{font-size:22px}body.touch #wname{font-size:12px}
@@ -200,7 +207,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
     <h1>SIFIR<br><em>NOKTASI</em></h1>
     <p class="tag">Bomba düşmeden önce 60 saniyen var. Sonrası kül, açlık ve sesi duyan kör şeyler.</p>
     <div class="mb">
-      <button class="pri" data-m="new">TEK BAŞINA OYNA <span style="color:#111">≈ 1 saat</span></button>
+      <button class="pri" data-m="new">TEK BAŞINA OYNA <span style="color:#111">100 gün</span></button>
       <button class="pri alt" data-m="mp">ARKADAŞLARLA OYNA <span>2-6 kişi · sesli</span></button>
       <button data-m="cont" id="mcont">Son günden devam et</button>
       <div class="set">
@@ -214,7 +221,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
     </div>
     <div id="mhelp" hidden>
       <p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş · <b>Shift</b> koş · <b>C</b> eğil · <b>E</b> (basılı) etkileşim</p>
-      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>I</b> envanter · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
+      <p><b>F</b> fener · <b>R</b> şarjör · <b>1-4</b> silah · <b>H</b> ilk yardım · <b>G</b> maske · <b>I</b> envanter · <b>K</b> üretim · <b>B</b> inşa · <b>Q</b> ekip · <b>V</b> bağır · <b>M</b> harita</p>
       <p>Telefonda: sol yarı yürüme çubuğu, sağ yarıyı sürükleyerek bak. Düşük grafik telefonda akıcı çalışır.</p>
       <p>Mutantlar <b>kör</b>. Işık seni ele vermez, <b>ses</b> verir. Mikrofonu açarsan kendi sesin de duyulur.</p>
     </div>
@@ -226,25 +233,26 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
 <canvas id="map" hidden></canvas>
 <div id="touch" hidden>
   <div id="stick"><div id="knob"></div></div>
-  <div class="tb big" data-k="fire" style="right:26px;bottom:110px">ATEŞ</div>
-  <div class="tb md" data-k="use" style="right:124px;bottom:56px">E</div>
-  <div class="tb md" data-k="weap" style="right:30px;bottom:24px">SİLAH</div>
-  <div class="tb md" data-k="reload" style="right:124px;bottom:130px">R</div>
-  <div class="tb md" data-k="crouch" style="right:118px;bottom:204px">EĞİL</div>
-  <div class="tb md" data-k="sprint" style="right:40px;bottom:214px">KOŞ</div>
-  <div class="tb md" data-k="flash" style="right:196px;bottom:90px">FENER</div>
+  <div class="tb big" data-k="fire" data-ic="crosshair" style="right:26px;bottom:110px"></div>
+  <div class="tb md" data-k="use" data-ic="hand-grab" style="right:124px;bottom:56px"></div>
+  <div class="tb md" data-k="weap" data-ic="switch-horizontal" style="right:30px;bottom:24px"></div>
+  <div class="tb md" data-k="reload" data-ic="reload" style="right:124px;bottom:130px"></div>
+  <div class="tb md" data-k="crouch" data-ic="arrow-big-down-lines" style="right:118px;bottom:204px"></div>
+  <div class="tb md" data-k="sprint" data-ic="run" style="right:40px;bottom:214px"></div>
+  <div class="tb md" data-k="flash" data-ic="bulb" style="right:196px;bottom:90px"></div>
   <div id="tr2">
-    <div class="tb sm" data-k="inv" style="position:static">ÇANTA</div>
-    <div class="tb sm" data-k="map" style="position:static">HRT</div>
-    <div class="tb sm" data-k="build" style="position:static">İNŞA</div>
-    <div class="tb sm" data-k="mask" style="position:static">MSK</div>
-    <div class="tb sm" data-k="heal" style="position:static">İLAÇ</div>
-    <div class="tb sm" data-k="shout" style="position:static">BAĞIR</div>
-    <div class="tb sm" data-k="team" style="position:static">EKİP</div>
-    <div class="tb sm" data-k="mic" style="position:static">MİK</div>
-    <div class="tb sm" data-k="pause" style="position:static">II</div>
+    <div class="tb sm" data-k="inv" data-ic="backpack" style="position:static"></div>
+    <div class="tb sm" data-k="craft" data-ic="tools" style="position:static"></div>
+    <div class="tb sm" data-k="map" data-ic="map-2" style="position:static"></div>
+    <div class="tb sm" data-k="build" data-ic="hammer" style="position:static"></div>
+    <div class="tb sm" data-k="mask" data-ic="mask" style="position:static"></div>
+    <div class="tb sm" data-k="heal" data-ic="first-aid-kit" style="position:static"></div>
+    <div class="tb sm" data-k="shout" data-ic="speakerphone" style="position:static"></div>
+    <div class="tb sm" data-k="team" data-ic="users-group" style="position:static"></div>
+    <div class="tb sm" data-k="mic" data-ic="microphone" style="position:static"></div>
   </div>
 </div>
+<button id="gear" data-ic="settings" title="Duraklat / Ayarlar (ESC)" hidden></button>
 <div id="loading">YÜKLENİYOR</div>
 <noscript>Bu oyun için JavaScript gerekli.</noscript>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>

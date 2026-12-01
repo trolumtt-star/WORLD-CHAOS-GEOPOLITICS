@@ -31,7 +31,7 @@ function resetPlayer() {
 function newState() {
   return {
     phase: 'menu', ui: null, day: 1, clock: 7, morale: 70, kills: 0,
-    inv: { w: { fist: 1, axe: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0 }, ammo: { p: 0, s: 0, r: 0 }, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
+    inv: { w: { fist: 1, axe: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0 }, ammo: { p: 0, s: 0, r: 0 }, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
     team: [], structs: [], looted: {}, cut: {}, scrap: {}, flags: {}, heard: {}, cars: null, taken: {}
   };
 }
@@ -49,6 +49,7 @@ const MDEF = {
   crawler: { hp: 75, walk: 1.5, run: 6.4, dmg: 14, reach: 1.5, hear: 1.2, sc: 1 },
   brute: { hp: 480, walk: .8, run: 3.4, dmg: 40, reach: 2.9, hear: .9, sc: 2.3 },
   screamer: { hp: 95, walk: .9, run: 4.3, dmg: 12, reach: 1.6, hear: 1.4, sc: 1 },
+  helper: { hp: 150, walk: .75, run: 4.7, dmg: 24, reach: 1.8, hear: 1.15, sc: 1.04 },
   boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 }
 };
 const ITEMS = {
@@ -84,12 +85,21 @@ const BROAD = {
   8: { who: 'Rıza, Karaborsa', l: ['Hayatta kalanlar, dinleyin.', 'Eski metro istasyonunun altındaki laboratuvarda bir pazar kurduk.', 'Silah, mermi, ilaç... Parası olan asker de kiralar, zırhlı araç da alır.', 'Kapıya üç kez vurun. Sessizce.'], unlock: 'market' },
   9: { who: 'Afet ve Acil Durum Yayını', l: ['Günlük duyuru: yağmur suyunu içmeyin.', 'Şişmiş konserve kutularını atın.', 'Kızılay su dağıtımı... iptal edilmiştir.'] },
   10: { who: 'Afet ve Acil Durum Yayını', l: ['UYARI: Bu gece büyük sürü hareketleri bekleniyor.', 'Sığınağınızın girişini barikatlarla güçlendirin.', 'Işık onları çekmez. Ses çeker. Unutmayın.'], warn: 'siege' },
-  11: { who: 'Kuzey Tahliye Komutanlığı', l: ['Burası Kuzey Tahliye Komutanlığı.', 'Eski stadyumdan helikopterle tahliye yapılacak.', 'Ancak reaktör bölgesindeki büyük yaratık hava sahasını kapatıyor.', 'Ona Ana diyoruz. O ölmeden helikopter inemez.'], unlock: 'boss' },
+  11: { who: 'Kuzey Tahliye Komutanlığı', l: ['Burası Kuzey Tahliye Komutanlığı.', 'Son tahliye 100. GÜNDE eski stadyumdan yapılacak.', 'Reaktör bölgesindeki büyük yaratık hava sahasını kapatıyor. Ona Ana diyoruz.', 'Ana ölürse helikopter daha erken iner. Ölmezse yüzüncü güne kadar dayanın.'], unlock: 'boss' },
   12: { who: 'Askeri kanal (parazitli)', l: ['...tahliye listesi... sadece temiz olanlar...', '...laboratuvara transfer... denek sayısı yetersiz...', '...bu kayıt silinsin...'], creepy: 1 },
-  13: { who: 'Kuzey Tahliye Komutanlığı', l: ['Son çağrı. Helikopter iki gün içinde kalkacak.', 'Stadyuma gelin. Silahlarınızı teslim edin.'] },
-  14: { who: 'Kuzey Tahliye Komutanlığı', l: ['Yarın son gün. Bekleyemeyiz.'] },
+  13: { who: 'Hayatta kalan (Ahmet, kilise)', l: ['Geceleri kilisenin oradan yardım çığlıkları geliyor.', 'Gitme. Onlar insan değil. Bizi taklit ediyorlar.', '"Yardım et" diye bağıranlara yaklaşma.'], creepy: 1 },
+  25: { who: 'Kuzey Tahliye Komutanlığı', l: ['Tahliyeye 75 gün. Kuzeydeki askeri üs düştü.', 'Üsteki silah dolapları hâlâ dolu olabilir. Ama devler orada yuva yaptı.'] },
+  40: { who: '??? Bilinmeyen frekans', l: ['...geceleri daha hızlılar...', '...ama karanlıkta düşürdükleri de daha çok...', '...gece avla, gündüz saklan...'], creepy: 1 },
+  50: { who: 'Kuzey Tahliye Komutanlığı', l: ['Yarı yoldasınız. Tahliyeye 50 gün.', 'Yakıt, ilaç ve mermi üretmeyi öğrenin. Kimse size getirmeyecek.'] },
+  75: { who: 'Kuzey Tahliye Komutanlığı', l: ['Tahliyeye 25 gün. Devler çoğalıyor.', 'Doğudaki ormanın ötesinde yuvaları var. Sakın gece yaklaşmayın.'] },
+  90: { who: 'Kuzey Tahliye Komutanlığı', l: ['On gün kaldı. Stadyuma giden yolu temizleyin.', 'Bu gece de sürü geliyor. Barikatlarınızı güçlendirin.'], warn: 'siege' },
+  95: { who: 'Kuzey Tahliye Komutanlığı', l: ['Beş gün. Helikopter 100. günün sabahı stadyuma inecek.', 'Gün batımına kadar bekleyecek. Sonra kalkacak. Bir daha gelmeyecek.'] },
+  99: { who: 'Kuzey Tahliye Komutanlığı', l: ['Yarın. Yarın sabah. Stadyum, kuzey.', 'Hayatta olan herkes gelsin. Tekrar ediyorum: YARIN.'] },
+  100: { who: 'Kuzey Tahliye Komutanlığı', l: ['Helikopter iniyor. Stadyumdayız.', 'Gün batımında kalkıyoruz. Çabuk olun!'] },
 };
-const FILLER = ['Kayıp ilanı: yedi yaşında bir kız çocuğu, kırmızı montlu. Gören...', 'Hava durumu: kül yağışı devam edecek. Görüş mesafesi elli metre.', 'Eczanelerin yağmalandığı bildiriliyor.', 'Bir dinleyici: annem hâlâ dışarıda. Duyan varsa lütfen...', 'Elektrik şebekesi devre dışı. Tekrar ediyorum, devre dışı.'];
+for (let d = 20; d < 100; d += 10) if (!BROAD[d]) BROAD[d] = { who: 'Afet ve Acil Durum Yayını', l: ['UYARI: Bu gece yine büyük sürü hareketi bekleniyor.', 'Sayıları her seferinde artıyor. Devler de aralarında.', 'Barikatlarınızı güçlendirin. Ses çıkarmayın.'], warn: 'siege' };
+const FILLER = ['Kayıp ilanı: yedi yaşında bir kız çocuğu, kırmızı montlu. Gören...', 'Hava durumu: kül yağışı devam edecek. Görüş mesafesi elli metre.', 'Eczanelerin yağmalandığı bildiriliyor.', 'Bir dinleyici: annem hâlâ dışarıda. Duyan varsa lütfen...', 'Elektrik şebekesi devre dışı. Tekrar ediyorum, devre dışı.', 'Kilisenin oradan geceleri imdat sesleri geliyor. Gitmeyin.', 'Çiftlikte hâlâ yiyecek olabilir. Batıda, şehrin dışında.', 'AVM yıkıldı ama alt kat raflar dolu diyorlar.'];
+const siegeDue = () => S.day % 10 === 0 && S.day < 100 && !S.flags['sg' + S.day];
 const NOTES = {
   1: { t: 'Polis olay raporu #44', b: 'Şehir laboratuvarındaki "SESSİZLİK" projesinin personeli, saldırıdan üç gün önce karantinaya alındı. Bir laborant gözlerini kaybettiğini, ama "duvarların arkasındaki kalp atışlarını duyabildiğini" söyledi. Rapor üst makam tarafından GİZLİ olarak işaretlendi.' },
   2: { t: 'Hasta dosyası: Sıfır Numaralı Hasta', b: 'Ayla K., 34, laboratuvar araştırmacısı. Hamile. Gözlerde hızlı dejenerasyon, işitme eşiği normalin kırk katı. Hasta sürekli "çocuğum onları çağırıyor" diye tekrarlıyor. Reaktör bölgesindeki tesise sevk edildi. Not: bu kadın Ana olarak bilinen şeyin ta kendisi.' },
@@ -186,7 +196,7 @@ function setupInts() {
   });
   for (const t of TREES) addInt({ id: t.id, zone: 'out', x: t.x, z: t.z, r: 2.2, hold: 0, label: () => S.inv.w.axe ? 'Ağacı kes (baltayla vur)' : 'Ağaç (kesmek için balta lazım)', cond: () => !S.cut[t.id] && !P.car, fn: () => { } });
   for (const s of SCRAPS) addInt({ id: s.id, zone: 'out', x: s.x, z: s.z, r: 2.2, hold: 1.4, label: () => `Hurda metal topla (${S.scrap[s.id] == null ? s.left : S.scrap[s.id]})`, cond: () => (S.scrap[s.id] == null ? s.left : S.scrap[s.id]) > 0 && !P.car, fn: () => gatherScrap(s) });
-  addInt({ id: 'heli', zone: 'out', x: 10, z: -165, r: 7, label: () => 'HELİKOPTER: Kararını ver', cond: () => S.flags.bossDead, fn: openFinal });
+  addInt({ id: 'heli', zone: 'out', x: 10, z: -165, r: 7, label: () => 'HELİKOPTER: Kararını ver', cond: () => (S.flags.bossDead || S.day >= 100) && !!HELI && !S.flags.heliGone, fn: openFinal });
   addInt({ id: 'car', zone: 'out', x: 0, z: 0, r: 3, dyn: 1, label: () => 'Araca bin', cond: () => false, fn: () => { } });
 }
 let PROMPT_P = null;
@@ -208,6 +218,16 @@ function lootTable(t) {
   if (t === 'street' || t === 'car') { add(r() < .4, i => i.food += 1, '1 yiyecek'); add(r() < .35, i => i.water += 1, '1 su'); add(r() < .3, i => i.metal += 2, '2 metal'); add(r() < .25, i => i.batt += 1, '1 pil'); add(r() < .2, i => i.ammo.p += 6, '6 mermi'); add(r() < .12, i => i.ammo.s += 4, '4 fişek'); add(r() < .15, i => i.filters += 1, 'filtre'); }
   if (t === 'police') { if (!S.inv.w.pistol) add(true, i => { i.w.pistol = 1; i.mag.pistol = 12; }, 'TABANCA'); add(true, i => i.ammo.p += 12, '12 mermi'); add(r() < .4, i => i.ammo.s += 6, '6 fişek'); add(r() < .25, i => i.ammo.r += 15, '15 tüfek mermisi'); add(r() < .2 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); }
   if (t === 'hosp') { add(r() < .8, i => i.med += 1, 'ilk yardım'); add(r() < .4, i => i.filters += 1, 'filtre'); add(r() < .3, i => i.water += 2, '2 su'); }
+  if (t !== 'note') {
+    add(r() < ({ home: .35, super: .3, farm: .5, camp: .3 }[t] || .12), i => i.dirty += 1 + (r() * 2 | 0), 'kirli su');
+    add(r() < ({ home: .3, super: .35, farm: .65, camp: .3, hc: .4 }[t] || .06), i => i.meat += 1 + (r() * 2 | 0), 'çiğ et');
+    add(r() < ({ home: .35, hosp: .55, camp: .45, street: .2, car: .2, hc: .35 }[t] || .12), i => i.cloth += 1 + (r() * 2 | 0), 'kumaş');
+    add(r() < ({ hosp: .5, gas: .6, police: .35, base: .6, nest: .5, super: .2 }[t] || .08), i => i.chem += 1 + (r() * 2 | 0), 'kimyasal');
+  }
+  if (t === 'base') { add(true, i => i.ammo.r += 10 + (r() * 15 | 0), 'tüfek mermisi'); add(r() < .5, i => i.ammo.s += 6, '6 fişek'); add(r() < .3, i => i.filters += 2, '2 filtre'); add(r() < .25 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); add(r() < .25 && !S.inv.w.shotgun, i => { i.w.shotgun = 1; i.mag.shotgun = 6; }, 'POMPALI TÜFEK'); add(r() < .5, i => i.metal += 4, '4 metal'); }
+  if (t === 'nest') { add(true, i => i.cash += 60 + (r() * 120 | 0), 'yuva hazinesi'); add(r() < .6, i => i.ammo.r += 20, '20 tüfek mermisi'); add(r() < .5, i => i.med += 2, '2 ilk yardım'); add(r() < .3 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); }
+  if (t === 'farm') { add(true, i => i.food += 1 + (r() * 3 | 0), 'yiyecek'); add(r() < .6, i => i.water += 2, '2 su'); add(r() < .4, i => i.wood += 3, '3 odun'); }
+  if (t === 'camp') { add(r() < .5, i => i.batt += 2, '2 pil'); add(r() < .4, i => i.ammo.p += 10, '10 mermi'); add(r() < .3, i => i.med += 1, 'ilk yardım'); add(r() < .3, i => i.filters += 1, 'filtre'); }
   if (t === 'hc') { add(true, i => i.food += 1 + (r() * 2 | 0), 'yiyecek'); add(r() < .7, i => i.water += 1, 'su'); add(r() < .35, i => i.med += 1, 'ilk yardım'); add(r() < .3, i => i.batt += 1, 'pil'); add(r() < .25, i => i.ammo.s += 4, '4 fişek'); add(r() < .2, i => i.wood += 3, '3 odun'); }
   if (t === 'gas') { add(r() < .5, i => i.batt += 2, '2 pil'); }
   if (t === 'home') { add(r() < .3, i => i.med += 1, 'ilk yardım'); add(r() < .25, i => i.batt += 1, 'pil'); add(r() < .2 && !S.inv.mask, i => { i.mask = 1; i.filters += 1; }, 'GAZ MASKESİ'); if (!S.inv.flash) add(r() < .3, i => i.flash = 1, 'EL FENERİ'); }
@@ -362,6 +382,7 @@ function updateBlast(dt) {
 }
 function startDay(first) {
   setPre(false); closePanel();
+  for (const k of ['cloth', 'chem', 'meat', 'dirty']) if (S.inv[k] == null) S.inv[k] = 0;
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
   if (isMP() && !isClient()) { hev('day', { first: !!first, txt: S.phase === 'blast' ? 'İKİ GÜN SONRA' : '' }); for (const r of RP.values()) { r.zone = 'bunker'; r.alive = true; } }
   S.phase = 'day'; P.zone = 'bunker'; P.x = 497.5; P.z = -2.6; P.yaw = -Math.PI / 2 - .4; P.pitch = 0; P.car = null; P.flOn = false; P.maskOn = false; P.st = 100;
@@ -370,7 +391,8 @@ function startDay(first) {
   placeAllies([[496, -3.2, Math.PI], [501, 3.2, 0], [498.5, 3.2, 0], [496, 3.2, 0], [498.5, -3.2, Math.PI]]);
   if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8]][NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; }
   if (!isClient()) {
-    if (S.day >= 16 && !S.flags.bossDead) { ending('terk'); return; }
+    if (S.day > 100) { ending('terk'); return; }
+    if ((S.day >= 100 || S.flags.bossDead) && !HELI && !S.flags.heliGone) HELI = { t: 0 };
     checkpoint(); if (isMP() && NET.sock) NET.sock.emit('ck', CKPT); NET.dirty = true;
   }
   locBig('GÜN ' + S.day);
@@ -379,7 +401,9 @@ function startDay(first) {
     setTimeout(() => (aliveAllies()[0] || !isMP()) && say(aliveAllies()[0] ? aliveAllies()[0].name : 'Sen', aliveAllies()[0] ? 'Hâlâ yaşıyoruz... değil mi?' : '(Sığınakta yalnızsın. Sadece jeneratörün uğultusu.)', 3.5), 1200);
     setTimeout(() => toast('Radyoyu dinle (masa). Günü bitirmek için yatağa yat.', 5), 3800);
   }
-  if (S.day === 5) setTimeout(() => toast('Kapı artık açılabilir. Maske tak (G), erzak bul ve kararmadan dön.', 6), 2500);
+  if (S.day === 5) setTimeout(() => toast('Kapı artık açılabilir. Maske tak (G), erzak bul. Gece daha tehlikeli ama daha kârlı.', 6), 2500);
+  if (S.day === 100) setTimeout(() => { btoast('100. GÜN · TAHLİYE: Helikopter stadyuma indi! Gün batımında kalkacak.', 8); AU.heliFly && AU.heliFly(); }, 2200);
+  else if (S.day >= 90) setTimeout(() => toast('Tahliyeye ' + (100 - S.day) + ' gün kaldı.', 4), 2200);
   if (S.pendingEvent) { const e = S.pendingEvent; S.pendingEvent = null; if (e === 'scratch') setTimeout(() => AU.scratch(1), 900); }
 }
 function objective() {
@@ -388,14 +412,15 @@ function objective() {
   if (S.phase === 'siege') return 'Sürüye karşı dayan: ' + Math.ceil(S.siege.t) + ' sn';
   if (S.phase !== 'day') return '';
   const o = [];
-  if (S.flags.bossDead) o.push('Stadyuma git, helikopter seni bekliyor (kuzey)');
+  if (S.flags.bossDead || S.day >= 100) o.push(S.flags.heliGone ? 'Helikopter gitti...' : 'Stadyuma git, helikopter seni bekliyor (kuzey)' + (S.day >= 100 && !S.flags.bossDead ? ' · gün batımına kadar' : ''));
+  else if (S.day >= 5) o.push('Tahliye: ' + (100 - S.day) + ' gün');
   else if (S.flags.boss) o.push('Reaktör kraterine git ve ANA\'yı öldür. Sırtındaki ve göğsündeki yeşil keselere ateş et');
   if (S.day < 5) o.push('Radyoyu dinle. Yatağa yatıp günü bitir');
   else {
     if (S.inv.food < aliveAllies().length + 1) o.push('Yiyecek bul (' + S.inv.food + '/' + (aliveAllies().length + 1) + ')');
     if (S.flags.market && !S.flags.marketSeen) o.push('Eski metroyu bul: laboratuvar pazarı (M: harita)');
-    if (S.day === 10 && !S.flags.siegeDone) o.push('BU GECE SÜRÜ GELİYOR: sığınağın çevresine barikat kur (B)');
-    if (P.zone === 'out' && S.clock > 19) o.push('Hava karardı. Sığınağa dön');
+    if (siegeDue()) o.push('BU GECE SÜRÜ GELİYOR: sığınağın çevresine barikat kur (B)');
+    if (P.zone === 'out' && S.clock > 19.5) o.push('GECE: daha hızlılar ama iki kat ganimet. Sabaha karşı dön');
   }
   return o.join(' · ');
 }
@@ -439,7 +464,7 @@ function aliveCount() { return 1 + aliveAllies().length + RP.size; }
 function openSummary() {
   if (S.phase !== 'day') return;
   if (isClient()) { csend({ t: 'act', a: 'sleep' }); toast('Günü kurucu bitirir. Ona haber verildi.', 3); return; }
-  if (S.day === 10 && !S.flags.siegeDone) {
+  if (siegeDue()) {
     panel(`<h2>Gece çöküyor</h2><p>Radyo uyarmıştı: sürü bu gece geliyor. Dışarıda sabaha kadar dayanmanız gerek. Kurduğun barikatlar, kiraladığın askerler, mermilerin... Hepsi bu gece için.</p>
     <p class="dim">Barikat: ${STRUCTS.length} parça · Ekip: ${aliveCount()} kişi · Mermi: ${S.inv.ammo.p}/${S.inv.ammo.s}/${S.inv.ammo.r}</p>
     <div class="row"><button data-a="siege">Nöbete çık</button><button class="ghost" data-a="close">Biraz daha hazırlan</button></div>`); return;
@@ -506,13 +531,13 @@ function updateSiege(dt) {
   if (isClient()) return;
   if (s.next <= 0 && s.wave < 4) {
     s.wave++; s.next = 32; const a0 = R() * TAU;
-    const n = 4 + s.wave * 2;
-    for (let i = 0; i < n; i++) { const a = a0 + rr(-.7, .7), d = rr(48, 60); const m = spawnMon(i === 0 && s.wave >= 3 ? 'brute' : i % 4 === 0 ? 'crawler' : i % 5 === 1 ? 'screamer' : 'stalker', Math.sin(a) * d, Math.cos(a) * d); if (m) { m.state = 'invest'; m.tx = rr(-4, 4); m.tz = rr(-2, 8); } }
+    const n = 4 + s.wave * 2 + Math.min(10, Math.floor(S.day / 10) * 2);
+    for (let i = 0; i < n; i++) { const a = a0 + rr(-.7, .7), d = rr(48, 60); const m = spawnMon((i === 0 && s.wave >= 3) || (i % 7 === 3 && S.day >= 30) ? 'brute' : i % 4 === 0 ? 'crawler' : i % 5 === 1 ? 'screamer' : 'stalker', Math.sin(a) * d, Math.cos(a) * d); if (m) { m.state = 'invest'; m.tx = rr(-4, 4); m.tz = rr(-2, 8); } }
     AU.roar(.4); btoast('Dalga ' + s.wave + ' / 4', 2);
   }
   if (R() < dt * .3) noise(rr(-3, 3), rr(-4, 4), 60, null);
   if (s.t <= 0) {
-    S.flags.siegeDone = 1; S.phase = 'day';
+    S.flags.siegeDone = 1; S.flags['sg' + S.day] = 1; S.phase = 'day';
     for (const m of MONS) m.flee = 1;
     toast('ŞAFAK SÖKTÜ. Dayanabildin! +150₺ (Rıza ödül koymuştu)', 6); S.inv.cash += 150; hev('siegeEnd');
     setTimeout(() => { toBunker(); setTimeout(openSummary, 700); }, 3000);
@@ -623,7 +648,7 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), craft: v => craftDo(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
@@ -639,7 +664,7 @@ function invPanel() {
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
   ${C('El feneri', i.flash ? '%' + Math.ceil(P.batt) : 0, i.batt + ' yedek pil', i.flash ? 'flash' : null, P.flOn ? 'Kapat' : 'Aç')}
   ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
-  <h3>Malzeme</h3><div class="igrid">${C('Odun', i.wood, 'inşa / satış')}${C('Hurda metal', i.metal, 'inşa / satış')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
+  <h3>Malzeme <small class="dim">(K: üretim)</small></h3><div class="igrid">${C('Odun', i.wood, 'inşa / üretim')}${C('Hurda metal', i.metal, 'inşa / üretim')}${C('Kumaş', i.cloth, 'sargı, filtre')}${C('Kimyasal', i.chem, 'mermi, ilaç')}${C('Çiğ et', i.meat, 'pişirince yiyecek')}${C('Kirli su', i.dirty, 'kaynatınca su')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
   <h3>Gizli belgeler ${i.notes.length}/3</h3><div class="igrid">${[1, 2, 3].map(n => i.notes.includes(n) ? `<div class="ic"><b>${NOTES[n].t}</b><button data-a="rnote" data-v="${n}">Oku</button></div>` : `<div class="ic off"><b>???</b><span>Bulunmadı</span></div>`).join('')}</div>
   <div class="row"><button data-a="close">Kapat (I)</button></div>`, 'invp');
 }
@@ -651,6 +676,57 @@ function invUse(k) {
   else if (k === 'mask') toggleMask();
   else if (k === 'flash') toggleFlash();
   invPanel();
+}
+/* ---------- crafting ---------- */
+const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺' };
+const CRAFT = [
+  { g: 'Yiyecek ve su', ic: 'campfire', l: [
+    { id: 'cook', n: 'Et pişir', ic: 'meat', c: { meat: 2, wood: 1 }, d: '+2 yiyecek', f: i => i.food += 2 },
+    { id: 'boil', n: 'Su kaynat', ic: 'droplet', c: { dirty: 2, wood: 1 }, d: '+2 temiz su', f: i => i.water += 2 },
+    { id: 'stew', n: 'Büyük kazan çorba', ic: 'flame', c: { meat: 3, dirty: 2, wood: 2 }, d: '+4 yiyecek, +1 su', f: i => { i.food += 4; i.water += 1; } }] },
+  { g: 'Tıbbi', ic: 'first-aid-kit', l: [
+    { id: 'med', n: 'İlk yardım', ic: 'first-aid-kit', c: { cloth: 2, chem: 1 }, d: '+1 ilk yardım (+50 can)', f: i => i.med += 1 },
+    { id: 'filter', n: 'Maske filtresi', ic: 'filter', c: { cloth: 1, chem: 1 }, d: '+1 filtre', f: i => i.filters += 1 },
+    { id: 'mask', n: 'Gaz maskesi', ic: 'mask', c: { cloth: 3, metal: 2, chem: 1 }, d: 'Radyasyondan korur', f: i => { i.mask = 1; i.filters += 1; }, ok: i => !i.mask }] },
+  { g: 'Mühimmat', ic: 'target', l: [
+    { id: 'ap', n: '9mm mermi ×12', ic: 'target', c: { metal: 2, chem: 1 }, d: 'Tabanca', f: i => i.ammo.p += 12 },
+    { id: 'as', n: 'Fişek ×6', ic: 'target', c: { metal: 2, chem: 1, cloth: 1 }, d: 'Pompalı', f: i => i.ammo.s += 6 },
+    { id: 'ar', n: 'Tüfek mermisi ×10', ic: 'target', c: { metal: 3, chem: 2 }, d: 'Piyade tüfeği', f: i => i.ammo.r += 10 },
+    { id: 'bat', n: 'Pil', ic: 'battery-2', c: { metal: 1, chem: 2 }, d: 'Fener için', f: i => i.batt += 1 }] },
+  { g: 'Silahlar', ic: 'sword', l: [
+    { id: 'axe', n: 'Balta', ic: 'axe', c: { wood: 3, metal: 2 }, d: 'Sessiz yakın dövüş, ağaç keser', f: i => i.w.axe = 1, ok: i => !i.w.axe },
+    { id: 'pistol', n: 'Tabanca', ic: 'target', c: { metal: 6, chem: 2 }, d: '12 mermilik şarjör', f: i => { i.w.pistol = 1; i.mag.pistol = 0; i.ammo.p += 12; }, ok: i => !i.w.pistol },
+    { id: 'shotgun', n: 'Pompalı tüfek', ic: 'target', c: { metal: 10, wood: 4, chem: 3 }, d: 'Yakında devleri bile durdurur', f: i => { i.w.shotgun = 1; i.mag.shotgun = 0; i.ammo.s += 6; }, ok: i => !i.w.shotgun },
+    { id: 'rifle', n: 'Piyade tüfeği', ic: 'target', c: { metal: 16, wood: 4, chem: 5 }, d: 'Uzak menzil', f: i => { i.w.rifle = 1; i.mag.rifle = 0; i.ammo.r += 10; }, ok: i => !i.w.rifle }] },
+  { g: 'Araç', ic: 'car', l: [
+    { id: 'car', n: 'Hurda kamyonet', ic: 'car', c: { metal: 20, wood: 6, chem: 4, batt: 2 }, d: 'Sığınak kapısına park edilir', car: 'pickup', ok: () => CARS.filter(c => !c.dead).length < 4 },
+    { id: 'armor', n: 'Zırhlı araç', ic: 'tank', c: { metal: 45, chem: 10, batt: 4, cash: 300 }, d: 'Çok dayanıklı, zombi ezer', car: 'armored', ok: () => CARS.filter(c => !c.dead).length < 4 },
+    { id: 'fix', n: 'Araç tamiri', ic: 'tool', c: { metal: 6, chem: 1 }, d: 'En yakın aracı tamir eder', fix: 1, ok: () => CARS.some(c => !c.dead && c.hp < c.maxhp) }] }];
+const crafty = (k, v) => k === 'cash' ? S.inv.cash >= v : (S.inv[k] || 0) >= v;
+function craftPanel() {
+  if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
+  const i = S.inv;
+  const res = ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt'].map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
+  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + CRAFT.map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
+    const can = Object.entries(r.c).every(([k, v]) => crafty(k, v)) && (!r.ok || r.ok(i));
+    const cost = Object.entries(r.c).map(([k, v]) => `<em class="${crafty(k, v) ? '' : 'no'}">${v} ${RES_N[k]}</em>`).join(' ');
+    return `<div class="ic cr ${can ? '' : 'off'}"><b>${ic(r.ic)}${r.n}</b><span>${r.d}</span><span class="cost">${cost}</span><button data-a="craft" data-v="${r.id}" ${can ? '' : 'disabled'}>Üret</button></div>`;
+  }).join('') + '</div>').join('') + `<div class="row"><button data-a="close">Kapat (K)</button></div>`, 'invp craftp');
+}
+function craftDo(id) {
+  let r = null; for (const g of CRAFT) for (const x of g.l) if (x.id === id) r = x;
+  if (!r) return; const i = S.inv;
+  if (!Object.entries(r.c).every(([k, v]) => crafty(k, v)) || (r.ok && !r.ok(i))) { toast('Malzeme yetersiz', 1.5); return; }
+  for (const [k, v] of Object.entries(r.c)) i[k] -= v;
+  if (r.f) r.f(i);
+  if (r.car || r.fix) { if (isClient()) csend({ t: 'act', a: 'craftw', k: r.car || 'fix' }); else craftWorld(r.car || 'fix'); }
+  AU.chop(); setTimeout(() => AU.metal(), 250); vmAction('pickup', .5); NET.dirty = true;
+  toast('Üretildi: ' + r.n, 2); craftPanel();
+}
+function craftWorld(k) {
+  if (k === 'fix') { let best = null, bd = 1e9; for (const c of CARS) if (!c.dead) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } } if (best) best.hp = best.maxhp; }
+  else { const n = CARS.filter(c => !c.dead).length; CARS.push(mkCar(k, -6 + n * 4.5, 22, Math.PI / 2)); btoast((k === 'armored' ? 'Zırhlı araç' : 'Kamyonet') + ' sığınak kapısının önünde hazır.', 4); }
+  NET.dirty = true;
 }
 /* ---------- in-game settings ---------- */
 const OPTS = {
@@ -702,7 +778,7 @@ function pauseMenu() {
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>
   <p><b>I</b> envanter · <b>E</b> (basılı) etkileşim · <b>F</b> el feneri · <b>R</b> şarjör · <b>1-4</b> silahlar · <b>H</b> ilk yardım · <b>G</b> gaz maskesi</p>
-  <p><b>B</b> inşa modu (<b>Z/X</b> parça, <b>R</b> döndür, <b>tık</b> yerleştir) · <b>Q</b> ekip: takip/bekle · <b>V</b> bağır (yem) · <b>M</b> harita · <b>Esc</b> duraklat</p>
+  <p><b>B</b> inşa modu (<b>Z/X</b> parça, <b>R</b> döndür, <b>tık</b> yerleştir) · <b>Q</b> ekip: takip/bekle · <b>V</b> bağır (yem) · <b>M</b> harita · <b>K</b> üretim · yapıya bakıp <b>E</b> basılı: sök (malzeme geri) · <b>Esc</b> duraklat</p>
   <p class="dim">Mutantlar KÖR. Işık seni ele vermez, SES verir. Mikrofonu açarsan kendi sesin de duyulur.</p></div>`;
 }
 
@@ -710,7 +786,7 @@ function helpHtml() {
 function drawMap() {
   const c = $('map'), W = c.width = Math.min(innerWidth, innerHeight * 1.2) * devicePixelRatio, H = c.height = W * .9, g = c.getContext('2d');
   c.style.width = W / devicePixelRatio + 'px'; c.style.height = H / devicePixelRatio + 'px';
-  const x0 = -250, x1 = 330, z0 = -240, z1 = 300, sx = W / (x1 - x0), sz = H / (z1 - z0);
+  const x0 = WX0, x1 = WX1, z0 = WX0, z1 = WX1, sx = W / (x1 - x0), sz = H / (z1 - z0);
   const X = x => (x - x0) * sx, Z = z => (z - z0) * sz;
   g.fillStyle = '#2b2925'; g.fillRect(0, 0, W, H);
   g.strokeStyle = '#4c4943'; g.lineWidth = 9 * sx;
@@ -721,17 +797,19 @@ function drawMap() {
   for (const l of LANDMARKS) {
     if (l.id === 'metro' && !S.flags.market) continue;
     if (l.id === 'reactor' && !S.flags.boss) continue;
-    g.fillStyle = l.id === 'home' ? '#e8c34a' : l.id === 'reactor' ? '#7aff4a' : l.id === 'stad' ? '#7ab8ff' : '#d8d2c4';
-    g.beginPath(); g.arc(X(l.x), Z(l.z), 5 * devicePixelRatio, 0, TAU); g.fill(); g.fillText(l.name, X(l.x), Z(l.z) - 9 * devicePixelRatio);
+    const col = l.id === 'home' ? '#e8c34a' : l.id === 'reactor' || l.id === 'nest' ? '#7aff4a' : l.id === 'stad' ? '#7ab8ff' : '#ffffff', k = devicePixelRatio;
+    const icn = l.ic || { home: 'home', super: 'shopping-cart', police: 'shield', hosp: 'building-hospital', gas: 'gas-station', metro: 'train', stad: 'helicopter', reactor: 'radioactive' }[l.id] || 'map-2';
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(X(l.x), Z(l.z), 11 * k, 0, TAU); g.fill();
+    drawIcon(g, icn, X(l.x), Z(l.z), 15 * k, col, 2); g.fillStyle = col; g.fillText(l.name, X(l.x), Z(l.z) - 15 * k);
   }
   g.fillStyle = '#c89a5a'; for (const s of STRUCTS) g.fillRect(X(s.x) - 2, Z(s.z) - 2, 4, 4);
-  for (const cc of CARS) if (!cc.dead) { g.fillStyle = cc.type === 'armored' ? '#8a9a6a' : '#c0583a'; g.fillRect(X(cc.x) - 4, Z(cc.z) - 4, 8, 8); }
+  for (const cc of CARS) if (!cc.dead) drawIcon(g, cc.type === 'armored' ? 'tank' : 'car', X(cc.x), Z(cc.z), 13 * devicePixelRatio, cc.type === 'armored' ? '#b8c89a' : '#ff8a6a', 2);
   g.fillStyle = '#e8c34a'; for (const r of RP.values()) if (r.zone === 'out') { g.beginPath(); g.arc(X(r.x), Z(r.z), 4 * devicePixelRatio, 0, TAU); g.fill(); g.fillText(r.name, X(r.x), Z(r.z) - 7 * devicePixelRatio); }
   g.fillStyle = '#9ad'; for (const a of ALLY) if (a.alive && a.zone === 'out') { g.beginPath(); g.arc(X(a.x), Z(a.z), 3 * devicePixelRatio, 0, TAU); g.fill(); }
   if (P.zone === 'out') {
     const px = X(P.car ? P.car.x : P.x), pz = Z(P.car ? P.car.z : P.z), yw = P.car ? P.car.yaw + P.lookYaw : P.yaw;
     g.save(); g.translate(px, pz); g.rotate(-yw); g.fillStyle = '#fff'; g.beginPath(); const k = devicePixelRatio; g.moveTo(0, -10 * k); g.lineTo(6 * k, 7 * k); g.lineTo(-6 * k, 7 * k); g.fill(); g.restore();
   }
-  g.fillStyle = '#d8d2c4'; g.textAlign = 'left'; g.fillText(P.zone === 'out' ? 'Kuzey ↑ · M ile kapat' : 'Yeraltındasın · M ile kapat', 12, H - 12);
+  g.fillStyle = '#d8d2c4'; g.textAlign = 'left'; g.fillText(P.zone === 'out' ? 'Kuzey yukarıda · M ile kapat' : 'Yeraltındasın · M ile kapat', 12, H - 12);
 }
 function toggleMap() { if (!S || S.phase === 'menu' || S.phase === 'ending' || (S.ui && S.ui !== 'map')) return; const m = $('map'); if (m.hidden) { m.hidden = false; S.ui = 'map'; drawMap(); } else { m.hidden = true; S.ui = null; } }

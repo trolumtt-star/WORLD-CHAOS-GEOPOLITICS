@@ -155,7 +155,7 @@ let ghostM = null;
 
 /* ---------- monster drops ---------- */
 const DMESH = new Map(); let BEAMGEO = null;
-const DROP_COL = { cash: 0x5aff7a, food: 0xfff0c0, water: 0x9ad8ff, ammo: 0xffd070, med: 0xff6a6a, gun: 0xffc020 };
+const DROP_COL = { cash: 0x5aff7a, food: 0xfff0c0, water: 0x9ad8ff, ammo: 0xffd070, med: 0xff6a6a, gun: 0xffc020, meat: 0xff9a8a, cloth: 0xd0c0ff, chem: 0x9aff5a, metal: 0xc0c8d0 };
 function syncDrops(zone) {
   const want = new Set();
   if (zone === 'out' && S.drops) for (const d of S.drops) {
@@ -164,7 +164,7 @@ function syncDrops(zone) {
     if (!g) {
       if (!BEAMGEO) BEAMGEO = new THREE.CylinderGeometry(.035, .1, 2.2, 8, 1, true).translate(0, 1.1, 0);
       g = new THREE.Group(); g.position.set(d.x, 0, d.z);
-      const geo = d.k === 'gun' ? GUN3[d.w] : MESH[{ cash: 'cash', food: 'can', water: 'bottle', ammo: 'shells', med: 'medkit' }[d.k]];
+      const geo = d.k === 'gun' ? GUN3[d.w] : MESH[{ cash: 'cash', food: 'can', water: 'bottle', ammo: 'shells', med: 'medkit', meat: 'can', cloth: 'bag', chem: 'bottle', metal: 'shells' }[d.k] || 'crate'];
       const mat = d.k === 'gun' ? MATS.gunMetal : worldMat({ rough: .5, det: .2, glow: true });
       const it = new THREE.Mesh(geo, mat); it.castShadow = true; it.scale.setScalar(d.k === 'gun' ? 1.3 : d.k === 'cash' ? 3 : 2.2); if (d.k === 'gun') { it.rotation.set(0, R() * 3, Math.PI / 2); it.position.y = .06; }
       g.add(it); g.userData.it = it;
@@ -324,6 +324,7 @@ function syncChars(zone) {
     ch.update(DT, { x: r.x, z: r.z, yaw: r.yaw, spd: r.spd || 0, aim: r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.alive ? null : T - r.deadAt });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
+  if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
   if (zone === 'out') for (const m of MONS) {
     const dx = m.x - P.x, dz = m.z - P.z; if (dx * dx + dz * dz > 130 * 130) continue;
     const ch = charFor(m, RIG[m.type]);
@@ -334,6 +335,7 @@ function syncChars(zone) {
     if (!m.alive && !m.pooled && m.dead > .5) { m.pooled = 1; bloodPool(m.x, m.z, rr(.8, 1.3) * Math.min(2.5, m.sc)); AU.thud(spat(m.x, m.z)[0], 0); }
   }
 }
+const STAD_NPC = [[0, -150, 0, 1], [20, -150, 0, 1], [10, -146, 0, 0], [-4, -160, -Math.PI / 2, 1], [24, -160, Math.PI / 2, 1], [6, -172, Math.PI, 0], [15, -172, Math.PI, 0]];
 const MARKET_NPC = [['trader', -500, -9.4, 0], ['doctor', -490, -9.4, 0], ['trader', -510, -9.4, 0], ['soldier', -484, -4, Math.PI / 2], ['soldier', -484, 4, Math.PI / 2], ['soldier', -506, 8, Math.PI], ['soldier', -494, 9, Math.PI * 1.1]];
 // hit-test points for a monster (bones when available)
 const _hp1 = new THREE.Vector3(), _hp2 = new THREE.Vector3(), _hp3 = new THREE.Vector3();
@@ -393,7 +395,7 @@ function render() {
     for (const st of STRUCTS) { const m = structMesh(st); m.userData.used = T; m.material = st.hp < st.maxhp * .5 ? MATS.burnt : MATS.prop; }
     for (const [st, m] of SMESH) if (m.userData.used !== T) { G.town.remove(m); SMESH.delete(st); }
     if (BUILD.on) { if (!ghostM || ghostM.userData.t !== BUILD.type) { if (ghostM) scene.remove(ghostM); ghostM = new THREE.Mesh(MESH[BT[BUILD.type].m], new THREE.MeshBasicMaterial({ color: 0x66ff66, transparent: true, opacity: .45, depthWrite: false })); ghostM.userData.t = BUILD.type; scene.add(ghostM); } ghostM.visible = true; ghostM.position.set(BUILD.x, 0, BUILD.z); ghostM.rotation.y = BUILD.rot ? Math.PI / 2 : 0; ghostM.material.color.setHex(BUILD.ok ? 0x66ff66 : 0xff5544); } else if (ghostM) ghostM.visible = false;
-    if (HELI) { HELIM.visible = true; HELI.t += DT; HELIM.position.set(10, Math.max(0, 12 - HELI.t * 3), -165); HELIM.rotation.y = .5; HELIM.rotor.rotation.y = T * 18; } else HELIM.visible = false;
+    if (HELI) { HELI.t += DT; if (S.flags.heliGone) HELI.up = (HELI.up || 0) + DT * (3 + (HELI.up || 0) * .3); HELIM.visible = !(HELI.up > 200); HELIM.position.set(10 + (HELI.up || 0) * .6, HELI.up != null ? HELI.up : Math.max(0, 30 - HELI.t * 3), -165 - (HELI.up || 0) * .8); HELIM.rotation.y = .5; HELIM.rotor.rotation.y = T * 18; } else HELIM.visible = false;
   } else if (ghostM) ghostM.visible = false;
   syncDrops(zone);
   for (const c of CARS) {

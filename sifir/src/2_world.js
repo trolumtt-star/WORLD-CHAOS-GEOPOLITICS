@@ -287,7 +287,8 @@ function buildMarket(g) {
 }
 
 /* ---------- TOWN (post) ---------- */
-const ROADS_Z = [22, -80, 115], ROADS_X = [-48, 48, 140];
+const ROADS_Z = [22, -80, 115, -270, 300], ROADS_X = [-48, 48, 140, -230, 330];
+const WX0 = -420, WX1 = 500;
 const LANDMARKS = [
   { id: 'home', name: 'Sığınak (Evin)', x: 3, z: 0, r: 22 },
   { id: 'super', name: 'Süpermarket', x: 75, z: 45, r: 24 },
@@ -297,6 +298,13 @@ const LANDMARKS = [
   { id: 'metro', name: 'Eski Metro / Laboratuvar Pazarı', x: -85, z: 50, r: 12 },
   { id: 'stad', name: 'Stadyum (Tahliye)', x: 10, z: -165, r: 60 },
   { id: 'reactor', name: 'Reaktör Krateri', x: 200, z: 60, r: 50 },
+  { id: 'base', name: 'Askeri Üs', x: -320, z: -330, r: 48, ic: 'tank' },
+  { id: 'mall', name: 'Yıkık AVM', x: 260, z: 230, r: 34, ic: 'building-store' },
+  { id: 'farm', name: 'Çiftlik', x: -330, z: 230, r: 44, ic: 'tractor' },
+  { id: 'forest', name: 'Kara Orman', x: 420, z: -300, r: 70, ic: 'trees' },
+  { id: 'nest', name: 'Devlerin Yuvası', x: 420, z: 90, r: 38, ic: 'skull' },
+  { id: 'camp', name: 'Terk Edilmiş Kamp', x: -360, z: -40, r: 26, ic: 'tent' },
+  { id: 'church', name: 'Kilise (İmdat sesleri)', x: 150, z: 400, r: 26, ic: 'building-church' },
 ];
 function nearLandmark(x, z, pad) { for (const l of LANDMARKS) if (dist2(x, z, l.x, l.z) < (l.r + pad) ** 2) return l; return null; }
 function onRoad(x, z, pad) { for (const rz of ROADS_Z) if (Math.abs(z - rz) < 4.5 + pad) return true; for (const rx of ROADS_X) if (Math.abs(x - rx) < 4.5 + pad) return true; return false; }
@@ -358,25 +366,71 @@ function car(g, x, z, rot, burn, col) {
   const ext = Math.abs(Math.sin(rot)) * 2.1 + Math.abs(Math.cos(rot)) * .9, exz = Math.abs(Math.cos(rot)) * 2.1 + Math.abs(Math.sin(rot)) * .9;
   colAdd(x - ext, z - exz, x + ext, z + exz, 1.5);
 }
+function buildOutskirts(g) {
+  const L = id => LANDMARKS.find(l => l.id === id), lt = (x, z, kind, table, rot) => LOOTS.push({ id: 'lt' + LOOTS.length, x, y: 0, z, kind, table, rot });
+  // --- military base: fence, barracks, tanks, ammo lockers
+  { const { x, z } = L('base'), olive = C('#4e5236'), concrete = C('#8a8a80');
+    for (let i = -40; i <= 40; i += 4) for (const [fx, fz, rot] of [[x + i, z - 42, 0], [x + i, z + 42, 0], [x - 42, z + i, 1], [x + 42, z + i, 1]]) { if (fz === z + 42 && Math.abs(i) < 7) continue; if (R() < .15) continue; M4.trs(TM, fx, 1.3, fz, rr(-.1, .1), rot ? Math.PI / 2 : 0, rr(-.15, .15), 1); box(g, TM, 0, 0, 0, 3.9, 2.6, .06, C('#6a6a62')); colAdd(fx - (rot ? .1 : 2), fz - (rot ? 2 : .1), fx + (rot ? .1 : 2), fz + (rot ? 2 : .1), 2.6); }
+    shell(g, x - 20, z - 18, 24, 12, 4, 's', concrete, true); shell(g, x + 20, z - 18, 24, 12, 4, 's', concrete, true); shell(g, x, z + 18, 30, 14, 5, 'n', olive, true);
+    for (let i = 0; i < 5; i++) { lt(x - 30 + i * 4, z - 22, 'locker', 'base', 0); lt(x + 10 + i * 4, z - 22, 'locker', 'base', 0); }
+    for (let i = 0; i < 6; i++) lt(x - 12 + i * 5, z + 22, 'crate', 'base', 0);
+    for (const [tx, tz, a] of [[x - 22, z + 2, .3], [x + 24, z + 4, -.5], [x + 2, z - 4, 1.4]]) { M4.trs(TM, tx, 0, tz, 0, a, 0, 1); box(g, TM, 0, .9, 0, 3.6, 1.4, 7, burnt(olive, .3)); box(g, TM, 0, 2, -.4, 2.6, 1, 3, burnt(olive, .4)); box(g, TM, 0, 2.1, 2.6, .3, .3, 4.5, burnt(C('#3a3c2a'), .4)); box(g, TM, -1.9, .5, 0, .4, 1, 7.2, C('#222')); box(g, TM, 1.9, .5, 0, .4, 1, 7.2, C('#222')); colAdd(tx - 3, tz - 3.5, tx + 3, tz + 3.5, 2.6); }
+    for (let i = 0; i < 30; i++) { const a = R() * TAU, r = rr(8, 36); M4.trs(TM, x + Math.cos(a) * r, .4, z + Math.sin(a) * r, 0, R() * 3, 0, 1); box(g, TM, 0, 0, 0, 1.2, .8, .9, C('#8a7a50')); }
+    addLight(x, 4, z, [1.4, .3, .2], .5, 'out'); }
+  // --- mall
+  { const { x, z } = L('mall'); shell(g, x, z, 48, 30, 8, 'n', C('#a8a8a0'), true);
+    box(g, null, x, 8.8, z - 15.2, 24, 2, .4, C('#2a6ab0'), .5);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const sx = x - 15 + k * 10, sz = z - 6 + r * 5; box(g, null, sx, .9, sz, 7, 1.8, .9, C('#6c7a80')); colAdd(sx - 3.5, sz - .45, sx + 3.5, sz + .45, 1.8); if (R() < .7) lt(sx + rr(-2, 2), sz + 1.2, 'shelf', 'super'); }
+    for (let i = 0; i < 4; i++) lt(x - 20 + i * 2.5, z + 13, 'fridge', 'super', Math.PI); }
+  // --- farm: barn, fields, silo, well
+  { const { x, z } = L('farm'); shell(g, x + 10, z - 10, 20, 14, 6, 'w', C('#7a3a2a'), true);
+    cyl(g, null, x - 18, 0, z - 20, 4, 4, 14, 16, C('#9a9a92')); colAdd(x - 22, z - 24, x - 14, z - 16, 14);
+    for (let r = 0; r < 10; r++) box(g, null, x + 2, .12, z + 8 + r * 2.4, 36, .22, .9, C('#4a3e22'));
+    for (let i = 0; i < 40; i++) { M4.trs(TM, x + rr(-16, 20), .45, z + rr(8, 32), rr(-.4, .4), R() * 3, rr(-.4, .4), 1); box(g, TM, 0, 0, 0, .1, .9, .1, C('#6a6a2a')); }
+    cyl(g, null, x - 6, 0, z - 2, 1.2, 1.2, .9, 12, C('#6a6460')); colAdd(x - 7.2, z - 3.2, x - 4.8, z - .8, 1);
+    for (let i = 0; i < 6; i++) lt(x + 4 + (i % 3) * 5, z - 14 + Math.floor(i / 3) * 6, i % 2 ? 'fridge' : 'crate', 'farm');
+    lt(x - 6, z + 1.5, 'bag', 'farm'); for (let i = 0; i < 8; i++) TREES.push({ id: 'tr' + TREES.length, x: x - 34 + rr(-4, 4), z: z - 30 + i * 8, v: Math.floor(R() * 3), hp: 3 }); }
+  // --- black forest
+  { const { x, z, r } = L('forest'); for (let i = 0; i < 70; i++) { const a = R() * TAU, d = Math.sqrt(R()) * r; const tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (tx > WX1 - 6 || tz < WX0 + 6) continue; TREES.push({ id: 'tr' + TREES.length, x: tx, z: tz, v: Math.floor(R() * 3), hp: 3 }); }
+    for (let i = 0; i < 8; i++) lt(x + rr(-40, 30), z + rr(-30, 40), pick(['body', 'bag']), 'camp'); }
+  // --- giants' nest: bones, flesh mounds, glowing sacs, rich loot
+  { const { x, z } = L('nest'); cyl(g, null, x, .02, z, 30, 30, .04, 24, C('#2a1e1a'), 0, true);
+    for (let i = 0; i < 50; i++) { const a = R() * TAU, r = rr(4, 32); M4.trs(TM, x + Math.cos(a) * r, rr(0, .6), z + Math.sin(a) * r, rr(-1, 1), R() * 3, rr(-1, 1), 1); box(g, TM, 0, 0, 0, rr(.1, .25), rr(.1, .2), rr(.8, 2.2), C('#d8d0b8')); }
+    for (let i = 0; i < 14; i++) { const a = R() * TAU, r = rr(6, 26); const mx = x + Math.cos(a) * r, mz = z + Math.sin(a) * r, s = rr(1.5, 3.5); sph(g, null, mx, s * .3, mz, s, s * .5, s, 8, 5, C('#5a3a32')); colAdd(mx - s * .7, mz - s * .7, mx + s * .7, mz + s * .7, s * .6); }
+    for (let i = 0; i < 9; i++) { const a = R() * TAU, r = rr(3, 20); sph(g, null, x + Math.cos(a) * r, .6, z + Math.sin(a) * r, .7, .9, .7, 8, 6, C('#9aff5a'), 2.2); }
+    addLight(x, 2, z, [.5, 1.3, .3], .4, 'out');
+    for (let i = 0; i < 6; i++) lt(x + rr(-14, 14), z + rr(-14, 14), pick(['body', 'bag', 'crate']), 'nest');
+    RAD.push({ x, z, r: 30, k: 1.2 }); }
+  // --- abandoned camp
+  { const { x, z } = L('camp'); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, tx = x + Math.cos(a) * 12, tz = z + Math.sin(a) * 12; M4.trs(TM, tx, 0, tz, 0, -a, 0, 1); box(g, TM, 0, .9, 0, 3, 1.8, 3.6, pick([C('#4a5a3a'), C('#6a5a3a'), C('#3a4a5a')])); colAdd(tx - 1.6, tz - 1.6, tx + 1.6, tz + 1.6, 1.8); lt(tx - Math.cos(a) * 2.6, tz - Math.sin(a) * 2.6, i % 3 ? 'bag' : 'body', 'camp'); }
+    FIRES.push({ x, y: .5, z, zone: 'out' }); addLight(x, 1.2, z, [1.6, .7, .25], .5, 'out'); cyl(g, null, x, 0, z, 1.2, 1.2, .3, 10, C('#2a2622')); colAdd(x - 1, z - 1, x + 1, z + 1, .4); }
+  // --- church (the cries come from here)
+  { const { x, z } = L('church'); shell(g, x, z, 14, 26, 9, 's', C('#b0a898'), true);
+    box(g, null, x, 13, z - 12, 5, 8, 5, burnt(C('#a09888'), .3)); colAdd(x - 2.5, z - 14.5, x + 2.5, z - 9.5, 17); box(g, null, x, 18, z - 12, .4, 3, .4, C('#3a3a3a')); box(g, null, x, 18.6, z - 12, 1.8, .4, .4, C('#3a3a3a'));
+    for (let r = 0; r < 6; r++) for (const sx of [-3.5, 3.5]) { box(g, null, x + sx, .5, z - 6 + r * 3, 4.5, 1, .5, C('#5a3e2a')); colAdd(x + sx - 2.25, z - 6.25 + r * 3, x + sx + 2.25, z - 5.75 + r * 3, 1); }
+    for (let i = 0; i < 4; i++) lt(x + rr(-5, 5), z + rr(-10, 10), pick(['body', 'bag', 'cab']), 'home');
+    addLight(x, 3, z, [1.3, .9, .5], .5, 'out'); }
+}
 function buildTown(g) {
   R = mulberry(4242); NOBOT = true;
   // ground
-  const S0 = -260, S1 = 340, N = 60, cs = (S1 - S0) / N;
+  const S0 = WX0, S1 = WX1, N = 76, cs = (S1 - S0) / N;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = S0 + (i + .5) * cs, z = S0 + (j + .5) * cs;
     let c = mix3(C('#57524b'), C('#6d665c'), R());
     if (dist2(x, z, 200, 60) < 60 * 60) c = mix3(c, C('#2d2f26'), .6);
+    if (dist2(x, z, -330, 230) < 50 * 50 || dist2(x, z, 420, -300) < 80 * 80) c = mix3(c, C('#3d3a26'), .55);
     if (R() < .15) c = mix3(c, C('#3e3a33'), .6);
     gquad(g, x, 0, z, cs + .01, cs + .01, c);
   }
   // ash drifts
-  for (let i = 0; i < 400; i++) { const x = rr(S0, S1), z = rr(S0, S1); gquad(g, x, .015, z, rr(1, 5), rr(1, 5), mix3(C('#8d8880'), C('#a29d95'), R()), 0, R() * 3); }
+  for (let i = 0; i < 700; i++) { const x = rr(S0, S1), z = rr(S0, S1); gquad(g, x, .015, z, rr(1, 5), rr(1, 5), mix3(C('#8d8880'), C('#a29d95'), R()), 0, R() * 3); }
   // roads
   const asph = C('#2c2c2e'), line = C('#c8b450'), curb = C('#76726b');
-  for (const z of ROADS_Z) { box(g, null, 40, .03, z, 600, .05, 9, asph); for (let x = -258; x < 338; x += 6) box(g, null, x, .06, z, 3, .01, .15, line, .05); box(g, null, 40, .08, z - 5.2, 600, .16, 1.4, curb); box(g, null, 40, .08, z + 5.2, 600, .16, 1.4, curb); }
-  for (const x of ROADS_X) { box(g, null, x, .035, 40, 9, .05, 600, asph); for (let z = -258; z < 338; z += 6) box(g, null, x, .065, z, .15, .01, 3, line, .05); box(g, null, x - 5.2, .085, 40, 1.4, .16, 600, curb); box(g, null, x + 5.2, .085, 40, 1.4, .16, 600, curb); }
+  for (const z of ROADS_Z) { box(g, null, 40, .03, z, 920, .05, 9, asph); for (let x = -418; x < 498; x += 6) box(g, null, x, .06, z, 3, .01, .15, line, .05); box(g, null, 40, .08, z - 5.2, 920, .16, 1.4, curb); box(g, null, 40, .08, z + 5.2, 920, .16, 1.4, curb); }
+  for (const x of ROADS_X) { box(g, null, x, .035, 40, 9, .05, 920, asph); for (let z = -418; z < 498; z += 6) box(g, null, x, .065, z, .15, .01, 3, line, .05); box(g, null, x - 5.2, .085, 40, 1.4, .16, 920, curb); box(g, null, x + 5.2, .085, 40, 1.4, .16, 920, curb); }
   // cracks / craters on road
-  for (let i = 0; i < 120; i++) { const onX = R() < .5; const x = onX ? pick(ROADS_X) + rr(-4, 4) : rr(-250, 330), z = onX ? rr(-250, 330) : pick(ROADS_Z) + rr(-4, 4); gquad(g, x, .07, z, rr(.1, .3), rr(1, 4), C('#141414'), 0, R() * 3); }
+  for (let i = 0; i < 200; i++) { const onX = R() < .5; const x = onX ? pick(ROADS_X) + rr(-4, 4) : rr(WX0 + 10, WX1 - 10), z = onX ? rr(WX0 + 10, WX1 - 10) : pick(ROADS_Z) + rr(-4, 4); gquad(g, x, .07, z, rr(.1, .3), rr(1, 4), C('#141414'), 0, R() * 3); }
   // our yard: broken fence & house
   for (let x = -16; x <= 16; x += 2) for (const z of [-14, 16]) if (R() < .6 && !(z === 16 && Math.abs(x) < 3)) { M4.trs(TM, x, .6, z, rr(-.2, .2), 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, 1.9, 1.2, .08, burnt(C('#8a7a5a'), .5)); }
   for (let z = -14; z <= 16; z += 2) for (const x of [-16, 16]) if (R() < .6) { M4.trs(TM, x, .6, z, 0, 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, .08, 1.2, 1.9, burnt(C('#8a7a5a'), .5)); }
@@ -385,11 +439,11 @@ function buildTown(g) {
   for (const [x, z, k, rot] of [[6.6, 4.7, 'cab', Math.PI], [-6.6, 5.2, 'cab', Math.PI], [-3.2, -1, 'crate', 0], [-7.2, -4.6, 'crate', .3], [4.6, -.9, 'cab', Math.PI], [9.6, 3.8, 'crate', 0], [12.6, -2.2, 'crate', 1], [10.4, -3.6, 'locker', 0]]) LOOTS.push({ id: 'hl' + LOOTS.length, x, y: 0, z, kind: k, table: 'home', rot });
   // buildings
   const BL = [];
-  for (let x = -230; x <= 320; x += 24) for (let z = -230; z <= 320; z += 24) {
+  for (let x = WX0 + 22; x <= WX1 - 22; x += 24) for (let z = WX0 + 22; z <= WX1 - 22; z += 24) {
     const jx = x + rr(-3, 3), jz = z + rr(-3, 3);
     if (onRoad(jx, jz, 9)) continue; if (nearLandmark(jx, jz, 10)) continue; if (Math.abs(jx) < 26 && jz > -24 && jz < 22) continue;
-    const d0 = Math.hypot(jx, jz);
-    if (R() < (d0 < 60 ? .55 : .75)) { building(g, jx, jz, d0 > 140 && R() < .5 ? 'apt' : pick(['house', 'house', 'shop', 'apt']), 0); BL.push([jx, jz]); }
+    const d0 = Math.hypot(jx, jz), outer = Math.max(Math.abs(jx - 40), Math.abs(jz - 40)) > 300;
+    if (R() < (d0 < 60 ? .55 : outer ? .38 : .75)) { building(g, jx, jz, outer ? pick(['house', 'house', 'shop']) : d0 > 140 && R() < .5 ? 'apt' : pick(['house', 'house', 'shop', 'apt']), 0); BL.push([jx, jz]); }
     else {
       // empty lot: trees, scrap, loot
       if (R() < .7) TREES.push({ id: 'tr' + TREES.length, x: jx + rr(-4, 4), z: jz + rr(-4, 4), v: Math.floor(R() * 3), hp: 3 });
@@ -404,8 +458,8 @@ function buildTown(g) {
   SCRAPS.push({ id: 'sc' + SCRAPS.length, x: -10, z: 9, v: 0, left: 4 }, { id: 'sc' + SCRAPS.length + 1, x: 18, z: -6, v: 1, left: 4 });
   // wreck cars
   const carCols = [C('#7a2a22'), C('#2a3f6a'), C('#bdbdb5'), C('#3a3a3a'), C('#6a6a2a'), C('#2a5a4a')];
-  for (let i = 0; i < 70; i++) {
-    const onX = R() < .5, x = onX ? pick(ROADS_X) + rr(-3, 3) : rr(-240, 320), z = onX ? rr(-240, 320) : pick(ROADS_Z) + rr(-3, 3);
+  for (let i = 0; i < 110; i++) {
+    const onX = R() < .5, x = onX ? pick(ROADS_X) + rr(-3, 3) : rr(WX0 + 20, WX1 - 20), z = onX ? rr(WX0 + 20, WX1 - 20) : pick(ROADS_Z) + rr(-3, 3);
     if (dist2(x, z, 6, 22) < 100 || nearLandmark(x, z, -8) && nearLandmark(x, z, -8).id === 'stad') continue;
     const rot = (onX ? 0 : Math.PI / 2) + rr(-.5, .5) + (R() < .5 ? Math.PI : 0), burn = R() < .55;
     car(g, x, z, rot, burn, pick(carCols));
@@ -413,9 +467,9 @@ function buildTown(g) {
     if (burn && R() < .25) { addLight(x, 1.8, z, [1.6, .7, .2], .5, 'out'); FIRES.push({ x, y: 1.4, z, zone: 'out' }); box(g, null, x, 1.5, z, 1.2, .3, 1.5, C('#ff6a1a'), 3); }
   }
   // street lamps / poles
-  for (const z of ROADS_Z) for (let x = -240; x < 330; x += 30) { const xx = x + rr(-2, 2), zz = z + 6.3; if (nearLandmark(xx, zz, 0)) continue; M4.trs(TM, xx, 0, zz, rr(-.25, .25), 0, rr(-.25, .25), 1); cyl(g, TM, 0, 0, 0, .1, .07, 7, 6, C('#3a3d40')); box(g, TM, .6, 7, 0, 1.4, .1, .2, C('#3a3d40')); }
+  for (const z of ROADS_Z) for (let x = WX0 + 20; x < WX1 - 10; x += 30) { const xx = x + rr(-2, 2), zz = z + 6.3; if (nearLandmark(xx, zz, 0)) continue; M4.trs(TM, xx, 0, zz, rr(-.25, .25), 0, rr(-.25, .25), 1); cyl(g, TM, 0, 0, 0, .1, .07, 7, 6, C('#3a3d40')); box(g, TM, .6, 7, 0, 1.4, .1, .2, C('#3a3d40')); }
   // fire barrels
-  for (let i = 0; i < 18; i++) { const x = rr(-200, 300), z = rr(-200, 300); if (blocked(x, z, 1)) continue; FIRES.push({ x, y: 1.1, z, zone: 'out', mesh: 1 }); addLight(x, 1.6, z, [1.5, .7, .25], .5, 'out'); colAdd(x - .3, z - .3, x + .3, z + .3, 1); }
+  for (let i = 0; i < 30; i++) { const x = rr(WX0 + 40, WX1 - 40), z = rr(WX0 + 40, WX1 - 40); if (blocked(x, z, 1)) continue; FIRES.push({ x, y: 1.1, z, zone: 'out', mesh: 1 }); addLight(x, 1.6, z, [1.5, .7, .25], .5, 'out'); colAdd(x - .3, z - .3, x + .3, z + .3, 1); }
   // ---- LANDMARKS ----
   // supermarket
   shell(g, 75, 45, 30, 20, 5, 'n', C('#b0aaa0'), true);
@@ -471,12 +525,13 @@ function buildTown(g) {
   for (let i = 0; i < 9; i++) { const a = R() * TAU, r = rr(4, 20); cyl(g, null, rx + Math.cos(a) * r, .05, rz + Math.sin(a) * r, rr(1.5, 3.5), rr(1.5, 3.5), .02, 12, C('#5aff3a'), 2.5, true); }
   addLight(rx, 2, rz, [.4, 1.4, .3], .3, 'out'); addLight(rx + 10, 2, rz - 8, [.3, 1.2, .3], .3, 'out');
   RAD.push({ x: rx, z: rz, r: 48, k: 5 });
-  for (let i = 0; i < 6; i++) { const x = rr(-180, 280), z = rr(-180, 280); if (nearLandmark(x, z, 5) || onRoad(x, z, 0)) continue; RAD.push({ x, z, r: 10, k: 1.6 }); for (let k = 0; k < 3; k++) cyl(g, null, x + rr(-4, 4), .05, z + rr(-4, 4), rr(.8, 2), rr(.8, 2), .02, 10, C('#6aff3a'), 2, true); addLight(x, 1, z, [.2, .8, .2], .3, 'out'); }
+  for (let i = 0; i < 10; i++) { const x = rr(WX0 + 50, WX1 - 50), z = rr(WX0 + 50, WX1 - 50); if (nearLandmark(x, z, 5) || onRoad(x, z, 0)) continue; RAD.push({ x, z, r: 10, k: 1.6 }); for (let k = 0; k < 3; k++) cyl(g, null, x + rr(-4, 4), .05, z + rr(-4, 4), rr(.8, 2), rr(.8, 2), .02, 10, C('#6aff3a'), 2, true); addLight(x, 1, z, [.2, .8, .2], .3, 'out'); }
   // NOTES
   LOOTS.push({ id: 'note1', x: -85, y: 0, z: -44, kind: 'note', table: 'note', note: 1 });
   LOOTS.push({ id: 'note2', x: 102, y: 0, z: -33, kind: 'note', table: 'note', note: 2 });
   // map boundary
   NOBOT = false;
-  colAdd(-262, -262, -258, 342, 20); colAdd(338, -262, 342, 342, 20); colAdd(-262, -262, 342, -258, 20); colAdd(-262, 338, 342, 342, 20);
+  NOBOT = true; buildOutskirts(g); NOBOT = false;
+  colAdd(WX0 - 2, WX0 - 2, WX0 + 2, WX1 + 2, 20); colAdd(WX1 - 2, WX0 - 2, WX1 + 2, WX1 + 2, 20); colAdd(WX0 - 2, WX0 - 2, WX1 + 2, WX0 + 2, 20); colAdd(WX0 - 2, WX1 - 2, WX1 + 2, WX1 + 2, 20);
   R = mulberry(Date.now() & 0xffff);
 }

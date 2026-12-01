@@ -35,6 +35,7 @@ function hud(dt) {
   $('noiseL').textContent = nl > .6 ? 'ÇOK GÜRÜLTÜLÜ' : nl > .25 ? 'DUYULUYOR' : nl > .03 ? 'SESSİZ' : 'SESSİZ';
   $('micL').textContent = VC.enabled ? (MIC.talk ? '● KONUŞUYORSUN' : 'MİKROFON AÇIK') : '';
   $('build').hidden = !BUILD.on;
+  $('gear').hidden = !!S.ui || S.phase === 'menu' || S.phase === 'ending';
   if (BUILD.on) { const b = BT[BUILD.type]; $('build').innerHTML = `<b>${b.n}</b> · ${costTxt(b.cost)} <span class="${afford(b.cost) ? '' : 'bad'}">(Odun ${S.inv.wood} · Metal ${S.inv.metal})</span><br><small>${IS_TOUCH ? 'ATEŞ: yerleştir · SİLAH: parça · R: döndür' : 'Tık: yerleştir · Z/X: parça · R: döndür · B: çık'}</small>`; }
   $('cross').className = PROMPT ? 'use' : '';
 }
@@ -47,6 +48,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c === 'Escape') { if (S.ui === 'map') toggleMap(); else if (S.ui) { if (!$('panel').querySelector('.end')) closePanel(); } else pauseMenu(); return; }
   if (c === 'KeyM') { toggleMap(); return; }
+  if (c === 'KeyK') { if (S.ui === 'panel' && $('panel').classList.contains('craftp')) closePanel(); else if (!S.ui) craftPanel(); return; }
   if (c === 'KeyI' || c === 'Tab') { e.preventDefault(); if (S.ui === 'panel' && $('panel').classList.contains('invp')) closePanel(); else if (!S.ui) invPanel(); return; }
   if (!gameActive()) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(c)) e.preventDefault();
@@ -68,6 +70,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
 addEventListener('blur', () => { INP.k = {}; INP.fire = false; INP.use = false; });
+document.addEventListener('pointerlockchange', () => { if (!locked() && !IS_TOUCH && gameActive()) setTimeout(() => { if (!locked() && gameActive()) pauseMenu(); }, 80); });
+$('gear').addEventListener('click', e => { e.stopPropagation(); AU.init(); if (S && S.ui) closePanel(); else pauseMenu(); });
 function wantLock() { if (IS_TOUCH || locked()) return; try { const p = cvs.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 addEventListener('mousedown', e => {
   if (e.target !== cvs || IS_TOUCH) return; AU.init();
@@ -116,7 +120,7 @@ function tbtn(k, down, el) {
   if (k === 'fire') { INP.fire = down; if (down) INP.firePressed = true; return; }
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
@@ -161,6 +165,7 @@ function update(dt) {
   updateSubs(dt);
   AU.music(S.phase === 'menu' ? 'menu' : S.phase === 'scramble' ? 'scramble' : S.phase === 'intro' || S.phase === 'blast' || S.phase === 'dead' ? null : S.phase === 'ending' ? 'safe' : S.phase === 'siege' ? 'boss' : P.zone !== 'out' ? (P.zone === 'house' ? null : 'safe') : BOSS && BOSS.alive && Math.hypot(BOSS.x - P.x, BOSS.z - P.z) < 90 ? 'boss' : chaseOn ? 'chase' : dayK() < .45 ? 'amb' : 'explore');
   AU.musicTick(Math.min(.1, dt));
+  AU.heliTick(HELI && !(HELI.up > 200) && S.phase !== 'menu' ? Math.pow(clamp(1 - Math.hypot(P.x - 10, P.z + 165) / 260, 0, 1), 1.4) * (P.zone === 'out' ? .95 : .06) : 0);
   if (S.phase === 'menu') { T += dt; return; }
   if (S.ui) return;
   T += dt;
@@ -186,7 +191,7 @@ function loop(t) {
 async function boot() {
   const ld = $('loading');
   try { initMaterials(); initRender(); } catch (e) { console.error(e); ld.innerHTML = '<p>Bu cihazda 3D grafik (WebGL2) başlatılamadı.</p>'; return; }
-  ld.textContent = 'DÜNYA KURULUYOR';
+  ld.textContent = 'DÜNYA KURULUYOR'; fillIcons();
   await new Promise(r => setTimeout(r, 30));
   buildAll();
   for (const t of TREES) t.col = colAdd(t.x - .3, t.z - .3, t.x + .3, t.z + .3, 5);

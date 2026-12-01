@@ -90,7 +90,7 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
 function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? 1 : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
@@ -136,6 +136,8 @@ function onClientMsg(pid, m) {
 }
 function hostAct(r, m) {
   if (m.a === 'radio') { if (P.zone === 'bunker' || r.zone === 'bunker') playRadio(); }
+  else if (m.a === 'craftw') { craftWorld(m.k === 'armored' ? 'armored' : m.k === 'fix' ? 'fix' : 'pickup'); }
+  else if (m.a === 'unbuild') { const st = STRUCTS.find(s => s.id === m.id); if (st) removeStruct(st); }
   else if (m.a === 'build') { placeStruct(m.type | 0, +m.x, +m.z, m.rot ? 1 : 0); NET.dirty = true; noise(m.x, m.z, 12, r); }
   else if (m.a === 'buy') { const it = SHOP[m.who] && SHOP[m.who].items[m.i]; if (it && (!it.c || it.c())) it.g(S.inv); NET.dirty = true; }
   else if (m.a === 'car') { const c = CARS[m.i]; if (c) c.driver = m.on ? r.pid : null; }
@@ -257,7 +259,7 @@ function interpWorld(dt) {
     if (!m.alive) { m.dead += dt; continue; }
     m.ph += dt * Math.max(m.spd, .3) * (m.type === 'crawler' ? 3.4 : 2.3);
     m.voice -= dt;
-    if (m.voice <= 0) { const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 50 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+    if (m.voice <= 0) { const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 50 && P.zone === 'out') { if (m.type === 'helper') AU.helpz(s, ch); else if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
     if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
   }
   for (const a of ALLY) { if (!a || a.tx_ == null) continue; a.x += (a.tx_ - a.x) * k; a.z += (a.tz_ - a.z) * k; a.yaw = lerpA(a.yaw, a.tyaw, k); a.ph += dt * (a.spd || 0) * 2.4; a.shootT = (a.shootT || 0) - dt; if (!a.alive) a.deadT = (a.deadT || 0) + dt; }

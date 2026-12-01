@@ -35,7 +35,7 @@ function buildRigs() {
   RIG.soldier = { name: 'Asker', model: 'soldier', tint: 0x6f7d5a, gun: 'rifle' };
   RIG.trader = { model: 'soldier', tint: 0xb08a66 }; RIG.doctor = { model: 'michelle', tint: 0xffffff };
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
-  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
+  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
 
 /* ---------- mutant skin shader ---------- */

@@ -210,6 +210,14 @@ function initMaterials() {
   MATS.hole = new THREE.MeshBasicMaterial({ map: holeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 }
 
+// ---- 1a_icons.js
+/* Simgeler: Tabler Icons (MIT, sifir/icons/TABLER-LICENSE.txt) */
+const ICONS = {"crosshair":["M4 8v-2a2 2 0 0 1 2 -2h2","M4 16v2a2 2 0 0 0 2 2h2","M16 4h2a2 2 0 0 1 2 2v2","M16 20h2a2 2 0 0 0 2 -2v-2","M9 12l6 0","M12 9l0 6"],"target":["M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0","M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"],"hand-grab":["M8 11v-3.5a1.5 1.5 0 0 1 3 0v2.5","M11 9.5v-3a1.5 1.5 0 0 1 3 0v3.5","M14 7.5a1.5 1.5 0 0 1 3 0v2.5","M17 9.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"],"switch-horizontal":["M16 3l4 4l-4 4","M10 7l10 0","M8 13l-4 4l4 4","M4 17l9 0"],"reload":["M19.933 13.041a8 8 0 1 1 -9.925 -8.788c3.899 -1 7.935 1.007 9.425 4.747","M20 4v5h-5"],"arrow-big-down-lines":["M15 12h3.586a1 1 0 0 1 .707 1.707l-6.586 6.586a1 1 0 0 1 -1.414 0l-6.586 -6.586a1 1 0 0 1 .707 -1.707h3.586v-3h6v3","M15 3h-6","M15 6h-6"],"run":["M11.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0","M4 17l5 1l.75 -1.5","M15 21v-4l-4 -3l1 -6","M7 12v-3l5 -1l3 3l3 1"],"bulb":["M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7","M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0 -1 3a2 2 0 0 1 -4 0a3.5 3.5 0 0 0 -1 -3","M9.7 17l4.6 0"],"backpack":["M5 18v-6a6 6 0 0 1 6 -6h2a6 6 0 0 1 6 6v6a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3","M10 6v-1a2 2 0 1 1 4 0v1","M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4","M11 10h2"],"map-2":["M12 18.5l-3 -1.5l-6 3v-13l6 -3l6 3l6 -3v7.5","M9 4v13","M15 7v5.5","M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879","M19 18v.01"],"hammer":["M11.414 10l-7.383 7.418a2.091 2.091 0 0 0 0 2.967a2.11 2.11 0 0 0 2.976 0l7.407 -7.385","M18.121 15.293l2.586 -2.586a1 1 0 0 0 0 -1.414l-7.586 -7.586a1 1 0 0 0 -1.414 0l-2.586 2.586a1 1 0 0 0 0 1.414l7.586 7.586a1 1 0 0 0 1.414 0"],"mask":["M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0","M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"],"first-aid-kit":["M8 8v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2","M4 10a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -8","M10 14h4","M12 12v4"],"speakerphone":["M18 8a3 3 0 0 1 0 6","M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5","M12 8l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8"],"users-group":["M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0","M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1","M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0","M17 10h2a2 2 0 0 1 2 2v1","M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0","M3 13v-1a2 2 0 0 1 2 -2h2"],"microphone":["M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5","M5 10a7 7 0 0 0 14 0","M8 21l8 0","M12 17l0 4"],"settings":["M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065","M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"],"tools":["M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4","M14.5 5.5l4 4","M12 8l-5 -5l-4 4l5 5","M7 8l-1.5 1.5","M16 12l5 5l-4 4l-5 -5","M16 17l-1.5 1.5"],"home":["M5 12l-2 0l9 -9l9 9l-2 0","M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7","M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"],"shopping-cart":["M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0","M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0","M17 17h-11v-14h-2","M6 5l14 1l-1 7h-13"],"shield":["M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"],"building-hospital":["M3 21l18 0","M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16","M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4","M10 9l4 0","M12 7l0 4"],"gas-station":["M14 11h1a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0v-7l-3 -3","M4 20v-14a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v14","M3 20l12 0","M18 7v1a1 1 0 0 0 1 1h1","M4 11l10 0"],"train":["M21 13c0 -3.87 -3.37 -7 -10 -7h-8","M3 15h16a2 2 0 0 0 2 -2","M3 6v5h17.5","M3 11v4","M8 11v-5","M13 11v-4.5","M3 19h18"],"helicopter":["M3 10l1 2h6","M12 9a2 2 0 0 0 -2 2v3c0 1.1 .9 2 2 2h7a2 2 0 0 0 2 -2c0 -3.31 -3.13 -5 -7 -5h-2","M13 9l0 -3","M5 6l15 0","M15 9.1v3.9h5.5","M15 19l0 -3","M19 19l-8 0"],"radioactive":["M13.5 14.6l3 5.19a9 9 0 0 0 4.5 -7.79h-6a3 3 0 0 1 -1.5 2.6","M13.5 9.4l3 -5.19a9 9 0 0 0 -9 0l3 5.19a3 3 0 0 1 3 0","M10.5 14.6l-3 5.19a9 9 0 0 1 -4.5 -7.79h6a3 3 0 0 0 1.5 2.6"],"tank":["M2 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3","M6 12l1 -5h5l3 5","M21 9l-7.8 0"],"tractor":["M3 15a4 4 0 1 0 8 0a4 4 0 1 0 -8 0","M7 15l0 .01","M17 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0","M10.5 17l6.5 0","M20 15.2v-4.2a1 1 0 0 0 -1 -1h-6l-2 -5h-6v6.5","M18 5h-1a1 1 0 0 0 -1 1v4"],"building-store":["M3 21l18 0","M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4","M5 21l0 -10.15","M19 21l0 -10.15","M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4"],"trees":["M16 5l3 3l-2 1l4 4l-3 1l4 4h-9","M15 21l0 -3","M8 13l-2 -2","M8 12l2 -2","M8 21v-13","M5.824 16a3 3 0 0 1 -2.743 -3.69a3 3 0 0 1 .304 -4.833a3 3 0 0 1 4.615 -3.707a3 3 0 0 1 4.614 3.707a3 3 0 0 1 .305 4.833a3 3 0 0 1 -2.919 3.695h-4l-.176 -.005"],"skull":["M12 4c4.418 0 8 3.358 8 7.5c0 1.901 -.755 3.637 -2 4.96l0 2.54a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-2.54c-1.245 -1.322 -2 -3.058 -2 -4.96c0 -4.142 3.582 -7.5 8 -7.5","M10 17v3","M14 17v3","M8 11a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","M14 11a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"],"tent":["M11 14l4 6h6l-9 -16l-9 16h6l4 -6"],"building-church":["M3 21l18 0","M10 21v-4a2 2 0 0 1 4 0v4","M10 5l4 0","M12 3l0 5","M6 21v-7m-2 2l8 -8l8 8m-2 -2v7"],"car":["M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0","M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0","M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"],"user":["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0","M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"],"campfire":["M4 21l16 -4","M20 21l-16 -4","M12 15a4 4 0 0 0 4 -4c0 -3 -2 -3 -2 -8c-4 2 -6 5 -6 8a4 4 0 0 0 4 4"],"meat":["M13.62 8.382l1.966 -1.967a2 2 0 1 1 3.414 -1.415a2 2 0 1 1 -1.413 3.414l-1.82 1.821","M5.904 18.596c2.733 2.734 5.9 4 7.07 2.829c1.172 -1.172 -.094 -4.338 -2.828 -7.071c-2.733 -2.734 -5.9 -4 -7.07 -2.829c-1.172 1.172 .094 4.338 2.828 7.071","M7.5 16l1 1","M12.975 21.425c3.905 -3.906 4.855 -9.288 2.121 -12.021c-2.733 -2.734 -8.115 -1.784 -12.02 2.121"],"droplet":["M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546"],"axe":["M13 9l7.383 7.418c.823 .82 .823 2.148 0 2.967a2.11 2.11 0 0 1 -2.976 0l-7.407 -7.385","M6.66 15.66l-3.32 -3.32a1.25 1.25 0 0 1 .42 -2.044l3.24 -1.296l6 -6l3 3l-6 6l-1.296 3.24a1.25 1.25 0 0 1 -2.044 .42"],"sword":["M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9l5 0","M6.5 11.5l6 6"],"battery-2":["M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2","M7 10l0 4","M10 10l0 4"],"filter":["M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227"],"wood":["M6 5.5a6 2.5 0 1 0 12 0a6 2.5 0 1 0 -12 0","M18 5.5v4.626a1.415 1.415 0 0 1 1.683 2.18l-.097 .108l-1.586 1.586v4c0 1.61 -2.54 2.925 -5.725 3l-.275 0c-3.314 0 -6 -1.343 -6 -3v-2l-1.586 -1.586a1.414 1.414 0 0 1 1.586 -2.287v-6.627","M10 12.5v1.5","M14 16v1"],"flame":["M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"],"barrier-block":["M4 8a1 1 0 0 1 1 -1h14a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1l0 -7","M7 16v4","M7.5 16l9 -9","M13.5 16l6.5 -6.5","M4 13.5l6.5 -6.5","M17 16v4","M5 20h4","M15 20h4","M17 7v-2","M7 7v-2"],"wall":["M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12","M4 8h16","M20 12h-16","M4 16h16","M9 4v4","M14 8v4","M8 12v4","M16 12v4","M11 16v4"],"package":["M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5","M12 12l8 -4.5","M12 12l0 9","M12 12l-8 -4.5","M16 5.25l-8 4.5"],"player-pause":["M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12","M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"],"door-exit":["M13 12v.01","M3 21h18","M5 21v-16a2 2 0 0 1 2 -2h7.5m2.5 10.5v7.5","M14 7h7m-3 -3l3 3l-3 3"],"x":["M18 6l-12 12","M6 6l12 12"],"trash":["M4 7l16 0","M10 11l0 6","M14 11l0 6","M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12","M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"],"trash-x":["M4 7h16","M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12","M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","M10 12l4 4m0 -4l-4 4"],"hand-stop":["M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5","M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5","M14 5.5a1.5 1.5 0 0 1 3 0v6.5","M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"],"arrow-back-up":["M9 14l-4 -4l4 -4","M5 10h11a4 4 0 1 1 0 8h-1"],"arrow-up-bar":["M12 21l0 -18","M15 6l-3 -3l-3 3","M9 21l6 0"],"volume":["M15 8a5 5 0 0 1 0 8","M17.7 5a9 9 0 0 1 0 14","M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"],"moon":["M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"],"sun":["M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0","M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"],"bone":["M15 3a3 3 0 0 1 3 3a3 3 0 1 1 -2.12 5.122l-4.758 4.758a3 3 0 1 1 -5.117 2.297l0 -.177l-.176 0a3 3 0 1 1 2.298 -5.115l4.758 -4.758a3 3 0 0 1 2.12 -5.122l-.005 -.005"],"tool":["M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5"]};
+const ic = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(ICONS[n] || []).map(d => `<path d="${d}"/>`).join('')}</svg>`;
+const ICP = {}; function icPaths(n) { return ICP[n] || (ICP[n] = (ICONS[n] || []).map(d => new Path2D(d))); }
+function drawIcon(ctx, n, x, y, s, col, lw) { ctx.save(); ctx.translate(x - s / 2, y - s / 2); ctx.scale(s / 24, s / 24); ctx.strokeStyle = col || '#fff'; ctx.lineWidth = lw || 2; ctx.lineCap = ctx.lineJoin = 'round'; for (const p of icPaths(n)) ctx.stroke(p); ctx.restore(); }
+function fillIcons(root) { for (const el of (root || document).querySelectorAll('[data-ic]')) { if (el.dataset.icd) continue; el.dataset.icd = 1; el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic)); } }
+
 // ---- 1b_audio.js
 /* ================= AUDIO =================
    Sesler açılışta bir kez "çevrimdışı" (OfflineAudioContext) üretilip hazır kayda çevrilir.
@@ -236,8 +244,25 @@ const AU = {
     scream: [['scream0', 'alert0', 'alert1', 'alert2', 'scream0'], 1], screech: [['alert0', 'alert1', 'alert2', 'scream0'], 1],
     snarl: [['attack0', 'attack1', 'growl1', 'growl3']], mhit: [['mhit0', 'mhit1', 'mhit2']], die: [['zdie0', 'zdie1', 'edie0', 'edie1', 'edie2']],
     hurt: [['hurt0', 'hurt1']], heart: [['heart0']], shotP: [['shotP']], shotR: [['shotR']], shotS: [['shotS']],
-    step: [['step0', 'step1', 'step2']], door: [['door0']], bang: [['slam0']], dry: [['dry0']], reload: [['rel0', 'rel1']], melee: [['melee0', 'melee1']], moans: [['moans']]
+    step: [['step0', 'step1', 'step2']], door: [['door0']], bang: [['slam0']], dry: [['dry0']], reload: [['rel0', 'rel1']], melee: [['melee0', 'melee1']], moans: [['moans']],
+    help: [['help0', 'help1', 'help2', 'help3', 'help4', 'help5', 'help6', 'help7']], hm: [['hm0', 'hm1', 'hm2', 'hm3', 'hm4']], hw: [['hw0', 'hw1', 'hw2']]
   },
+  // helicopter rotor loop, generated directly (blade slap + turbine whine)
+  rotorBuf() {
+    if (this.buf.rotor) return this.buf.rotor; const c = this.ctx, n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    let lp = 0, lp2 = 0; const rate = 6, sr = c.sampleRate;
+    for (let i = 0; i < n; i++) { const t = i / sr, ph = (t * rate) % 1, env = Math.exp(-ph * 9) * .9 + .1, w = Math.random() * 2 - 1; lp += (w - lp) * .06; lp2 += (lp - lp2) * .2; d[i] = lp2 * 6 * env + Math.sin(TAU * 140 * t) * .03 + Math.sin(TAU * 2600 * t) * .012; }
+    const f = 1200; for (let i = 0; i < f; i++) { const k = i / f; d[n - f + i] = d[n - f + i] * (1 - k) + d[i] * k; }
+    return this.buf.rotor = b;
+  },
+  heliTick(near) {
+    if (!this.on) return;
+    if (near > 0 && !this.rotorL) { this.rotorBuf(); this.rotorL = this.loopBuf('rotor', 0); }
+    if (this.rotorL) this.rotorL.g.gain.setTargetAtTime(near, this.ctx.currentTime, .3);
+  },
+  heliFly() { this.heliFx = 6; },
+  help() { this.play('help', .35 + Math.random() * .3, (Math.random() - .5) * 1.8, .95 + Math.random() * .1); },
+  helpz(s, ch) { if (s[2] < 7 && Math.random() < .5) this.play('hw', Math.min(1.3, s[0] * 1.6 + .3), s[1]); else this.play('hm', Math.min(1.3, s[0] * (ch ? 1.5 : 1.1) + .1), s[1], .95 + Math.random() * .1); },
   async loadFiles() {
     const base = './assets/sfx/', cache = {};
     const get = n => cache[n] || (cache[n] = fetch(base + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no))).catch(() => null));
@@ -737,7 +762,8 @@ function buildMarket(g) {
 }
 
 /* ---------- TOWN (post) ---------- */
-const ROADS_Z = [22, -80, 115], ROADS_X = [-48, 48, 140];
+const ROADS_Z = [22, -80, 115, -270, 300], ROADS_X = [-48, 48, 140, -230, 330];
+const WX0 = -420, WX1 = 500;
 const LANDMARKS = [
   { id: 'home', name: 'Sığınak (Evin)', x: 3, z: 0, r: 22 },
   { id: 'super', name: 'Süpermarket', x: 75, z: 45, r: 24 },
@@ -747,6 +773,13 @@ const LANDMARKS = [
   { id: 'metro', name: 'Eski Metro / Laboratuvar Pazarı', x: -85, z: 50, r: 12 },
   { id: 'stad', name: 'Stadyum (Tahliye)', x: 10, z: -165, r: 60 },
   { id: 'reactor', name: 'Reaktör Krateri', x: 200, z: 60, r: 50 },
+  { id: 'base', name: 'Askeri Üs', x: -320, z: -330, r: 48, ic: 'tank' },
+  { id: 'mall', name: 'Yıkık AVM', x: 260, z: 230, r: 34, ic: 'building-store' },
+  { id: 'farm', name: 'Çiftlik', x: -330, z: 230, r: 44, ic: 'tractor' },
+  { id: 'forest', name: 'Kara Orman', x: 420, z: -300, r: 70, ic: 'trees' },
+  { id: 'nest', name: 'Devlerin Yuvası', x: 420, z: 90, r: 38, ic: 'skull' },
+  { id: 'camp', name: 'Terk Edilmiş Kamp', x: -360, z: -40, r: 26, ic: 'tent' },
+  { id: 'church', name: 'Kilise (İmdat sesleri)', x: 150, z: 400, r: 26, ic: 'building-church' },
 ];
 function nearLandmark(x, z, pad) { for (const l of LANDMARKS) if (dist2(x, z, l.x, l.z) < (l.r + pad) ** 2) return l; return null; }
 function onRoad(x, z, pad) { for (const rz of ROADS_Z) if (Math.abs(z - rz) < 4.5 + pad) return true; for (const rx of ROADS_X) if (Math.abs(x - rx) < 4.5 + pad) return true; return false; }
@@ -808,25 +841,71 @@ function car(g, x, z, rot, burn, col) {
   const ext = Math.abs(Math.sin(rot)) * 2.1 + Math.abs(Math.cos(rot)) * .9, exz = Math.abs(Math.cos(rot)) * 2.1 + Math.abs(Math.sin(rot)) * .9;
   colAdd(x - ext, z - exz, x + ext, z + exz, 1.5);
 }
+function buildOutskirts(g) {
+  const L = id => LANDMARKS.find(l => l.id === id), lt = (x, z, kind, table, rot) => LOOTS.push({ id: 'lt' + LOOTS.length, x, y: 0, z, kind, table, rot });
+  // --- military base: fence, barracks, tanks, ammo lockers
+  { const { x, z } = L('base'), olive = C('#4e5236'), concrete = C('#8a8a80');
+    for (let i = -40; i <= 40; i += 4) for (const [fx, fz, rot] of [[x + i, z - 42, 0], [x + i, z + 42, 0], [x - 42, z + i, 1], [x + 42, z + i, 1]]) { if (fz === z + 42 && Math.abs(i) < 7) continue; if (R() < .15) continue; M4.trs(TM, fx, 1.3, fz, rr(-.1, .1), rot ? Math.PI / 2 : 0, rr(-.15, .15), 1); box(g, TM, 0, 0, 0, 3.9, 2.6, .06, C('#6a6a62')); colAdd(fx - (rot ? .1 : 2), fz - (rot ? 2 : .1), fx + (rot ? .1 : 2), fz + (rot ? 2 : .1), 2.6); }
+    shell(g, x - 20, z - 18, 24, 12, 4, 's', concrete, true); shell(g, x + 20, z - 18, 24, 12, 4, 's', concrete, true); shell(g, x, z + 18, 30, 14, 5, 'n', olive, true);
+    for (let i = 0; i < 5; i++) { lt(x - 30 + i * 4, z - 22, 'locker', 'base', 0); lt(x + 10 + i * 4, z - 22, 'locker', 'base', 0); }
+    for (let i = 0; i < 6; i++) lt(x - 12 + i * 5, z + 22, 'crate', 'base', 0);
+    for (const [tx, tz, a] of [[x - 22, z + 2, .3], [x + 24, z + 4, -.5], [x + 2, z - 4, 1.4]]) { M4.trs(TM, tx, 0, tz, 0, a, 0, 1); box(g, TM, 0, .9, 0, 3.6, 1.4, 7, burnt(olive, .3)); box(g, TM, 0, 2, -.4, 2.6, 1, 3, burnt(olive, .4)); box(g, TM, 0, 2.1, 2.6, .3, .3, 4.5, burnt(C('#3a3c2a'), .4)); box(g, TM, -1.9, .5, 0, .4, 1, 7.2, C('#222')); box(g, TM, 1.9, .5, 0, .4, 1, 7.2, C('#222')); colAdd(tx - 3, tz - 3.5, tx + 3, tz + 3.5, 2.6); }
+    for (let i = 0; i < 30; i++) { const a = R() * TAU, r = rr(8, 36); M4.trs(TM, x + Math.cos(a) * r, .4, z + Math.sin(a) * r, 0, R() * 3, 0, 1); box(g, TM, 0, 0, 0, 1.2, .8, .9, C('#8a7a50')); }
+    addLight(x, 4, z, [1.4, .3, .2], .5, 'out'); }
+  // --- mall
+  { const { x, z } = L('mall'); shell(g, x, z, 48, 30, 8, 'n', C('#a8a8a0'), true);
+    box(g, null, x, 8.8, z - 15.2, 24, 2, .4, C('#2a6ab0'), .5);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const sx = x - 15 + k * 10, sz = z - 6 + r * 5; box(g, null, sx, .9, sz, 7, 1.8, .9, C('#6c7a80')); colAdd(sx - 3.5, sz - .45, sx + 3.5, sz + .45, 1.8); if (R() < .7) lt(sx + rr(-2, 2), sz + 1.2, 'shelf', 'super'); }
+    for (let i = 0; i < 4; i++) lt(x - 20 + i * 2.5, z + 13, 'fridge', 'super', Math.PI); }
+  // --- farm: barn, fields, silo, well
+  { const { x, z } = L('farm'); shell(g, x + 10, z - 10, 20, 14, 6, 'w', C('#7a3a2a'), true);
+    cyl(g, null, x - 18, 0, z - 20, 4, 4, 14, 16, C('#9a9a92')); colAdd(x - 22, z - 24, x - 14, z - 16, 14);
+    for (let r = 0; r < 10; r++) box(g, null, x + 2, .12, z + 8 + r * 2.4, 36, .22, .9, C('#4a3e22'));
+    for (let i = 0; i < 40; i++) { M4.trs(TM, x + rr(-16, 20), .45, z + rr(8, 32), rr(-.4, .4), R() * 3, rr(-.4, .4), 1); box(g, TM, 0, 0, 0, .1, .9, .1, C('#6a6a2a')); }
+    cyl(g, null, x - 6, 0, z - 2, 1.2, 1.2, .9, 12, C('#6a6460')); colAdd(x - 7.2, z - 3.2, x - 4.8, z - .8, 1);
+    for (let i = 0; i < 6; i++) lt(x + 4 + (i % 3) * 5, z - 14 + Math.floor(i / 3) * 6, i % 2 ? 'fridge' : 'crate', 'farm');
+    lt(x - 6, z + 1.5, 'bag', 'farm'); for (let i = 0; i < 8; i++) TREES.push({ id: 'tr' + TREES.length, x: x - 34 + rr(-4, 4), z: z - 30 + i * 8, v: Math.floor(R() * 3), hp: 3 }); }
+  // --- black forest
+  { const { x, z, r } = L('forest'); for (let i = 0; i < 70; i++) { const a = R() * TAU, d = Math.sqrt(R()) * r; const tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (tx > WX1 - 6 || tz < WX0 + 6) continue; TREES.push({ id: 'tr' + TREES.length, x: tx, z: tz, v: Math.floor(R() * 3), hp: 3 }); }
+    for (let i = 0; i < 8; i++) lt(x + rr(-40, 30), z + rr(-30, 40), pick(['body', 'bag']), 'camp'); }
+  // --- giants' nest: bones, flesh mounds, glowing sacs, rich loot
+  { const { x, z } = L('nest'); cyl(g, null, x, .02, z, 30, 30, .04, 24, C('#2a1e1a'), 0, true);
+    for (let i = 0; i < 50; i++) { const a = R() * TAU, r = rr(4, 32); M4.trs(TM, x + Math.cos(a) * r, rr(0, .6), z + Math.sin(a) * r, rr(-1, 1), R() * 3, rr(-1, 1), 1); box(g, TM, 0, 0, 0, rr(.1, .25), rr(.1, .2), rr(.8, 2.2), C('#d8d0b8')); }
+    for (let i = 0; i < 14; i++) { const a = R() * TAU, r = rr(6, 26); const mx = x + Math.cos(a) * r, mz = z + Math.sin(a) * r, s = rr(1.5, 3.5); sph(g, null, mx, s * .3, mz, s, s * .5, s, 8, 5, C('#5a3a32')); colAdd(mx - s * .7, mz - s * .7, mx + s * .7, mz + s * .7, s * .6); }
+    for (let i = 0; i < 9; i++) { const a = R() * TAU, r = rr(3, 20); sph(g, null, x + Math.cos(a) * r, .6, z + Math.sin(a) * r, .7, .9, .7, 8, 6, C('#9aff5a'), 2.2); }
+    addLight(x, 2, z, [.5, 1.3, .3], .4, 'out');
+    for (let i = 0; i < 6; i++) lt(x + rr(-14, 14), z + rr(-14, 14), pick(['body', 'bag', 'crate']), 'nest');
+    RAD.push({ x, z, r: 30, k: 1.2 }); }
+  // --- abandoned camp
+  { const { x, z } = L('camp'); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, tx = x + Math.cos(a) * 12, tz = z + Math.sin(a) * 12; M4.trs(TM, tx, 0, tz, 0, -a, 0, 1); box(g, TM, 0, .9, 0, 3, 1.8, 3.6, pick([C('#4a5a3a'), C('#6a5a3a'), C('#3a4a5a')])); colAdd(tx - 1.6, tz - 1.6, tx + 1.6, tz + 1.6, 1.8); lt(tx - Math.cos(a) * 2.6, tz - Math.sin(a) * 2.6, i % 3 ? 'bag' : 'body', 'camp'); }
+    FIRES.push({ x, y: .5, z, zone: 'out' }); addLight(x, 1.2, z, [1.6, .7, .25], .5, 'out'); cyl(g, null, x, 0, z, 1.2, 1.2, .3, 10, C('#2a2622')); colAdd(x - 1, z - 1, x + 1, z + 1, .4); }
+  // --- church (the cries come from here)
+  { const { x, z } = L('church'); shell(g, x, z, 14, 26, 9, 's', C('#b0a898'), true);
+    box(g, null, x, 13, z - 12, 5, 8, 5, burnt(C('#a09888'), .3)); colAdd(x - 2.5, z - 14.5, x + 2.5, z - 9.5, 17); box(g, null, x, 18, z - 12, .4, 3, .4, C('#3a3a3a')); box(g, null, x, 18.6, z - 12, 1.8, .4, .4, C('#3a3a3a'));
+    for (let r = 0; r < 6; r++) for (const sx of [-3.5, 3.5]) { box(g, null, x + sx, .5, z - 6 + r * 3, 4.5, 1, .5, C('#5a3e2a')); colAdd(x + sx - 2.25, z - 6.25 + r * 3, x + sx + 2.25, z - 5.75 + r * 3, 1); }
+    for (let i = 0; i < 4; i++) lt(x + rr(-5, 5), z + rr(-10, 10), pick(['body', 'bag', 'cab']), 'home');
+    addLight(x, 3, z, [1.3, .9, .5], .5, 'out'); }
+}
 function buildTown(g) {
   R = mulberry(4242); NOBOT = true;
   // ground
-  const S0 = -260, S1 = 340, N = 60, cs = (S1 - S0) / N;
+  const S0 = WX0, S1 = WX1, N = 76, cs = (S1 - S0) / N;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = S0 + (i + .5) * cs, z = S0 + (j + .5) * cs;
     let c = mix3(C('#57524b'), C('#6d665c'), R());
     if (dist2(x, z, 200, 60) < 60 * 60) c = mix3(c, C('#2d2f26'), .6);
+    if (dist2(x, z, -330, 230) < 50 * 50 || dist2(x, z, 420, -300) < 80 * 80) c = mix3(c, C('#3d3a26'), .55);
     if (R() < .15) c = mix3(c, C('#3e3a33'), .6);
     gquad(g, x, 0, z, cs + .01, cs + .01, c);
   }
   // ash drifts
-  for (let i = 0; i < 400; i++) { const x = rr(S0, S1), z = rr(S0, S1); gquad(g, x, .015, z, rr(1, 5), rr(1, 5), mix3(C('#8d8880'), C('#a29d95'), R()), 0, R() * 3); }
+  for (let i = 0; i < 700; i++) { const x = rr(S0, S1), z = rr(S0, S1); gquad(g, x, .015, z, rr(1, 5), rr(1, 5), mix3(C('#8d8880'), C('#a29d95'), R()), 0, R() * 3); }
   // roads
   const asph = C('#2c2c2e'), line = C('#c8b450'), curb = C('#76726b');
-  for (const z of ROADS_Z) { box(g, null, 40, .03, z, 600, .05, 9, asph); for (let x = -258; x < 338; x += 6) box(g, null, x, .06, z, 3, .01, .15, line, .05); box(g, null, 40, .08, z - 5.2, 600, .16, 1.4, curb); box(g, null, 40, .08, z + 5.2, 600, .16, 1.4, curb); }
-  for (const x of ROADS_X) { box(g, null, x, .035, 40, 9, .05, 600, asph); for (let z = -258; z < 338; z += 6) box(g, null, x, .065, z, .15, .01, 3, line, .05); box(g, null, x - 5.2, .085, 40, 1.4, .16, 600, curb); box(g, null, x + 5.2, .085, 40, 1.4, .16, 600, curb); }
+  for (const z of ROADS_Z) { box(g, null, 40, .03, z, 920, .05, 9, asph); for (let x = -418; x < 498; x += 6) box(g, null, x, .06, z, 3, .01, .15, line, .05); box(g, null, 40, .08, z - 5.2, 920, .16, 1.4, curb); box(g, null, 40, .08, z + 5.2, 920, .16, 1.4, curb); }
+  for (const x of ROADS_X) { box(g, null, x, .035, 40, 9, .05, 920, asph); for (let z = -418; z < 498; z += 6) box(g, null, x, .065, z, .15, .01, 3, line, .05); box(g, null, x - 5.2, .085, 40, 1.4, .16, 920, curb); box(g, null, x + 5.2, .085, 40, 1.4, .16, 920, curb); }
   // cracks / craters on road
-  for (let i = 0; i < 120; i++) { const onX = R() < .5; const x = onX ? pick(ROADS_X) + rr(-4, 4) : rr(-250, 330), z = onX ? rr(-250, 330) : pick(ROADS_Z) + rr(-4, 4); gquad(g, x, .07, z, rr(.1, .3), rr(1, 4), C('#141414'), 0, R() * 3); }
+  for (let i = 0; i < 200; i++) { const onX = R() < .5; const x = onX ? pick(ROADS_X) + rr(-4, 4) : rr(WX0 + 10, WX1 - 10), z = onX ? rr(WX0 + 10, WX1 - 10) : pick(ROADS_Z) + rr(-4, 4); gquad(g, x, .07, z, rr(.1, .3), rr(1, 4), C('#141414'), 0, R() * 3); }
   // our yard: broken fence & house
   for (let x = -16; x <= 16; x += 2) for (const z of [-14, 16]) if (R() < .6 && !(z === 16 && Math.abs(x) < 3)) { M4.trs(TM, x, .6, z, rr(-.2, .2), 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, 1.9, 1.2, .08, burnt(C('#8a7a5a'), .5)); }
   for (let z = -14; z <= 16; z += 2) for (const x of [-16, 16]) if (R() < .6) { M4.trs(TM, x, .6, z, 0, 0, rr(-.3, .3), 1); box(g, TM, 0, 0, 0, .08, 1.2, 1.9, burnt(C('#8a7a5a'), .5)); }
@@ -835,11 +914,11 @@ function buildTown(g) {
   for (const [x, z, k, rot] of [[6.6, 4.7, 'cab', Math.PI], [-6.6, 5.2, 'cab', Math.PI], [-3.2, -1, 'crate', 0], [-7.2, -4.6, 'crate', .3], [4.6, -.9, 'cab', Math.PI], [9.6, 3.8, 'crate', 0], [12.6, -2.2, 'crate', 1], [10.4, -3.6, 'locker', 0]]) LOOTS.push({ id: 'hl' + LOOTS.length, x, y: 0, z, kind: k, table: 'home', rot });
   // buildings
   const BL = [];
-  for (let x = -230; x <= 320; x += 24) for (let z = -230; z <= 320; z += 24) {
+  for (let x = WX0 + 22; x <= WX1 - 22; x += 24) for (let z = WX0 + 22; z <= WX1 - 22; z += 24) {
     const jx = x + rr(-3, 3), jz = z + rr(-3, 3);
     if (onRoad(jx, jz, 9)) continue; if (nearLandmark(jx, jz, 10)) continue; if (Math.abs(jx) < 26 && jz > -24 && jz < 22) continue;
-    const d0 = Math.hypot(jx, jz);
-    if (R() < (d0 < 60 ? .55 : .75)) { building(g, jx, jz, d0 > 140 && R() < .5 ? 'apt' : pick(['house', 'house', 'shop', 'apt']), 0); BL.push([jx, jz]); }
+    const d0 = Math.hypot(jx, jz), outer = Math.max(Math.abs(jx - 40), Math.abs(jz - 40)) > 300;
+    if (R() < (d0 < 60 ? .55 : outer ? .38 : .75)) { building(g, jx, jz, outer ? pick(['house', 'house', 'shop']) : d0 > 140 && R() < .5 ? 'apt' : pick(['house', 'house', 'shop', 'apt']), 0); BL.push([jx, jz]); }
     else {
       // empty lot: trees, scrap, loot
       if (R() < .7) TREES.push({ id: 'tr' + TREES.length, x: jx + rr(-4, 4), z: jz + rr(-4, 4), v: Math.floor(R() * 3), hp: 3 });
@@ -854,8 +933,8 @@ function buildTown(g) {
   SCRAPS.push({ id: 'sc' + SCRAPS.length, x: -10, z: 9, v: 0, left: 4 }, { id: 'sc' + SCRAPS.length + 1, x: 18, z: -6, v: 1, left: 4 });
   // wreck cars
   const carCols = [C('#7a2a22'), C('#2a3f6a'), C('#bdbdb5'), C('#3a3a3a'), C('#6a6a2a'), C('#2a5a4a')];
-  for (let i = 0; i < 70; i++) {
-    const onX = R() < .5, x = onX ? pick(ROADS_X) + rr(-3, 3) : rr(-240, 320), z = onX ? rr(-240, 320) : pick(ROADS_Z) + rr(-3, 3);
+  for (let i = 0; i < 110; i++) {
+    const onX = R() < .5, x = onX ? pick(ROADS_X) + rr(-3, 3) : rr(WX0 + 20, WX1 - 20), z = onX ? rr(WX0 + 20, WX1 - 20) : pick(ROADS_Z) + rr(-3, 3);
     if (dist2(x, z, 6, 22) < 100 || nearLandmark(x, z, -8) && nearLandmark(x, z, -8).id === 'stad') continue;
     const rot = (onX ? 0 : Math.PI / 2) + rr(-.5, .5) + (R() < .5 ? Math.PI : 0), burn = R() < .55;
     car(g, x, z, rot, burn, pick(carCols));
@@ -863,9 +942,9 @@ function buildTown(g) {
     if (burn && R() < .25) { addLight(x, 1.8, z, [1.6, .7, .2], .5, 'out'); FIRES.push({ x, y: 1.4, z, zone: 'out' }); box(g, null, x, 1.5, z, 1.2, .3, 1.5, C('#ff6a1a'), 3); }
   }
   // street lamps / poles
-  for (const z of ROADS_Z) for (let x = -240; x < 330; x += 30) { const xx = x + rr(-2, 2), zz = z + 6.3; if (nearLandmark(xx, zz, 0)) continue; M4.trs(TM, xx, 0, zz, rr(-.25, .25), 0, rr(-.25, .25), 1); cyl(g, TM, 0, 0, 0, .1, .07, 7, 6, C('#3a3d40')); box(g, TM, .6, 7, 0, 1.4, .1, .2, C('#3a3d40')); }
+  for (const z of ROADS_Z) for (let x = WX0 + 20; x < WX1 - 10; x += 30) { const xx = x + rr(-2, 2), zz = z + 6.3; if (nearLandmark(xx, zz, 0)) continue; M4.trs(TM, xx, 0, zz, rr(-.25, .25), 0, rr(-.25, .25), 1); cyl(g, TM, 0, 0, 0, .1, .07, 7, 6, C('#3a3d40')); box(g, TM, .6, 7, 0, 1.4, .1, .2, C('#3a3d40')); }
   // fire barrels
-  for (let i = 0; i < 18; i++) { const x = rr(-200, 300), z = rr(-200, 300); if (blocked(x, z, 1)) continue; FIRES.push({ x, y: 1.1, z, zone: 'out', mesh: 1 }); addLight(x, 1.6, z, [1.5, .7, .25], .5, 'out'); colAdd(x - .3, z - .3, x + .3, z + .3, 1); }
+  for (let i = 0; i < 30; i++) { const x = rr(WX0 + 40, WX1 - 40), z = rr(WX0 + 40, WX1 - 40); if (blocked(x, z, 1)) continue; FIRES.push({ x, y: 1.1, z, zone: 'out', mesh: 1 }); addLight(x, 1.6, z, [1.5, .7, .25], .5, 'out'); colAdd(x - .3, z - .3, x + .3, z + .3, 1); }
   // ---- LANDMARKS ----
   // supermarket
   shell(g, 75, 45, 30, 20, 5, 'n', C('#b0aaa0'), true);
@@ -921,13 +1000,14 @@ function buildTown(g) {
   for (let i = 0; i < 9; i++) { const a = R() * TAU, r = rr(4, 20); cyl(g, null, rx + Math.cos(a) * r, .05, rz + Math.sin(a) * r, rr(1.5, 3.5), rr(1.5, 3.5), .02, 12, C('#5aff3a'), 2.5, true); }
   addLight(rx, 2, rz, [.4, 1.4, .3], .3, 'out'); addLight(rx + 10, 2, rz - 8, [.3, 1.2, .3], .3, 'out');
   RAD.push({ x: rx, z: rz, r: 48, k: 5 });
-  for (let i = 0; i < 6; i++) { const x = rr(-180, 280), z = rr(-180, 280); if (nearLandmark(x, z, 5) || onRoad(x, z, 0)) continue; RAD.push({ x, z, r: 10, k: 1.6 }); for (let k = 0; k < 3; k++) cyl(g, null, x + rr(-4, 4), .05, z + rr(-4, 4), rr(.8, 2), rr(.8, 2), .02, 10, C('#6aff3a'), 2, true); addLight(x, 1, z, [.2, .8, .2], .3, 'out'); }
+  for (let i = 0; i < 10; i++) { const x = rr(WX0 + 50, WX1 - 50), z = rr(WX0 + 50, WX1 - 50); if (nearLandmark(x, z, 5) || onRoad(x, z, 0)) continue; RAD.push({ x, z, r: 10, k: 1.6 }); for (let k = 0; k < 3; k++) cyl(g, null, x + rr(-4, 4), .05, z + rr(-4, 4), rr(.8, 2), rr(.8, 2), .02, 10, C('#6aff3a'), 2, true); addLight(x, 1, z, [.2, .8, .2], .3, 'out'); }
   // NOTES
   LOOTS.push({ id: 'note1', x: -85, y: 0, z: -44, kind: 'note', table: 'note', note: 1 });
   LOOTS.push({ id: 'note2', x: 102, y: 0, z: -33, kind: 'note', table: 'note', note: 2 });
   // map boundary
   NOBOT = false;
-  colAdd(-262, -262, -258, 342, 20); colAdd(338, -262, 342, 342, 20); colAdd(-262, -262, 342, -258, 20); colAdd(-262, 338, 342, 342, 20);
+  NOBOT = true; buildOutskirts(g); NOBOT = false;
+  colAdd(WX0 - 2, WX0 - 2, WX0 + 2, WX1 + 2, 20); colAdd(WX1 - 2, WX0 - 2, WX1 + 2, WX1 + 2, 20); colAdd(WX0 - 2, WX0 - 2, WX1 + 2, WX0 + 2, 20); colAdd(WX0 - 2, WX1 - 2, WX1 + 2, WX1 + 2, 20);
   R = mulberry(Date.now() & 0xffff);
 }
 
@@ -969,7 +1049,7 @@ function buildRigs() {
   RIG.soldier = { name: 'Asker', model: 'soldier', tint: 0x6f7d5a, gun: 'rifle' };
   RIG.trader = { model: 'soldier', tint: 0xb08a66 }; RIG.doctor = { model: 'michelle', tint: 0xffffff };
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
-  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
+  RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
 
 /* ---------- mutant skin shader ---------- */
@@ -1358,7 +1438,7 @@ function resetPlayer() {
 function newState() {
   return {
     phase: 'menu', ui: null, day: 1, clock: 7, morale: 70, kills: 0,
-    inv: { w: { fist: 1, axe: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0 }, ammo: { p: 0, s: 0, r: 0 }, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
+    inv: { w: { fist: 1, axe: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0 }, ammo: { p: 0, s: 0, r: 0 }, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
     team: [], structs: [], looted: {}, cut: {}, scrap: {}, flags: {}, heard: {}, cars: null, taken: {}
   };
 }
@@ -1376,6 +1456,7 @@ const MDEF = {
   crawler: { hp: 75, walk: 1.5, run: 6.4, dmg: 14, reach: 1.5, hear: 1.2, sc: 1 },
   brute: { hp: 480, walk: .8, run: 3.4, dmg: 40, reach: 2.9, hear: .9, sc: 2.3 },
   screamer: { hp: 95, walk: .9, run: 4.3, dmg: 12, reach: 1.6, hear: 1.4, sc: 1 },
+  helper: { hp: 150, walk: .75, run: 4.7, dmg: 24, reach: 1.8, hear: 1.15, sc: 1.04 },
   boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 }
 };
 const ITEMS = {
@@ -1411,12 +1492,21 @@ const BROAD = {
   8: { who: 'Rıza, Karaborsa', l: ['Hayatta kalanlar, dinleyin.', 'Eski metro istasyonunun altındaki laboratuvarda bir pazar kurduk.', 'Silah, mermi, ilaç... Parası olan asker de kiralar, zırhlı araç da alır.', 'Kapıya üç kez vurun. Sessizce.'], unlock: 'market' },
   9: { who: 'Afet ve Acil Durum Yayını', l: ['Günlük duyuru: yağmur suyunu içmeyin.', 'Şişmiş konserve kutularını atın.', 'Kızılay su dağıtımı... iptal edilmiştir.'] },
   10: { who: 'Afet ve Acil Durum Yayını', l: ['UYARI: Bu gece büyük sürü hareketleri bekleniyor.', 'Sığınağınızın girişini barikatlarla güçlendirin.', 'Işık onları çekmez. Ses çeker. Unutmayın.'], warn: 'siege' },
-  11: { who: 'Kuzey Tahliye Komutanlığı', l: ['Burası Kuzey Tahliye Komutanlığı.', 'Eski stadyumdan helikopterle tahliye yapılacak.', 'Ancak reaktör bölgesindeki büyük yaratık hava sahasını kapatıyor.', 'Ona Ana diyoruz. O ölmeden helikopter inemez.'], unlock: 'boss' },
+  11: { who: 'Kuzey Tahliye Komutanlığı', l: ['Burası Kuzey Tahliye Komutanlığı.', 'Son tahliye 100. GÜNDE eski stadyumdan yapılacak.', 'Reaktör bölgesindeki büyük yaratık hava sahasını kapatıyor. Ona Ana diyoruz.', 'Ana ölürse helikopter daha erken iner. Ölmezse yüzüncü güne kadar dayanın.'], unlock: 'boss' },
   12: { who: 'Askeri kanal (parazitli)', l: ['...tahliye listesi... sadece temiz olanlar...', '...laboratuvara transfer... denek sayısı yetersiz...', '...bu kayıt silinsin...'], creepy: 1 },
-  13: { who: 'Kuzey Tahliye Komutanlığı', l: ['Son çağrı. Helikopter iki gün içinde kalkacak.', 'Stadyuma gelin. Silahlarınızı teslim edin.'] },
-  14: { who: 'Kuzey Tahliye Komutanlığı', l: ['Yarın son gün. Bekleyemeyiz.'] },
+  13: { who: 'Hayatta kalan (Ahmet, kilise)', l: ['Geceleri kilisenin oradan yardım çığlıkları geliyor.', 'Gitme. Onlar insan değil. Bizi taklit ediyorlar.', '"Yardım et" diye bağıranlara yaklaşma.'], creepy: 1 },
+  25: { who: 'Kuzey Tahliye Komutanlığı', l: ['Tahliyeye 75 gün. Kuzeydeki askeri üs düştü.', 'Üsteki silah dolapları hâlâ dolu olabilir. Ama devler orada yuva yaptı.'] },
+  40: { who: '??? Bilinmeyen frekans', l: ['...geceleri daha hızlılar...', '...ama karanlıkta düşürdükleri de daha çok...', '...gece avla, gündüz saklan...'], creepy: 1 },
+  50: { who: 'Kuzey Tahliye Komutanlığı', l: ['Yarı yoldasınız. Tahliyeye 50 gün.', 'Yakıt, ilaç ve mermi üretmeyi öğrenin. Kimse size getirmeyecek.'] },
+  75: { who: 'Kuzey Tahliye Komutanlığı', l: ['Tahliyeye 25 gün. Devler çoğalıyor.', 'Doğudaki ormanın ötesinde yuvaları var. Sakın gece yaklaşmayın.'] },
+  90: { who: 'Kuzey Tahliye Komutanlığı', l: ['On gün kaldı. Stadyuma giden yolu temizleyin.', 'Bu gece de sürü geliyor. Barikatlarınızı güçlendirin.'], warn: 'siege' },
+  95: { who: 'Kuzey Tahliye Komutanlığı', l: ['Beş gün. Helikopter 100. günün sabahı stadyuma inecek.', 'Gün batımına kadar bekleyecek. Sonra kalkacak. Bir daha gelmeyecek.'] },
+  99: { who: 'Kuzey Tahliye Komutanlığı', l: ['Yarın. Yarın sabah. Stadyum, kuzey.', 'Hayatta olan herkes gelsin. Tekrar ediyorum: YARIN.'] },
+  100: { who: 'Kuzey Tahliye Komutanlığı', l: ['Helikopter iniyor. Stadyumdayız.', 'Gün batımında kalkıyoruz. Çabuk olun!'] },
 };
-const FILLER = ['Kayıp ilanı: yedi yaşında bir kız çocuğu, kırmızı montlu. Gören...', 'Hava durumu: kül yağışı devam edecek. Görüş mesafesi elli metre.', 'Eczanelerin yağmalandığı bildiriliyor.', 'Bir dinleyici: annem hâlâ dışarıda. Duyan varsa lütfen...', 'Elektrik şebekesi devre dışı. Tekrar ediyorum, devre dışı.'];
+for (let d = 20; d < 100; d += 10) if (!BROAD[d]) BROAD[d] = { who: 'Afet ve Acil Durum Yayını', l: ['UYARI: Bu gece yine büyük sürü hareketi bekleniyor.', 'Sayıları her seferinde artıyor. Devler de aralarında.', 'Barikatlarınızı güçlendirin. Ses çıkarmayın.'], warn: 'siege' };
+const FILLER = ['Kayıp ilanı: yedi yaşında bir kız çocuğu, kırmızı montlu. Gören...', 'Hava durumu: kül yağışı devam edecek. Görüş mesafesi elli metre.', 'Eczanelerin yağmalandığı bildiriliyor.', 'Bir dinleyici: annem hâlâ dışarıda. Duyan varsa lütfen...', 'Elektrik şebekesi devre dışı. Tekrar ediyorum, devre dışı.', 'Kilisenin oradan geceleri imdat sesleri geliyor. Gitmeyin.', 'Çiftlikte hâlâ yiyecek olabilir. Batıda, şehrin dışında.', 'AVM yıkıldı ama alt kat raflar dolu diyorlar.'];
+const siegeDue = () => S.day % 10 === 0 && S.day < 100 && !S.flags['sg' + S.day];
 const NOTES = {
   1: { t: 'Polis olay raporu #44', b: 'Şehir laboratuvarındaki "SESSİZLİK" projesinin personeli, saldırıdan üç gün önce karantinaya alındı. Bir laborant gözlerini kaybettiğini, ama "duvarların arkasındaki kalp atışlarını duyabildiğini" söyledi. Rapor üst makam tarafından GİZLİ olarak işaretlendi.' },
   2: { t: 'Hasta dosyası: Sıfır Numaralı Hasta', b: 'Ayla K., 34, laboratuvar araştırmacısı. Hamile. Gözlerde hızlı dejenerasyon, işitme eşiği normalin kırk katı. Hasta sürekli "çocuğum onları çağırıyor" diye tekrarlıyor. Reaktör bölgesindeki tesise sevk edildi. Not: bu kadın Ana olarak bilinen şeyin ta kendisi.' },
@@ -1513,7 +1603,7 @@ function setupInts() {
   });
   for (const t of TREES) addInt({ id: t.id, zone: 'out', x: t.x, z: t.z, r: 2.2, hold: 0, label: () => S.inv.w.axe ? 'Ağacı kes (baltayla vur)' : 'Ağaç (kesmek için balta lazım)', cond: () => !S.cut[t.id] && !P.car, fn: () => { } });
   for (const s of SCRAPS) addInt({ id: s.id, zone: 'out', x: s.x, z: s.z, r: 2.2, hold: 1.4, label: () => `Hurda metal topla (${S.scrap[s.id] == null ? s.left : S.scrap[s.id]})`, cond: () => (S.scrap[s.id] == null ? s.left : S.scrap[s.id]) > 0 && !P.car, fn: () => gatherScrap(s) });
-  addInt({ id: 'heli', zone: 'out', x: 10, z: -165, r: 7, label: () => 'HELİKOPTER: Kararını ver', cond: () => S.flags.bossDead, fn: openFinal });
+  addInt({ id: 'heli', zone: 'out', x: 10, z: -165, r: 7, label: () => 'HELİKOPTER: Kararını ver', cond: () => (S.flags.bossDead || S.day >= 100) && !!HELI && !S.flags.heliGone, fn: openFinal });
   addInt({ id: 'car', zone: 'out', x: 0, z: 0, r: 3, dyn: 1, label: () => 'Araca bin', cond: () => false, fn: () => { } });
 }
 let PROMPT_P = null;
@@ -1535,6 +1625,16 @@ function lootTable(t) {
   if (t === 'street' || t === 'car') { add(r() < .4, i => i.food += 1, '1 yiyecek'); add(r() < .35, i => i.water += 1, '1 su'); add(r() < .3, i => i.metal += 2, '2 metal'); add(r() < .25, i => i.batt += 1, '1 pil'); add(r() < .2, i => i.ammo.p += 6, '6 mermi'); add(r() < .12, i => i.ammo.s += 4, '4 fişek'); add(r() < .15, i => i.filters += 1, 'filtre'); }
   if (t === 'police') { if (!S.inv.w.pistol) add(true, i => { i.w.pistol = 1; i.mag.pistol = 12; }, 'TABANCA'); add(true, i => i.ammo.p += 12, '12 mermi'); add(r() < .4, i => i.ammo.s += 6, '6 fişek'); add(r() < .25, i => i.ammo.r += 15, '15 tüfek mermisi'); add(r() < .2 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); }
   if (t === 'hosp') { add(r() < .8, i => i.med += 1, 'ilk yardım'); add(r() < .4, i => i.filters += 1, 'filtre'); add(r() < .3, i => i.water += 2, '2 su'); }
+  if (t !== 'note') {
+    add(r() < ({ home: .35, super: .3, farm: .5, camp: .3 }[t] || .12), i => i.dirty += 1 + (r() * 2 | 0), 'kirli su');
+    add(r() < ({ home: .3, super: .35, farm: .65, camp: .3, hc: .4 }[t] || .06), i => i.meat += 1 + (r() * 2 | 0), 'çiğ et');
+    add(r() < ({ home: .35, hosp: .55, camp: .45, street: .2, car: .2, hc: .35 }[t] || .12), i => i.cloth += 1 + (r() * 2 | 0), 'kumaş');
+    add(r() < ({ hosp: .5, gas: .6, police: .35, base: .6, nest: .5, super: .2 }[t] || .08), i => i.chem += 1 + (r() * 2 | 0), 'kimyasal');
+  }
+  if (t === 'base') { add(true, i => i.ammo.r += 10 + (r() * 15 | 0), 'tüfek mermisi'); add(r() < .5, i => i.ammo.s += 6, '6 fişek'); add(r() < .3, i => i.filters += 2, '2 filtre'); add(r() < .25 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); add(r() < .25 && !S.inv.w.shotgun, i => { i.w.shotgun = 1; i.mag.shotgun = 6; }, 'POMPALI TÜFEK'); add(r() < .5, i => i.metal += 4, '4 metal'); }
+  if (t === 'nest') { add(true, i => i.cash += 60 + (r() * 120 | 0), 'yuva hazinesi'); add(r() < .6, i => i.ammo.r += 20, '20 tüfek mermisi'); add(r() < .5, i => i.med += 2, '2 ilk yardım'); add(r() < .3 && !S.inv.w.rifle, i => { i.w.rifle = 1; i.mag.rifle = 10; }, 'PİYADE TÜFEĞİ'); }
+  if (t === 'farm') { add(true, i => i.food += 1 + (r() * 3 | 0), 'yiyecek'); add(r() < .6, i => i.water += 2, '2 su'); add(r() < .4, i => i.wood += 3, '3 odun'); }
+  if (t === 'camp') { add(r() < .5, i => i.batt += 2, '2 pil'); add(r() < .4, i => i.ammo.p += 10, '10 mermi'); add(r() < .3, i => i.med += 1, 'ilk yardım'); add(r() < .3, i => i.filters += 1, 'filtre'); }
   if (t === 'hc') { add(true, i => i.food += 1 + (r() * 2 | 0), 'yiyecek'); add(r() < .7, i => i.water += 1, 'su'); add(r() < .35, i => i.med += 1, 'ilk yardım'); add(r() < .3, i => i.batt += 1, 'pil'); add(r() < .25, i => i.ammo.s += 4, '4 fişek'); add(r() < .2, i => i.wood += 3, '3 odun'); }
   if (t === 'gas') { add(r() < .5, i => i.batt += 2, '2 pil'); }
   if (t === 'home') { add(r() < .3, i => i.med += 1, 'ilk yardım'); add(r() < .25, i => i.batt += 1, 'pil'); add(r() < .2 && !S.inv.mask, i => { i.mask = 1; i.filters += 1; }, 'GAZ MASKESİ'); if (!S.inv.flash) add(r() < .3, i => i.flash = 1, 'EL FENERİ'); }
@@ -1689,6 +1789,7 @@ function updateBlast(dt) {
 }
 function startDay(first) {
   setPre(false); closePanel();
+  for (const k of ['cloth', 'chem', 'meat', 'dirty']) if (S.inv[k] == null) S.inv[k] = 0;
   if (!P.alive) { P.alive = true; P.hp = Math.max(P.hp, 35); $('blood').style.opacity = 0; }
   if (isMP() && !isClient()) { hev('day', { first: !!first, txt: S.phase === 'blast' ? 'İKİ GÜN SONRA' : '' }); for (const r of RP.values()) { r.zone = 'bunker'; r.alive = true; } }
   S.phase = 'day'; P.zone = 'bunker'; P.x = 497.5; P.z = -2.6; P.yaw = -Math.PI / 2 - .4; P.pitch = 0; P.car = null; P.flOn = false; P.maskOn = false; P.st = 100;
@@ -1697,7 +1798,8 @@ function startDay(first) {
   placeAllies([[496, -3.2, Math.PI], [501, 3.2, 0], [498.5, 3.2, 0], [496, 3.2, 0], [498.5, -3.2, Math.PI]]);
   if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8]][NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; }
   if (!isClient()) {
-    if (S.day >= 16 && !S.flags.bossDead) { ending('terk'); return; }
+    if (S.day > 100) { ending('terk'); return; }
+    if ((S.day >= 100 || S.flags.bossDead) && !HELI && !S.flags.heliGone) HELI = { t: 0 };
     checkpoint(); if (isMP() && NET.sock) NET.sock.emit('ck', CKPT); NET.dirty = true;
   }
   locBig('GÜN ' + S.day);
@@ -1706,7 +1808,9 @@ function startDay(first) {
     setTimeout(() => (aliveAllies()[0] || !isMP()) && say(aliveAllies()[0] ? aliveAllies()[0].name : 'Sen', aliveAllies()[0] ? 'Hâlâ yaşıyoruz... değil mi?' : '(Sığınakta yalnızsın. Sadece jeneratörün uğultusu.)', 3.5), 1200);
     setTimeout(() => toast('Radyoyu dinle (masa). Günü bitirmek için yatağa yat.', 5), 3800);
   }
-  if (S.day === 5) setTimeout(() => toast('Kapı artık açılabilir. Maske tak (G), erzak bul ve kararmadan dön.', 6), 2500);
+  if (S.day === 5) setTimeout(() => toast('Kapı artık açılabilir. Maske tak (G), erzak bul. Gece daha tehlikeli ama daha kârlı.', 6), 2500);
+  if (S.day === 100) setTimeout(() => { btoast('100. GÜN · TAHLİYE: Helikopter stadyuma indi! Gün batımında kalkacak.', 8); AU.heliFly && AU.heliFly(); }, 2200);
+  else if (S.day >= 90) setTimeout(() => toast('Tahliyeye ' + (100 - S.day) + ' gün kaldı.', 4), 2200);
   if (S.pendingEvent) { const e = S.pendingEvent; S.pendingEvent = null; if (e === 'scratch') setTimeout(() => AU.scratch(1), 900); }
 }
 function objective() {
@@ -1715,14 +1819,15 @@ function objective() {
   if (S.phase === 'siege') return 'Sürüye karşı dayan: ' + Math.ceil(S.siege.t) + ' sn';
   if (S.phase !== 'day') return '';
   const o = [];
-  if (S.flags.bossDead) o.push('Stadyuma git, helikopter seni bekliyor (kuzey)');
+  if (S.flags.bossDead || S.day >= 100) o.push(S.flags.heliGone ? 'Helikopter gitti...' : 'Stadyuma git, helikopter seni bekliyor (kuzey)' + (S.day >= 100 && !S.flags.bossDead ? ' · gün batımına kadar' : ''));
+  else if (S.day >= 5) o.push('Tahliye: ' + (100 - S.day) + ' gün');
   else if (S.flags.boss) o.push('Reaktör kraterine git ve ANA\'yı öldür. Sırtındaki ve göğsündeki yeşil keselere ateş et');
   if (S.day < 5) o.push('Radyoyu dinle. Yatağa yatıp günü bitir');
   else {
     if (S.inv.food < aliveAllies().length + 1) o.push('Yiyecek bul (' + S.inv.food + '/' + (aliveAllies().length + 1) + ')');
     if (S.flags.market && !S.flags.marketSeen) o.push('Eski metroyu bul: laboratuvar pazarı (M: harita)');
-    if (S.day === 10 && !S.flags.siegeDone) o.push('BU GECE SÜRÜ GELİYOR: sığınağın çevresine barikat kur (B)');
-    if (P.zone === 'out' && S.clock > 19) o.push('Hava karardı. Sığınağa dön');
+    if (siegeDue()) o.push('BU GECE SÜRÜ GELİYOR: sığınağın çevresine barikat kur (B)');
+    if (P.zone === 'out' && S.clock > 19.5) o.push('GECE: daha hızlılar ama iki kat ganimet. Sabaha karşı dön');
   }
   return o.join(' · ');
 }
@@ -1766,7 +1871,7 @@ function aliveCount() { return 1 + aliveAllies().length + RP.size; }
 function openSummary() {
   if (S.phase !== 'day') return;
   if (isClient()) { csend({ t: 'act', a: 'sleep' }); toast('Günü kurucu bitirir. Ona haber verildi.', 3); return; }
-  if (S.day === 10 && !S.flags.siegeDone) {
+  if (siegeDue()) {
     panel(`<h2>Gece çöküyor</h2><p>Radyo uyarmıştı: sürü bu gece geliyor. Dışarıda sabaha kadar dayanmanız gerek. Kurduğun barikatlar, kiraladığın askerler, mermilerin... Hepsi bu gece için.</p>
     <p class="dim">Barikat: ${STRUCTS.length} parça · Ekip: ${aliveCount()} kişi · Mermi: ${S.inv.ammo.p}/${S.inv.ammo.s}/${S.inv.ammo.r}</p>
     <div class="row"><button data-a="siege">Nöbete çık</button><button class="ghost" data-a="close">Biraz daha hazırlan</button></div>`); return;
@@ -1833,13 +1938,13 @@ function updateSiege(dt) {
   if (isClient()) return;
   if (s.next <= 0 && s.wave < 4) {
     s.wave++; s.next = 32; const a0 = R() * TAU;
-    const n = 4 + s.wave * 2;
-    for (let i = 0; i < n; i++) { const a = a0 + rr(-.7, .7), d = rr(48, 60); const m = spawnMon(i === 0 && s.wave >= 3 ? 'brute' : i % 4 === 0 ? 'crawler' : i % 5 === 1 ? 'screamer' : 'stalker', Math.sin(a) * d, Math.cos(a) * d); if (m) { m.state = 'invest'; m.tx = rr(-4, 4); m.tz = rr(-2, 8); } }
+    const n = 4 + s.wave * 2 + Math.min(10, Math.floor(S.day / 10) * 2);
+    for (let i = 0; i < n; i++) { const a = a0 + rr(-.7, .7), d = rr(48, 60); const m = spawnMon((i === 0 && s.wave >= 3) || (i % 7 === 3 && S.day >= 30) ? 'brute' : i % 4 === 0 ? 'crawler' : i % 5 === 1 ? 'screamer' : 'stalker', Math.sin(a) * d, Math.cos(a) * d); if (m) { m.state = 'invest'; m.tx = rr(-4, 4); m.tz = rr(-2, 8); } }
     AU.roar(.4); btoast('Dalga ' + s.wave + ' / 4', 2);
   }
   if (R() < dt * .3) noise(rr(-3, 3), rr(-4, 4), 60, null);
   if (s.t <= 0) {
-    S.flags.siegeDone = 1; S.phase = 'day';
+    S.flags.siegeDone = 1; S.flags['sg' + S.day] = 1; S.phase = 'day';
     for (const m of MONS) m.flee = 1;
     toast('ŞAFAK SÖKTÜ. Dayanabildin! +150₺ (Rıza ödül koymuştu)', 6); S.inv.cash += 150; hev('siegeEnd');
     setTimeout(() => { toBunker(); setTimeout(openSummary, 700); }, 3000);
@@ -1950,7 +2055,7 @@ const ACT = {
   mpcopy: () => { try { navigator.clipboard.writeText(NET.code); toast('Kod kopyalandı: ' + NET.code, 2); } catch (e) { toast('Kod: ' + NET.code, 3); } },
   load: () => { if (isClient()) return; const s = CKPT || (() => { try { return localStorage.getItem('sn_save'); } catch (e) { return null; } })(); if (s) loadSnap(s); else startNewGame(); },
   resume: () => { closePanel(); },
-  settings: () => settingsPanel('pause'), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
+  settings: () => settingsPanel('pause'), craft: v => craftDo(v), iuse: v => invUse(v), equip: v => { selectWeapon(v); invPanel(); }, rnote: v => readNote(+v), opt: v => setOpt(v), micT: () => { toggleMic().then(() => settingsPanel()); },
   setBack: () => { if (setFrom === 'pause') { closePanel(); pauseMenu(); } else closePanel(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; AU.init(); AU.ui(); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
@@ -1966,7 +2071,7 @@ function invPanel() {
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
   ${C('El feneri', i.flash ? '%' + Math.ceil(P.batt) : 0, i.batt + ' yedek pil', i.flash ? 'flash' : null, P.flOn ? 'Kapat' : 'Aç')}
   ${C('Radyo', i.radio ? 'var' : 0, 'sığınakta dinlenir')}${C('Kart destesi', i.cards ? 'var' : 0, 'moral')}</div>
-  <h3>Malzeme</h3><div class="igrid">${C('Odun', i.wood, 'inşa / satış')}${C('Hurda metal', i.metal, 'inşa / satış')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
+  <h3>Malzeme <small class="dim">(K: üretim)</small></h3><div class="igrid">${C('Odun', i.wood, 'inşa / üretim')}${C('Hurda metal', i.metal, 'inşa / üretim')}${C('Kumaş', i.cloth, 'sargı, filtre')}${C('Kimyasal', i.chem, 'mermi, ilaç')}${C('Çiğ et', i.meat, 'pişirince yiyecek')}${C('Kirli su', i.dirty, 'kaynatınca su')}${C('9mm mermi', i.ammo.p)}${C('Fişek', i.ammo.s)}${C('Tüfek mermisi', i.ammo.r)}</div>
   <h3>Gizli belgeler ${i.notes.length}/3</h3><div class="igrid">${[1, 2, 3].map(n => i.notes.includes(n) ? `<div class="ic"><b>${NOTES[n].t}</b><button data-a="rnote" data-v="${n}">Oku</button></div>` : `<div class="ic off"><b>???</b><span>Bulunmadı</span></div>`).join('')}</div>
   <div class="row"><button data-a="close">Kapat (I)</button></div>`, 'invp');
 }
@@ -1978,6 +2083,57 @@ function invUse(k) {
   else if (k === 'mask') toggleMask();
   else if (k === 'flash') toggleFlash();
   invPanel();
+}
+/* ---------- crafting ---------- */
+const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺' };
+const CRAFT = [
+  { g: 'Yiyecek ve su', ic: 'campfire', l: [
+    { id: 'cook', n: 'Et pişir', ic: 'meat', c: { meat: 2, wood: 1 }, d: '+2 yiyecek', f: i => i.food += 2 },
+    { id: 'boil', n: 'Su kaynat', ic: 'droplet', c: { dirty: 2, wood: 1 }, d: '+2 temiz su', f: i => i.water += 2 },
+    { id: 'stew', n: 'Büyük kazan çorba', ic: 'flame', c: { meat: 3, dirty: 2, wood: 2 }, d: '+4 yiyecek, +1 su', f: i => { i.food += 4; i.water += 1; } }] },
+  { g: 'Tıbbi', ic: 'first-aid-kit', l: [
+    { id: 'med', n: 'İlk yardım', ic: 'first-aid-kit', c: { cloth: 2, chem: 1 }, d: '+1 ilk yardım (+50 can)', f: i => i.med += 1 },
+    { id: 'filter', n: 'Maske filtresi', ic: 'filter', c: { cloth: 1, chem: 1 }, d: '+1 filtre', f: i => i.filters += 1 },
+    { id: 'mask', n: 'Gaz maskesi', ic: 'mask', c: { cloth: 3, metal: 2, chem: 1 }, d: 'Radyasyondan korur', f: i => { i.mask = 1; i.filters += 1; }, ok: i => !i.mask }] },
+  { g: 'Mühimmat', ic: 'target', l: [
+    { id: 'ap', n: '9mm mermi ×12', ic: 'target', c: { metal: 2, chem: 1 }, d: 'Tabanca', f: i => i.ammo.p += 12 },
+    { id: 'as', n: 'Fişek ×6', ic: 'target', c: { metal: 2, chem: 1, cloth: 1 }, d: 'Pompalı', f: i => i.ammo.s += 6 },
+    { id: 'ar', n: 'Tüfek mermisi ×10', ic: 'target', c: { metal: 3, chem: 2 }, d: 'Piyade tüfeği', f: i => i.ammo.r += 10 },
+    { id: 'bat', n: 'Pil', ic: 'battery-2', c: { metal: 1, chem: 2 }, d: 'Fener için', f: i => i.batt += 1 }] },
+  { g: 'Silahlar', ic: 'sword', l: [
+    { id: 'axe', n: 'Balta', ic: 'axe', c: { wood: 3, metal: 2 }, d: 'Sessiz yakın dövüş, ağaç keser', f: i => i.w.axe = 1, ok: i => !i.w.axe },
+    { id: 'pistol', n: 'Tabanca', ic: 'target', c: { metal: 6, chem: 2 }, d: '12 mermilik şarjör', f: i => { i.w.pistol = 1; i.mag.pistol = 0; i.ammo.p += 12; }, ok: i => !i.w.pistol },
+    { id: 'shotgun', n: 'Pompalı tüfek', ic: 'target', c: { metal: 10, wood: 4, chem: 3 }, d: 'Yakında devleri bile durdurur', f: i => { i.w.shotgun = 1; i.mag.shotgun = 0; i.ammo.s += 6; }, ok: i => !i.w.shotgun },
+    { id: 'rifle', n: 'Piyade tüfeği', ic: 'target', c: { metal: 16, wood: 4, chem: 5 }, d: 'Uzak menzil', f: i => { i.w.rifle = 1; i.mag.rifle = 0; i.ammo.r += 10; }, ok: i => !i.w.rifle }] },
+  { g: 'Araç', ic: 'car', l: [
+    { id: 'car', n: 'Hurda kamyonet', ic: 'car', c: { metal: 20, wood: 6, chem: 4, batt: 2 }, d: 'Sığınak kapısına park edilir', car: 'pickup', ok: () => CARS.filter(c => !c.dead).length < 4 },
+    { id: 'armor', n: 'Zırhlı araç', ic: 'tank', c: { metal: 45, chem: 10, batt: 4, cash: 300 }, d: 'Çok dayanıklı, zombi ezer', car: 'armored', ok: () => CARS.filter(c => !c.dead).length < 4 },
+    { id: 'fix', n: 'Araç tamiri', ic: 'tool', c: { metal: 6, chem: 1 }, d: 'En yakın aracı tamir eder', fix: 1, ok: () => CARS.some(c => !c.dead && c.hp < c.maxhp) }] }];
+const crafty = (k, v) => k === 'cash' ? S.inv.cash >= v : (S.inv[k] || 0) >= v;
+function craftPanel() {
+  if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
+  const i = S.inv;
+  const res = ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt'].map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
+  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + CRAFT.map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
+    const can = Object.entries(r.c).every(([k, v]) => crafty(k, v)) && (!r.ok || r.ok(i));
+    const cost = Object.entries(r.c).map(([k, v]) => `<em class="${crafty(k, v) ? '' : 'no'}">${v} ${RES_N[k]}</em>`).join(' ');
+    return `<div class="ic cr ${can ? '' : 'off'}"><b>${ic(r.ic)}${r.n}</b><span>${r.d}</span><span class="cost">${cost}</span><button data-a="craft" data-v="${r.id}" ${can ? '' : 'disabled'}>Üret</button></div>`;
+  }).join('') + '</div>').join('') + `<div class="row"><button data-a="close">Kapat (K)</button></div>`, 'invp craftp');
+}
+function craftDo(id) {
+  let r = null; for (const g of CRAFT) for (const x of g.l) if (x.id === id) r = x;
+  if (!r) return; const i = S.inv;
+  if (!Object.entries(r.c).every(([k, v]) => crafty(k, v)) || (r.ok && !r.ok(i))) { toast('Malzeme yetersiz', 1.5); return; }
+  for (const [k, v] of Object.entries(r.c)) i[k] -= v;
+  if (r.f) r.f(i);
+  if (r.car || r.fix) { if (isClient()) csend({ t: 'act', a: 'craftw', k: r.car || 'fix' }); else craftWorld(r.car || 'fix'); }
+  AU.chop(); setTimeout(() => AU.metal(), 250); vmAction('pickup', .5); NET.dirty = true;
+  toast('Üretildi: ' + r.n, 2); craftPanel();
+}
+function craftWorld(k) {
+  if (k === 'fix') { let best = null, bd = 1e9; for (const c of CARS) if (!c.dead) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } } if (best) best.hp = best.maxhp; }
+  else { const n = CARS.filter(c => !c.dead).length; CARS.push(mkCar(k, -6 + n * 4.5, 22, Math.PI / 2)); btoast((k === 'armored' ? 'Zırhlı araç' : 'Kamyonet') + ' sığınak kapısının önünde hazır.', 4); }
+  NET.dirty = true;
 }
 /* ---------- in-game settings ---------- */
 const OPTS = {
@@ -2029,7 +2185,7 @@ function pauseMenu() {
 function helpHtml() {
   return `<div class="help"><p><b>WASD</b> yürü · <b>Fare</b> bak · <b>Sol tık</b> ateş/vur · <b>Shift</b> koş (GÜRÜLTÜ) · <b>C</b> eğil (sessiz)</p>
   <p><b>I</b> envanter · <b>E</b> (basılı) etkileşim · <b>F</b> el feneri · <b>R</b> şarjör · <b>1-4</b> silahlar · <b>H</b> ilk yardım · <b>G</b> gaz maskesi</p>
-  <p><b>B</b> inşa modu (<b>Z/X</b> parça, <b>R</b> döndür, <b>tık</b> yerleştir) · <b>Q</b> ekip: takip/bekle · <b>V</b> bağır (yem) · <b>M</b> harita · <b>Esc</b> duraklat</p>
+  <p><b>B</b> inşa modu (<b>Z/X</b> parça, <b>R</b> döndür, <b>tık</b> yerleştir) · <b>Q</b> ekip: takip/bekle · <b>V</b> bağır (yem) · <b>M</b> harita · <b>K</b> üretim · yapıya bakıp <b>E</b> basılı: sök (malzeme geri) · <b>Esc</b> duraklat</p>
   <p class="dim">Mutantlar KÖR. Işık seni ele vermez, SES verir. Mikrofonu açarsan kendi sesin de duyulur.</p></div>`;
 }
 
@@ -2037,7 +2193,7 @@ function helpHtml() {
 function drawMap() {
   const c = $('map'), W = c.width = Math.min(innerWidth, innerHeight * 1.2) * devicePixelRatio, H = c.height = W * .9, g = c.getContext('2d');
   c.style.width = W / devicePixelRatio + 'px'; c.style.height = H / devicePixelRatio + 'px';
-  const x0 = -250, x1 = 330, z0 = -240, z1 = 300, sx = W / (x1 - x0), sz = H / (z1 - z0);
+  const x0 = WX0, x1 = WX1, z0 = WX0, z1 = WX1, sx = W / (x1 - x0), sz = H / (z1 - z0);
   const X = x => (x - x0) * sx, Z = z => (z - z0) * sz;
   g.fillStyle = '#2b2925'; g.fillRect(0, 0, W, H);
   g.strokeStyle = '#4c4943'; g.lineWidth = 9 * sx;
@@ -2048,18 +2204,20 @@ function drawMap() {
   for (const l of LANDMARKS) {
     if (l.id === 'metro' && !S.flags.market) continue;
     if (l.id === 'reactor' && !S.flags.boss) continue;
-    g.fillStyle = l.id === 'home' ? '#e8c34a' : l.id === 'reactor' ? '#7aff4a' : l.id === 'stad' ? '#7ab8ff' : '#d8d2c4';
-    g.beginPath(); g.arc(X(l.x), Z(l.z), 5 * devicePixelRatio, 0, TAU); g.fill(); g.fillText(l.name, X(l.x), Z(l.z) - 9 * devicePixelRatio);
+    const col = l.id === 'home' ? '#e8c34a' : l.id === 'reactor' || l.id === 'nest' ? '#7aff4a' : l.id === 'stad' ? '#7ab8ff' : '#ffffff', k = devicePixelRatio;
+    const icn = l.ic || { home: 'home', super: 'shopping-cart', police: 'shield', hosp: 'building-hospital', gas: 'gas-station', metro: 'train', stad: 'helicopter', reactor: 'radioactive' }[l.id] || 'map-2';
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(X(l.x), Z(l.z), 11 * k, 0, TAU); g.fill();
+    drawIcon(g, icn, X(l.x), Z(l.z), 15 * k, col, 2); g.fillStyle = col; g.fillText(l.name, X(l.x), Z(l.z) - 15 * k);
   }
   g.fillStyle = '#c89a5a'; for (const s of STRUCTS) g.fillRect(X(s.x) - 2, Z(s.z) - 2, 4, 4);
-  for (const cc of CARS) if (!cc.dead) { g.fillStyle = cc.type === 'armored' ? '#8a9a6a' : '#c0583a'; g.fillRect(X(cc.x) - 4, Z(cc.z) - 4, 8, 8); }
+  for (const cc of CARS) if (!cc.dead) drawIcon(g, cc.type === 'armored' ? 'tank' : 'car', X(cc.x), Z(cc.z), 13 * devicePixelRatio, cc.type === 'armored' ? '#b8c89a' : '#ff8a6a', 2);
   g.fillStyle = '#e8c34a'; for (const r of RP.values()) if (r.zone === 'out') { g.beginPath(); g.arc(X(r.x), Z(r.z), 4 * devicePixelRatio, 0, TAU); g.fill(); g.fillText(r.name, X(r.x), Z(r.z) - 7 * devicePixelRatio); }
   g.fillStyle = '#9ad'; for (const a of ALLY) if (a.alive && a.zone === 'out') { g.beginPath(); g.arc(X(a.x), Z(a.z), 3 * devicePixelRatio, 0, TAU); g.fill(); }
   if (P.zone === 'out') {
     const px = X(P.car ? P.car.x : P.x), pz = Z(P.car ? P.car.z : P.z), yw = P.car ? P.car.yaw + P.lookYaw : P.yaw;
     g.save(); g.translate(px, pz); g.rotate(-yw); g.fillStyle = '#fff'; g.beginPath(); const k = devicePixelRatio; g.moveTo(0, -10 * k); g.lineTo(6 * k, 7 * k); g.lineTo(-6 * k, 7 * k); g.fill(); g.restore();
   }
-  g.fillStyle = '#d8d2c4'; g.textAlign = 'left'; g.fillText(P.zone === 'out' ? 'Kuzey ↑ · M ile kapat' : 'Yeraltındasın · M ile kapat', 12, H - 12);
+  g.fillStyle = '#d8d2c4'; g.textAlign = 'left'; g.fillText(P.zone === 'out' ? 'Kuzey yukarıda · M ile kapat' : 'Yeraltındasın · M ile kapat', 12, H - 12);
 }
 function toggleMap() { if (!S || S.phase === 'menu' || S.phase === 'ending' || (S.ui && S.ui !== 'map')) return; const m = $('map'); if (m.hidden) { m.hidden = false; S.ui = 'map'; drawMap(); } else { m.hidden = true; S.ui = null; } }
 
@@ -2228,7 +2386,9 @@ function spawnDrop(m) {
   const big = m.type === 'brute', i = S.inv, L = [];
   const r = () => R();
   const cashR = { crawler: [5, 15], stalker: [8, 28], screamer: [12, 35], brute: [60, 150] }[m.type] || [5, 20];
-  if (r() < (big ? 1 : .7)) L.push({ k: 'cash', n: Math.round(rr(cashR[0], cashR[1])) });
+  const nk = dayK() < .45 || S.phase === 'siege' ? 1.7 : 1;
+  if (r() < (big ? 1 : .7)) L.push({ k: 'cash', n: Math.round(rr(cashR[0], cashR[1]) * nk) });
+  if (r() < (big ? .7 : .16) * nk) L.push({ k: pick(['cloth', 'chem', 'metal', 'meat']), n: big ? 3 : 1 });
   if (r() < (big ? .6 : .22)) L.push({ k: R() < .6 ? 'food' : 'water', n: big ? 2 : 1 });
   if (r() < (big ? .6 : .18)) { const a = pick(['p', 's', 'r']); L.push({ k: 'ammo', a, n: a === 'r' ? 15 : a === 's' ? 4 : 8 }); }
   if (r() < (big ? .3 : .06)) L.push({ k: 'med', n: 1 });
@@ -2246,6 +2406,7 @@ function takeDrop(d) {
   else if (d.k === 'water') { i.water += d.n; txt = '+' + d.n + ' su'; }
   else if (d.k === 'ammo') { i.ammo[d.a] += d.n; txt = '+' + d.n + ' ' + ({ p: '9mm mermi', s: 'fişek', r: 'tüfek mermisi' })[d.a]; }
   else if (d.k === 'med') { i.med += 1; txt = '+1 ilk yardım'; }
+  else if (RES_N[d.k]) { i[d.k] = (i[d.k] || 0) + d.n; txt = '+' + d.n + ' ' + RES_N[d.k]; }
   else if (d.k === 'gun') { i.w[d.w] = 1; i.mag[d.w] = WEAP[d.w].mag; txt = 'SİLAH: ' + DROP_NAMES[d.w] + '!'; AU.metal(); }
   AU.pickup(); vmAction('pickup', .35); toast(txt, d.k === 'gun' ? 4 : 1.6);
   if (d._m) { flyToCam(d._m); }
@@ -2267,7 +2428,9 @@ function updateChase(dt) {
   if (chaseOn && P.sprint && R() < dt * .9) AU.pant(.8);
   $('vig').classList.toggle('chase', chaseOn);
   // distant screams in the ash
-  if (P.zone === 'out' && S.phase !== 'menu') { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(12, 30) : rr(30, 70); AU.distant(); } }
+  if (P.zone === 'out' && S.phase !== 'menu') { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(10, 24) : rr(28, 60); if (R() < (dayK() < .5 ? .6 : .35)) AU.help(); else AU.distant(); } }
+  if (S.phase === 'day' && P.zone === 'out' && S.clock > 19.5 && S.duskDay !== S.day) { S.duskDay = S.day; btoast('GECE ÇÖKTÜ · Onlar artık daha hızlı ve daha çoklar. Ama gece düşürdükleri ganimet de iki kat.', 6); AU.stinger(); }
+  if (HELI && S.day >= 100 && !S.flags.bossDead && !S.flags.heliGone && S.clock >= 21 && !isClient() && S.phase === 'day') { S.flags.heliGone = 1; NET.dirty = true; HELI.up = 0; btoast('Helikopter havalandı... Yetişemedin.', 6); setTimeout(() => { if (S.phase === 'day') { ending('terk'); if (isMP()) hev('end', { end: 'terk' }); } }, 7000); }
 }
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
@@ -2381,7 +2544,8 @@ function updateBuild() {
   const hw = (BUILD.rot ? b.d : b.w) / 2, hd = (BUILD.rot ? b.w : b.d) / 2;
   colQuery(BUILD.x - hw, BUILD.z - hd, BUILD.x + hw, BUILD.z + hd, QB);
   let clear = true; for (const c of QB) if (c.x1 > BUILD.x - hw && c.x0 < BUILD.x + hw && c.z1 > BUILD.z - hd && c.z0 < BUILD.z + hd) { clear = false; break; }
-  BUILD.ok = clear && afford(b.cost) && Math.hypot(BUILD.x - P.x, BUILD.z - P.z) > 1.1;
+  if (clear) for (const h of [P, ...RP.values(), ...ALLY.filter(a => a.alive && a.zone === 'out')]) { const qx = clamp(h.x, BUILD.x - hw, BUILD.x + hw), qz = clamp(h.z, BUILD.z - hd, BUILD.z + hd); if (Math.hypot(h.x - qx, h.z - qz) < .75) { clear = false; break; } }
+  BUILD.ok = clear && afford(b.cost);
 }
 function placeBuild() {
   const b = BT[BUILD.type];
@@ -2399,6 +2563,13 @@ function placeStruct(type, x, z, rot, hp, id) {
   if (type === 3) st.light = addLight(x, 1.3, z, [1.5, .8, .35], .3, 'out', { st: 1 });
   STRUCTS.push(st); return st;
 }
+function removeStruct(st) { st.col.dead = true; if (st.light) st.light.on = false; const k = STRUCTS.indexOf(st); if (k >= 0) STRUCTS.splice(k, 1); NET.dirty = true; dust(st.x, 1, st.z, 8); }
+function unbuild(st) {
+  const b = BT[st.type]; for (const [k, v] of Object.entries(b.cost)) S.inv[k] += v;
+  if (isClient()) { csend({ t: 'act', a: 'unbuild', id: st.id }); removeStruct(st); } else removeStruct(st);
+  AU.chop(); setTimeout(() => AU.thud(.6, 0), 200); toast('Söküldü: ' + b.n + ' (malzeme geri alındı)', 2); NET.dirty = true;
+}
+const DEMINT = { id: 'dem', hold: .7, label: () => DEMINT.st ? 'Sök: ' + BT[DEMINT.st.type].n + ' (' + costTxt(BT[DEMINT.st.type].cost) + ' geri)' : '', fn: () => { if (DEMINT.st && STRUCTS.includes(DEMINT.st)) unbuild(DEMINT.st); } };
 function damageStruct(st, d) {
   st.hp -= d; const s = spat(st.x, st.z); AU.bang(s[0] * .7); dust(st.x, 1, st.z, 3);
   NET.dirty = true;
@@ -2499,6 +2670,7 @@ function spawnMon(type, x, z) {
   const d = MDEF[type];
   const m = { type, x, z, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
   m.id = ++MID;
+  if (type !== 'boss') { m.k = 1 + Math.max(0, (S.day || 1) - 5) * .008; const hk = 1 + Math.max(0, (S.day || 1) - 5) * .012; m.hp *= hk; m.maxhp = m.hp; }
   if (type === 'boss') { const k = isMP() ? 1 + RP.size * .5 : 1; m.sacs = [260 * k, 260 * k, 260 * k]; }
   MONS.push(m); return m;
 }
@@ -2535,7 +2707,7 @@ function updateMon(m, dt) {
     case 'sniff':
       m.t -= dt; if (m.t <= 0) { m.state = 'idle'; m.t = rr(2, 5); } break;
     case 'chase': {
-      sp = d.run * 1.1;
+      sp = d.run * 1.1 * (S.phase === 'siege' || dayK() < .45 ? 1.17 : 1);
       const s = m.src;
       if (s && m.type !== 'boss') { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (sd < 5 * m.sc && sd > d.reach) sp *= 1.35; }
       if (s && (s === P || s.alive)) { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (T - (s.lastNoiseT || -9) < 1.6 || sd < 3.5 * m.sc) { m.tx = s.x; m.tz = s.z; } }
@@ -2556,7 +2728,7 @@ function updateMon(m, dt) {
       if (m.atkT <= 0) {
         if (t && Math.hypot(t.x - m.x, t.z - m.z) < d.reach + (P.car && t === P ? 2 : .5)) {
           const s = spat(m.x, m.z); AU.screech(s[0] * .8, s[1]);
-          hurtAny(t, d.dmg, m);
+          hurtAny(t, d.dmg * (m.k || 1), m);
         }
         m.state = 'chase'; m.atkCd = m.type === 'boss' ? 1.4 : .9;
       }
@@ -2589,7 +2761,7 @@ function updateMon(m, dt) {
   m.atkAnim = Math.max(0, (m.atkAnim || 0) - dt);
   if (m.voice <= 0) {
     const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z);
-    if (s[2] < 50) { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); }
+    if (s[2] < 50) { if (m.type === 'helper') AU.helpz(s, ch); else if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); }
   }
   if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
 }
@@ -2611,9 +2783,13 @@ function director(dt) {
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
   const a = R() * TAU, d = rr(26, 52), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
   if (nearestHumanDist(x, z) < 22) return;
-  if (x < -245 || x > 325 || z < -245 || z > 325) return;
-  const r = R(), ty = S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
+  if (x < -405 || x > 485 || z < -405 || z > 485) return;
+  const pb = S.day >= 6 ? (night ? .17 : .07) + Math.min(.1, S.day * .001) : 0, ph = S.day >= 6 ? .14 : 0;
+  const r = R(), ty = r < pb ? 'brute' : r < pb + ph ? 'helper' : r < .55 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
   spawnMon(ty, x, z);
+  // giants' nest: always a few brutes guarding it
+  const nest = LANDMARKS.find(l => l.id === 'nest');
+  if (nest && Math.hypot(C0.x - nest.x, C0.z - nest.z) < 110 && MONS.filter(m => m.alive && m.type === 'brute' && Math.hypot(m.x - nest.x, m.z - nest.z) < 60).length < (night ? 4 : 2)) { const a2 = R() * TAU; spawnMon('brute', nest.x + Math.sin(a2) * 20, nest.z + Math.cos(a2) * 20); }
   if (ty !== 'brute' && R() < .35) for (let k = 0; k < 1 + (R() * 3 | 0); k++) { const m = spawnMon(R() < .6 ? 'stalker' : 'crawler', x + rr(-4, 4), z + rr(-4, 4)); if (m) m.state = 'idle'; }
   // rare scripted scare
   S.scareT = (S.scareT == null ? rr(90, 200) : S.scareT) - 1.4;
@@ -2650,7 +2826,7 @@ function updateSurvival(dt) {
   if (P.rad > 60) { P.hp -= (P.rad - 60) * .02 * dt; if (P.hp <= 0) die(); }
   S.gT = (S.gT || 0) - dt; const rate = lvl * (1 - prot * .6) * 6;
   if (S.gT <= 0 && rate > .15) { S.gT = rr(.2, 1.8) / rate; AU.geiger(Math.min(1, .35 + lvl * .15)); }
-  if (S.clock >= 26 && S.phase === 'day') { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
+  if (S.clock >= 29.5 && S.phase === 'day') { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
   // heartbeat
   let nd = 99; for (const m of MONS) if (m.alive && m.state === 'chase') nd = Math.min(nd, Math.hypot(m.x - P.x, m.z - P.z));
   S.hbT = (S.hbT || 0) - dt; if (nd < 14 && S.hbT <= 0) { S.hbT = .35 + nd * .04; AU.heart(clamp(1.2 - nd / 14, .2, 1)); }
@@ -2680,6 +2856,7 @@ function updateInteract(dt) {
       const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .3 && d > 1.1) continue;
       const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = it; }
     }
+    if (P.zone === 'out' && S.phase !== 'siege') for (const st of STRUCTS) { const dx = st.x - P.x, dz = st.z - P.z, d = Math.hypot(dx, dz); if (d > 3.2) continue; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1) continue; const sc = d * (1.9 - dot) + .3; if (sc < bd) { bd = sc; best = DEMINT; DEMINT.st = st; DEMINT.id = 'dem' + st.id; } }
     if (P.zone === 'out' || P.zone === 'house') for (const c of CARS) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < 3.3 && d * .9 < bd) { bd = d * .9; best = CARINT; CARINT.car = c; } }
   }
   PROMPT = best;
@@ -2747,6 +2924,7 @@ function hud(dt) {
   $('noiseL').textContent = nl > .6 ? 'ÇOK GÜRÜLTÜLÜ' : nl > .25 ? 'DUYULUYOR' : nl > .03 ? 'SESSİZ' : 'SESSİZ';
   $('micL').textContent = VC.enabled ? (MIC.talk ? '● KONUŞUYORSUN' : 'MİKROFON AÇIK') : '';
   $('build').hidden = !BUILD.on;
+  $('gear').hidden = !!S.ui || S.phase === 'menu' || S.phase === 'ending';
   if (BUILD.on) { const b = BT[BUILD.type]; $('build').innerHTML = `<b>${b.n}</b> · ${costTxt(b.cost)} <span class="${afford(b.cost) ? '' : 'bad'}">(Odun ${S.inv.wood} · Metal ${S.inv.metal})</span><br><small>${IS_TOUCH ? 'ATEŞ: yerleştir · SİLAH: parça · R: döndür' : 'Tık: yerleştir · Z/X: parça · R: döndür · B: çık'}</small>`; }
   $('cross').className = PROMPT ? 'use' : '';
 }
@@ -2759,6 +2937,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c === 'Escape') { if (S.ui === 'map') toggleMap(); else if (S.ui) { if (!$('panel').querySelector('.end')) closePanel(); } else pauseMenu(); return; }
   if (c === 'KeyM') { toggleMap(); return; }
+  if (c === 'KeyK') { if (S.ui === 'panel' && $('panel').classList.contains('craftp')) closePanel(); else if (!S.ui) craftPanel(); return; }
   if (c === 'KeyI' || c === 'Tab') { e.preventDefault(); if (S.ui === 'panel' && $('panel').classList.contains('invp')) closePanel(); else if (!S.ui) invPanel(); return; }
   if (!gameActive()) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(c)) e.preventDefault();
@@ -2780,6 +2959,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
 addEventListener('blur', () => { INP.k = {}; INP.fire = false; INP.use = false; });
+document.addEventListener('pointerlockchange', () => { if (!locked() && !IS_TOUCH && gameActive()) setTimeout(() => { if (!locked() && gameActive()) pauseMenu(); }, 80); });
+$('gear').addEventListener('click', e => { e.stopPropagation(); AU.init(); if (S && S.ui) closePanel(); else pauseMenu(); });
 function wantLock() { if (IS_TOUCH || locked()) return; try { const p = cvs.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 addEventListener('mousedown', e => {
   if (e.target !== cvs || IS_TOUCH) return; AU.init();
@@ -2828,7 +3009,7 @@ function tbtn(k, down, el) {
   if (k === 'fire') { INP.fire = down; if (down) INP.firePressed = true; return; }
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
@@ -2873,6 +3054,7 @@ function update(dt) {
   updateSubs(dt);
   AU.music(S.phase === 'menu' ? 'menu' : S.phase === 'scramble' ? 'scramble' : S.phase === 'intro' || S.phase === 'blast' || S.phase === 'dead' ? null : S.phase === 'ending' ? 'safe' : S.phase === 'siege' ? 'boss' : P.zone !== 'out' ? (P.zone === 'house' ? null : 'safe') : BOSS && BOSS.alive && Math.hypot(BOSS.x - P.x, BOSS.z - P.z) < 90 ? 'boss' : chaseOn ? 'chase' : dayK() < .45 ? 'amb' : 'explore');
   AU.musicTick(Math.min(.1, dt));
+  AU.heliTick(HELI && !(HELI.up > 200) && S.phase !== 'menu' ? Math.pow(clamp(1 - Math.hypot(P.x - 10, P.z + 165) / 260, 0, 1), 1.4) * (P.zone === 'out' ? .95 : .06) : 0);
   if (S.phase === 'menu') { T += dt; return; }
   if (S.ui) return;
   T += dt;
@@ -2898,7 +3080,7 @@ function loop(t) {
 async function boot() {
   const ld = $('loading');
   try { initMaterials(); initRender(); } catch (e) { console.error(e); ld.innerHTML = '<p>Bu cihazda 3D grafik (WebGL2) başlatılamadı.</p>'; return; }
-  ld.textContent = 'DÜNYA KURULUYOR';
+  ld.textContent = 'DÜNYA KURULUYOR'; fillIcons();
   await new Promise(r => setTimeout(r, 30));
   buildAll();
   for (const t of TREES) t.col = colAdd(t.x - .3, t.z - .3, t.x + .3, t.z + .3, 5);
@@ -3076,7 +3258,7 @@ let ghostM = null;
 
 /* ---------- monster drops ---------- */
 const DMESH = new Map(); let BEAMGEO = null;
-const DROP_COL = { cash: 0x5aff7a, food: 0xfff0c0, water: 0x9ad8ff, ammo: 0xffd070, med: 0xff6a6a, gun: 0xffc020 };
+const DROP_COL = { cash: 0x5aff7a, food: 0xfff0c0, water: 0x9ad8ff, ammo: 0xffd070, med: 0xff6a6a, gun: 0xffc020, meat: 0xff9a8a, cloth: 0xd0c0ff, chem: 0x9aff5a, metal: 0xc0c8d0 };
 function syncDrops(zone) {
   const want = new Set();
   if (zone === 'out' && S.drops) for (const d of S.drops) {
@@ -3085,7 +3267,7 @@ function syncDrops(zone) {
     if (!g) {
       if (!BEAMGEO) BEAMGEO = new THREE.CylinderGeometry(.035, .1, 2.2, 8, 1, true).translate(0, 1.1, 0);
       g = new THREE.Group(); g.position.set(d.x, 0, d.z);
-      const geo = d.k === 'gun' ? GUN3[d.w] : MESH[{ cash: 'cash', food: 'can', water: 'bottle', ammo: 'shells', med: 'medkit' }[d.k]];
+      const geo = d.k === 'gun' ? GUN3[d.w] : MESH[{ cash: 'cash', food: 'can', water: 'bottle', ammo: 'shells', med: 'medkit', meat: 'can', cloth: 'bag', chem: 'bottle', metal: 'shells' }[d.k] || 'crate'];
       const mat = d.k === 'gun' ? MATS.gunMetal : worldMat({ rough: .5, det: .2, glow: true });
       const it = new THREE.Mesh(geo, mat); it.castShadow = true; it.scale.setScalar(d.k === 'gun' ? 1.3 : d.k === 'cash' ? 3 : 2.2); if (d.k === 'gun') { it.rotation.set(0, R() * 3, Math.PI / 2); it.position.y = .06; }
       g.add(it); g.userData.it = it;
@@ -3245,6 +3427,7 @@ function syncChars(zone) {
     ch.update(DT, { x: r.x, z: r.z, yaw: r.yaw, spd: r.spd || 0, aim: r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.alive ? null : T - r.deadAt });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
+  if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
   if (zone === 'out') for (const m of MONS) {
     const dx = m.x - P.x, dz = m.z - P.z; if (dx * dx + dz * dz > 130 * 130) continue;
     const ch = charFor(m, RIG[m.type]);
@@ -3255,6 +3438,7 @@ function syncChars(zone) {
     if (!m.alive && !m.pooled && m.dead > .5) { m.pooled = 1; bloodPool(m.x, m.z, rr(.8, 1.3) * Math.min(2.5, m.sc)); AU.thud(spat(m.x, m.z)[0], 0); }
   }
 }
+const STAD_NPC = [[0, -150, 0, 1], [20, -150, 0, 1], [10, -146, 0, 0], [-4, -160, -Math.PI / 2, 1], [24, -160, Math.PI / 2, 1], [6, -172, Math.PI, 0], [15, -172, Math.PI, 0]];
 const MARKET_NPC = [['trader', -500, -9.4, 0], ['doctor', -490, -9.4, 0], ['trader', -510, -9.4, 0], ['soldier', -484, -4, Math.PI / 2], ['soldier', -484, 4, Math.PI / 2], ['soldier', -506, 8, Math.PI], ['soldier', -494, 9, Math.PI * 1.1]];
 // hit-test points for a monster (bones when available)
 const _hp1 = new THREE.Vector3(), _hp2 = new THREE.Vector3(), _hp3 = new THREE.Vector3();
@@ -3314,7 +3498,7 @@ function render() {
     for (const st of STRUCTS) { const m = structMesh(st); m.userData.used = T; m.material = st.hp < st.maxhp * .5 ? MATS.burnt : MATS.prop; }
     for (const [st, m] of SMESH) if (m.userData.used !== T) { G.town.remove(m); SMESH.delete(st); }
     if (BUILD.on) { if (!ghostM || ghostM.userData.t !== BUILD.type) { if (ghostM) scene.remove(ghostM); ghostM = new THREE.Mesh(MESH[BT[BUILD.type].m], new THREE.MeshBasicMaterial({ color: 0x66ff66, transparent: true, opacity: .45, depthWrite: false })); ghostM.userData.t = BUILD.type; scene.add(ghostM); } ghostM.visible = true; ghostM.position.set(BUILD.x, 0, BUILD.z); ghostM.rotation.y = BUILD.rot ? Math.PI / 2 : 0; ghostM.material.color.setHex(BUILD.ok ? 0x66ff66 : 0xff5544); } else if (ghostM) ghostM.visible = false;
-    if (HELI) { HELIM.visible = true; HELI.t += DT; HELIM.position.set(10, Math.max(0, 12 - HELI.t * 3), -165); HELIM.rotation.y = .5; HELIM.rotor.rotation.y = T * 18; } else HELIM.visible = false;
+    if (HELI) { HELI.t += DT; if (S.flags.heliGone) HELI.up = (HELI.up || 0) + DT * (3 + (HELI.up || 0) * .3); HELIM.visible = !(HELI.up > 200); HELIM.position.set(10 + (HELI.up || 0) * .6, HELI.up != null ? HELI.up : Math.max(0, 30 - HELI.t * 3), -165 - (HELI.up || 0) * .8); HELIM.rotation.y = .5; HELIM.rotor.rotation.y = T * 18; } else HELIM.visible = false;
   } else if (ghostM) ghostM.visible = false;
   syncDrops(zone);
   for (const c of CARS) {
@@ -3444,7 +3628,7 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
 function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? 1 : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
@@ -3490,6 +3674,8 @@ function onClientMsg(pid, m) {
 }
 function hostAct(r, m) {
   if (m.a === 'radio') { if (P.zone === 'bunker' || r.zone === 'bunker') playRadio(); }
+  else if (m.a === 'craftw') { craftWorld(m.k === 'armored' ? 'armored' : m.k === 'fix' ? 'fix' : 'pickup'); }
+  else if (m.a === 'unbuild') { const st = STRUCTS.find(s => s.id === m.id); if (st) removeStruct(st); }
   else if (m.a === 'build') { placeStruct(m.type | 0, +m.x, +m.z, m.rot ? 1 : 0); NET.dirty = true; noise(m.x, m.z, 12, r); }
   else if (m.a === 'buy') { const it = SHOP[m.who] && SHOP[m.who].items[m.i]; if (it && (!it.c || it.c())) it.g(S.inv); NET.dirty = true; }
   else if (m.a === 'car') { const c = CARS[m.i]; if (c) c.driver = m.on ? r.pid : null; }
@@ -3611,7 +3797,7 @@ function interpWorld(dt) {
     if (!m.alive) { m.dead += dt; continue; }
     m.ph += dt * Math.max(m.spd, .3) * (m.type === 'crawler' ? 3.4 : 2.3);
     m.voice -= dt;
-    if (m.voice <= 0) { const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 50 && P.zone === 'out') { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
+    if (m.voice <= 0) { const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z); if (s[2] < 50 && P.zone === 'out') { if (m.type === 'helper') AU.helpz(s, ch); else if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); } }
     if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
   }
   for (const a of ALLY) { if (!a || a.tx_ == null) continue; a.x += (a.tx_ - a.x) * k; a.z += (a.tz_ - a.z) * k; a.yaw = lerpA(a.yaw, a.tyaw, k); a.ph += dt * (a.spd || 0) * 2.4; a.shootT = (a.shootT || 0) - dt; if (!a.alive) a.deadT = (a.deadT || 0) + dt; }

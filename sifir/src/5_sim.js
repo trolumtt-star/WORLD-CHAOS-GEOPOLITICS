@@ -162,7 +162,9 @@ function spawnDrop(m) {
   const big = m.type === 'brute', i = S.inv, L = [];
   const r = () => R();
   const cashR = { crawler: [5, 15], stalker: [8, 28], screamer: [12, 35], brute: [60, 150] }[m.type] || [5, 20];
-  if (r() < (big ? 1 : .7)) L.push({ k: 'cash', n: Math.round(rr(cashR[0], cashR[1])) });
+  const nk = dayK() < .45 || S.phase === 'siege' ? 1.7 : 1;
+  if (r() < (big ? 1 : .7)) L.push({ k: 'cash', n: Math.round(rr(cashR[0], cashR[1]) * nk) });
+  if (r() < (big ? .7 : .16) * nk) L.push({ k: pick(['cloth', 'chem', 'metal', 'meat']), n: big ? 3 : 1 });
   if (r() < (big ? .6 : .22)) L.push({ k: R() < .6 ? 'food' : 'water', n: big ? 2 : 1 });
   if (r() < (big ? .6 : .18)) { const a = pick(['p', 's', 'r']); L.push({ k: 'ammo', a, n: a === 'r' ? 15 : a === 's' ? 4 : 8 }); }
   if (r() < (big ? .3 : .06)) L.push({ k: 'med', n: 1 });
@@ -180,6 +182,7 @@ function takeDrop(d) {
   else if (d.k === 'water') { i.water += d.n; txt = '+' + d.n + ' su'; }
   else if (d.k === 'ammo') { i.ammo[d.a] += d.n; txt = '+' + d.n + ' ' + ({ p: '9mm mermi', s: 'fişek', r: 'tüfek mermisi' })[d.a]; }
   else if (d.k === 'med') { i.med += 1; txt = '+1 ilk yardım'; }
+  else if (RES_N[d.k]) { i[d.k] = (i[d.k] || 0) + d.n; txt = '+' + d.n + ' ' + RES_N[d.k]; }
   else if (d.k === 'gun') { i.w[d.w] = 1; i.mag[d.w] = WEAP[d.w].mag; txt = 'SİLAH: ' + DROP_NAMES[d.w] + '!'; AU.metal(); }
   AU.pickup(); vmAction('pickup', .35); toast(txt, d.k === 'gun' ? 4 : 1.6);
   if (d._m) { flyToCam(d._m); }
@@ -201,7 +204,9 @@ function updateChase(dt) {
   if (chaseOn && P.sprint && R() < dt * .9) AU.pant(.8);
   $('vig').classList.toggle('chase', chaseOn);
   // distant screams in the ash
-  if (P.zone === 'out' && S.phase !== 'menu') { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(12, 30) : rr(30, 70); AU.distant(); } }
+  if (P.zone === 'out' && S.phase !== 'menu') { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(10, 24) : rr(28, 60); if (R() < (dayK() < .5 ? .6 : .35)) AU.help(); else AU.distant(); } }
+  if (S.phase === 'day' && P.zone === 'out' && S.clock > 19.5 && S.duskDay !== S.day) { S.duskDay = S.day; btoast('GECE ÇÖKTÜ · Onlar artık daha hızlı ve daha çoklar. Ama gece düşürdükleri ganimet de iki kat.', 6); AU.stinger(); }
+  if (HELI && S.day >= 100 && !S.flags.bossDead && !S.flags.heliGone && S.clock >= 21 && !isClient() && S.phase === 'day') { S.flags.heliGone = 1; NET.dirty = true; HELI.up = 0; btoast('Helikopter havalandı... Yetişemedin.', 6); setTimeout(() => { if (S.phase === 'day') { ending('terk'); if (isMP()) hev('end', { end: 'terk' }); } }, 7000); }
 }
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
@@ -315,7 +320,8 @@ function updateBuild() {
   const hw = (BUILD.rot ? b.d : b.w) / 2, hd = (BUILD.rot ? b.w : b.d) / 2;
   colQuery(BUILD.x - hw, BUILD.z - hd, BUILD.x + hw, BUILD.z + hd, QB);
   let clear = true; for (const c of QB) if (c.x1 > BUILD.x - hw && c.x0 < BUILD.x + hw && c.z1 > BUILD.z - hd && c.z0 < BUILD.z + hd) { clear = false; break; }
-  BUILD.ok = clear && afford(b.cost) && Math.hypot(BUILD.x - P.x, BUILD.z - P.z) > 1.1;
+  if (clear) for (const h of [P, ...RP.values(), ...ALLY.filter(a => a.alive && a.zone === 'out')]) { const qx = clamp(h.x, BUILD.x - hw, BUILD.x + hw), qz = clamp(h.z, BUILD.z - hd, BUILD.z + hd); if (Math.hypot(h.x - qx, h.z - qz) < .75) { clear = false; break; } }
+  BUILD.ok = clear && afford(b.cost);
 }
 function placeBuild() {
   const b = BT[BUILD.type];
@@ -333,6 +339,13 @@ function placeStruct(type, x, z, rot, hp, id) {
   if (type === 3) st.light = addLight(x, 1.3, z, [1.5, .8, .35], .3, 'out', { st: 1 });
   STRUCTS.push(st); return st;
 }
+function removeStruct(st) { st.col.dead = true; if (st.light) st.light.on = false; const k = STRUCTS.indexOf(st); if (k >= 0) STRUCTS.splice(k, 1); NET.dirty = true; dust(st.x, 1, st.z, 8); }
+function unbuild(st) {
+  const b = BT[st.type]; for (const [k, v] of Object.entries(b.cost)) S.inv[k] += v;
+  if (isClient()) { csend({ t: 'act', a: 'unbuild', id: st.id }); removeStruct(st); } else removeStruct(st);
+  AU.chop(); setTimeout(() => AU.thud(.6, 0), 200); toast('Söküldü: ' + b.n + ' (malzeme geri alındı)', 2); NET.dirty = true;
+}
+const DEMINT = { id: 'dem', hold: .7, label: () => DEMINT.st ? 'Sök: ' + BT[DEMINT.st.type].n + ' (' + costTxt(BT[DEMINT.st.type].cost) + ' geri)' : '', fn: () => { if (DEMINT.st && STRUCTS.includes(DEMINT.st)) unbuild(DEMINT.st); } };
 function damageStruct(st, d) {
   st.hp -= d; const s = spat(st.x, st.z); AU.bang(s[0] * .7); dust(st.x, 1, st.z, 3);
   NET.dirty = true;
@@ -433,6 +446,7 @@ function spawnMon(type, x, z) {
   const d = MDEF[type];
   const m = { type, x, z, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
   m.id = ++MID;
+  if (type !== 'boss') { m.k = 1 + Math.max(0, (S.day || 1) - 5) * .008; const hk = 1 + Math.max(0, (S.day || 1) - 5) * .012; m.hp *= hk; m.maxhp = m.hp; }
   if (type === 'boss') { const k = isMP() ? 1 + RP.size * .5 : 1; m.sacs = [260 * k, 260 * k, 260 * k]; }
   MONS.push(m); return m;
 }
@@ -469,7 +483,7 @@ function updateMon(m, dt) {
     case 'sniff':
       m.t -= dt; if (m.t <= 0) { m.state = 'idle'; m.t = rr(2, 5); } break;
     case 'chase': {
-      sp = d.run * 1.1;
+      sp = d.run * 1.1 * (S.phase === 'siege' || dayK() < .45 ? 1.17 : 1);
       const s = m.src;
       if (s && m.type !== 'boss') { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (sd < 5 * m.sc && sd > d.reach) sp *= 1.35; }
       if (s && (s === P || s.alive)) { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (T - (s.lastNoiseT || -9) < 1.6 || sd < 3.5 * m.sc) { m.tx = s.x; m.tz = s.z; } }
@@ -490,7 +504,7 @@ function updateMon(m, dt) {
       if (m.atkT <= 0) {
         if (t && Math.hypot(t.x - m.x, t.z - m.z) < d.reach + (P.car && t === P ? 2 : .5)) {
           const s = spat(m.x, m.z); AU.screech(s[0] * .8, s[1]);
-          hurtAny(t, d.dmg, m);
+          hurtAny(t, d.dmg * (m.k || 1), m);
         }
         m.state = 'chase'; m.atkCd = m.type === 'boss' ? 1.4 : .9;
       }
@@ -523,7 +537,7 @@ function updateMon(m, dt) {
   m.atkAnim = Math.max(0, (m.atkAnim || 0) - dt);
   if (m.voice <= 0) {
     const ch = m.state === 'chase'; m.voice = ch ? rr(1.1, 2.4) : rr(2.5, 6); const s = spat(m.x, m.z);
-    if (s[2] < 50) { if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); }
+    if (s[2] < 50) { if (m.type === 'helper') AU.helpz(s, ch); else if (m.type === 'boss') AU.roar(s[0] * .6); else if (ch) { if (R() < .55) AU.scream(Math.min(1.2, s[0] * 1.3 + .15), s[1]); else AU.snarl(s[0] * 1.2 + .1, s[1]); } else if (R() < .25) AU.growl(s[0] * .8, s[1], m.type === 'crawler' ? 1.5 : 1); else AU.clicks(s[0] * 1.1, s[1]); }
   }
   if (m.state === 'chase' && m.spd > 3) { m.stepT2 = (m.stepT2 || 0) + dt * m.spd * .55; if (m.stepT2 > 1) { m.stepT2 = 0; const s = spat(m.x, m.z); if (s[2] < 25) AU.step(Math.min(1.4, s[0] * 2), true); } }
 }
@@ -545,9 +559,13 @@ function director(dt) {
   if (MONS.filter(m => m.alive && m.type !== 'boss').length >= target) return;
   const a = R() * TAU, d = rr(26, 52), x = C0.x + Math.sin(a) * d, z = C0.z + Math.cos(a) * d;
   if (nearestHumanDist(x, z) < 22) return;
-  if (x < -245 || x > 325 || z < -245 || z > 325) return;
-  const r = R(), ty = S.day >= 7 && r < .07 ? 'brute' : r < .5 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
+  if (x < -405 || x > 485 || z < -405 || z > 485) return;
+  const pb = S.day >= 6 ? (night ? .17 : .07) + Math.min(.1, S.day * .001) : 0, ph = S.day >= 6 ? .14 : 0;
+  const r = R(), ty = r < pb ? 'brute' : r < pb + ph ? 'helper' : r < .55 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
   spawnMon(ty, x, z);
+  // giants' nest: always a few brutes guarding it
+  const nest = LANDMARKS.find(l => l.id === 'nest');
+  if (nest && Math.hypot(C0.x - nest.x, C0.z - nest.z) < 110 && MONS.filter(m => m.alive && m.type === 'brute' && Math.hypot(m.x - nest.x, m.z - nest.z) < 60).length < (night ? 4 : 2)) { const a2 = R() * TAU; spawnMon('brute', nest.x + Math.sin(a2) * 20, nest.z + Math.cos(a2) * 20); }
   if (ty !== 'brute' && R() < .35) for (let k = 0; k < 1 + (R() * 3 | 0); k++) { const m = spawnMon(R() < .6 ? 'stalker' : 'crawler', x + rr(-4, 4), z + rr(-4, 4)); if (m) m.state = 'idle'; }
   // rare scripted scare
   S.scareT = (S.scareT == null ? rr(90, 200) : S.scareT) - 1.4;
@@ -584,7 +602,7 @@ function updateSurvival(dt) {
   if (P.rad > 60) { P.hp -= (P.rad - 60) * .02 * dt; if (P.hp <= 0) die(); }
   S.gT = (S.gT || 0) - dt; const rate = lvl * (1 - prot * .6) * 6;
   if (S.gT <= 0 && rate > .15) { S.gT = rr(.2, 1.8) / rate; AU.geiger(Math.min(1, .35 + lvl * .15)); }
-  if (S.clock >= 26 && S.phase === 'day') { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
+  if (S.clock >= 29.5 && S.phase === 'day') { P.hp -= dt * .8; if (R() < dt * .1) toast('Bitkinsin. Sığınağa dönmelisin!', 2); if (P.hp <= 0) die(); }
   // heartbeat
   let nd = 99; for (const m of MONS) if (m.alive && m.state === 'chase') nd = Math.min(nd, Math.hypot(m.x - P.x, m.z - P.z));
   S.hbT = (S.hbT || 0) - dt; if (nd < 14 && S.hbT <= 0) { S.hbT = .35 + nd * .04; AU.heart(clamp(1.2 - nd / 14, .2, 1)); }
@@ -614,6 +632,7 @@ function updateInteract(dt) {
       const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .3 && d > 1.1) continue;
       const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = it; }
     }
+    if (P.zone === 'out' && S.phase !== 'siege') for (const st of STRUCTS) { const dx = st.x - P.x, dz = st.z - P.z, d = Math.hypot(dx, dz); if (d > 3.2) continue; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1) continue; const sc = d * (1.9 - dot) + .3; if (sc < bd) { bd = sc; best = DEMINT; DEMINT.st = st; DEMINT.id = 'dem' + st.id; } }
     if (P.zone === 'out' || P.zone === 'house') for (const c of CARS) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < 3.3 && d * .9 < bd) { bd = d * .9; best = CARINT; CARINT.car = c; } }
   }
   PROMPT = best;

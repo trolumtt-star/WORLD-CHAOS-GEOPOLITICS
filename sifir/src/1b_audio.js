@@ -23,8 +23,25 @@ const AU = {
     scream: [['scream0', 'alert0', 'alert1', 'alert2', 'scream0'], 1], screech: [['alert0', 'alert1', 'alert2', 'scream0'], 1],
     snarl: [['attack0', 'attack1', 'growl1', 'growl3']], mhit: [['mhit0', 'mhit1', 'mhit2']], die: [['zdie0', 'zdie1', 'edie0', 'edie1', 'edie2']],
     hurt: [['hurt0', 'hurt1']], heart: [['heart0']], shotP: [['shotP']], shotR: [['shotR']], shotS: [['shotS']],
-    step: [['step0', 'step1', 'step2']], door: [['door0']], bang: [['slam0']], dry: [['dry0']], reload: [['rel0', 'rel1']], melee: [['melee0', 'melee1']], moans: [['moans']]
+    step: [['step0', 'step1', 'step2']], door: [['door0']], bang: [['slam0']], dry: [['dry0']], reload: [['rel0', 'rel1']], melee: [['melee0', 'melee1']], moans: [['moans']],
+    help: [['help0', 'help1', 'help2', 'help3', 'help4', 'help5', 'help6', 'help7']], hm: [['hm0', 'hm1', 'hm2', 'hm3', 'hm4']], hw: [['hw0', 'hw1', 'hw2']]
   },
+  // helicopter rotor loop, generated directly (blade slap + turbine whine)
+  rotorBuf() {
+    if (this.buf.rotor) return this.buf.rotor; const c = this.ctx, n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    let lp = 0, lp2 = 0; const rate = 6, sr = c.sampleRate;
+    for (let i = 0; i < n; i++) { const t = i / sr, ph = (t * rate) % 1, env = Math.exp(-ph * 9) * .9 + .1, w = Math.random() * 2 - 1; lp += (w - lp) * .06; lp2 += (lp - lp2) * .2; d[i] = lp2 * 6 * env + Math.sin(TAU * 140 * t) * .03 + Math.sin(TAU * 2600 * t) * .012; }
+    const f = 1200; for (let i = 0; i < f; i++) { const k = i / f; d[n - f + i] = d[n - f + i] * (1 - k) + d[i] * k; }
+    return this.buf.rotor = b;
+  },
+  heliTick(near) {
+    if (!this.on) return;
+    if (near > 0 && !this.rotorL) { this.rotorBuf(); this.rotorL = this.loopBuf('rotor', 0); }
+    if (this.rotorL) this.rotorL.g.gain.setTargetAtTime(near, this.ctx.currentTime, .3);
+  },
+  heliFly() { this.heliFx = 6; },
+  help() { this.play('help', .35 + Math.random() * .3, (Math.random() - .5) * 1.8, .95 + Math.random() * .1); },
+  helpz(s, ch) { if (s[2] < 7 && Math.random() < .5) this.play('hw', Math.min(1.3, s[0] * 1.6 + .3), s[1]); else this.play('hm', Math.min(1.3, s[0] * (ch ? 1.5 : 1.1) + .1), s[1], .95 + Math.random() * .1); },
   async loadFiles() {
     const base = './assets/sfx/', cache = {};
     const get = n => cache[n] || (cache[n] = fetch(base + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no))).catch(() => null));

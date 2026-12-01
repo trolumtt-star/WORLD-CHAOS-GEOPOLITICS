@@ -13,7 +13,7 @@ Birinci şahıs, 2–6 kişilik nükleer kıyamet + kör mutant korku oyunu. Ayn
 - **Arkadaşlarla:** Arkadaşlarla Oyna › Oda kur › 5 harfli kodu at. Odayı kuranın cihazı dünyayı yönetir; o çıkarsa oyun bir başkasına geçer (gün başından devam).
 - **Kod:** `sifir/src/*.js` + `sifir/template.html` → `node sifir/build.mjs` (→ `public/sifir-noktasi/`). Grafik motoru Three.js r160 (gerçek zamanlı gölge, PBR, iskeletli animasyon). Sunucu tarafı: `server/sifir/SifirHub.js`.
 - **Krediler:** Three.js (MIT, `vendor/THREE-LICENSE.txt`). Karakter modelleri ve animasyonları three.js örnek modellerinden (Soldier, Michelle; Mixamo).
-- **Ses ve müzik:** Tamamı CC0 kayıtlar (Darsycho, ianzazz, Kenney, Juhani Junkala, samza, cleytonkauffman, yd, JaggedStone ve diğerleri). Tam liste: `public/sifir-noktasi/assets/sfx/CREDITS.md`.
+- **Ses ve müzik:** Tamamı CC0 kayıtlar (Darsycho, ianzazz, Kenney, Juhani Junkala, samza, cleytonkauffman, yd, JaggedStone ve diğerleri). Tam liste: `public/sifir-noktasi/assets/sfx/CREDITS.md`. Simgeler: Tabler Icons (MIT).
 
 ---
 
