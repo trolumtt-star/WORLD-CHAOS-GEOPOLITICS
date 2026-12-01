@@ -31,7 +31,9 @@ Char.prototype.ragdollInit = function (s) {
   for (const n of ['LeftLeg', 'RightLeg']) { const q = P_[RD_IX[n]]; q.o.x += (Math.random() - .5) * .02; q.o.z += (Math.random() - .5) * .02; }
   const C = RD_C.map(([a, b, st]) => [RD_IX[a], RD_IX[b], P_[RD_IX[a]].p.distanceTo(P_[RD_IX[b]].p), st ? .35 : 1]);
   const MIN = RD_MIN.map(([a, b, k]) => [RD_IX[a], RD_IX[b], P_[RD_IX[a]].p.distanceTo(P_[RD_IX[b]].p) * k]);
-  this.rd = { P: P_, C, MIN, t: 0, sleep: 0, still: 0 };
+  // remember the pose at death: every frame the skeleton is rebuilt from this, so rounding errors can never pile up
+  const q0 = []; this.model.traverse(o => { if (o.isBone) q0.push([o, o.quaternion.clone()]); });
+  this.rd = { P: P_, C, MIN, t: 0, sleep: 0, still: 0, q0 };
   // gore: blow off the head / an arm on big hits
   if (s.gore) this.dismember(s.gore);
 };
@@ -52,7 +54,7 @@ Char.prototype.ragdoll = function (dt, s) {
   RD_ACTIVE++;
   for (let it = 0; it < sub; it++) {
     for (const q of P_) {
-      const vx = (q.p.x - q.o.x) * .985, vy = (q.p.y - q.o.y) * .985, vz = (q.p.z - q.o.z) * .985;
+      let vx = (q.p.x - q.o.x) * .985, vy = (q.p.y - q.o.y) * .985, vz = (q.p.z - q.o.z) * .985; const vl = Math.hypot(vx, vy, vz); if (vl > .12) { const k = .12 / vl; vx *= k; vy *= k; vz *= k; }
       q.o.copy(q.p); q.p.x += vx; q.p.y += vy - 9.8 * h * h; q.p.z += vz;
     }
     for (let k = 0; k < 6; k++) {
@@ -60,11 +62,21 @@ Char.prototype.ragdoll = function (dt, s) {
       for (const [a, b, L] of rd.MIN) { const A_ = P_[a].p, B_ = P_[b].p; _rv.subVectors(B_, A_); const d = _rv.length() || 1e-4; if (d < L) { _rv.multiplyScalar((d - L) / d * .5); A_.add(_rv); B_.sub(_rv); } }
       for (const q of P_) {
         if (q.p.y < q.r) { q.p.y = q.r; const fx = q.p.x - q.o.x, fz = q.p.z - q.o.z; q.o.x = q.p.x - fx * .55; q.o.z = q.p.z - fz * .55; } // ground friction
-        if (q.p.y < 3) { collide(q.p.x, q.p.z, q.r, q.p.y - q.r); if (CHIT) { q.p.x = CX; q.p.z = CZ; } }
+        if (q.p.y < 3) {
+          collide(q.p.x, q.p.z, q.r, q.p.y - q.r);
+          // only small corrections: a part that ended up deep inside a wall is left alone instead of being shot out of it
+          if (CHIT) { const ex = CX - q.p.x, ez = CZ - q.p.z; if (ex * ex + ez * ez < .09) { q.p.x = CX; q.p.z = CZ; q.o.x += ex; q.o.z += ez; } }
+        }
       }
     }
   }
+  // safety net: if anything went wrong (NaN, a limb flung away), freeze the body where it was last valid
+  { const h = P_[0].p; let bad = !isFinite(h.x + h.y + h.z) || Math.hypot(h.x - this.root.position.x, h.z - this.root.position.z) > 4 * this.sc;
+    if (!bad) for (const [a, b, L] of rd.C) { const d = P_[a].p.distanceTo(P_[b].p); if (!isFinite(d) || d > L * 1.8 + .05) { bad = true; break; } }
+    if (bad) { if (rd.good) for (let i = 0; i < P_.length; i++) { P_[i].p.copy(rd.good[i]); P_[i].o.copy(rd.good[i]); } rd.sleep = 1; if (!rd.good) { this.rd = { frozen: true }; return; } }
+    else { if (!rd.good) rd.good = P_.map(q => q.p.clone()); else for (let i = 0; i < P_.length; i++) rd.good[i].copy(P_[i].p); } }
   // drive the skeleton from the particles
+  for (const [b, q] of rd.q0) b.quaternion.copy(q);
   const hips = P_[0].p, par = B.Hips.parent;
   par.updateMatrixWorld(true); _rw.copy(hips); par.worldToLocal(_rw); B.Hips.position.copy(_rw); B.Hips.updateMatrixWorld(true);
   const pt = (bone, child, from, to) => { if (!bone || !child) return; _rv.subVectors(P_[RD_IX[to]].p, P_[RD_IX[from]].p).normalize(); pointBone(bone, child, _rv, 1); };
