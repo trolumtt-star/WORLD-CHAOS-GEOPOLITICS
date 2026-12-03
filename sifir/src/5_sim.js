@@ -230,10 +230,8 @@ function killMon(m) {
   onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
-    S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; AU.roar(1.5); shake(2); hev('snd', { s: 'roar', v: 1.5, sh: 2 });
-    blocBig('ANA ÖLDÜ'); NET.dirty = true;
-    setTimeout(() => bsay('Kuzey Tahliye (telsiz)', 'Yaratık düştü! Tekrar ediyorum, yaratık düştü! Helikopter iniyor, stadyuma gelin!', 5, 'radio'), 2500);
-    S.inv.cash += 300; btoast('+300₺ ödül · Haritada: STADYUM', 5);
+    S.flags.bossDead = 1; BOSS = null; HELI = { t: 0 }; NET.dirty = true; m.hideCh = 1;
+    if (!isClient()) { S.inv.cash += 300; cineStart('ana', { x: r2(m.x), z: r2(m.z), yaw: r2(m.yaw) }); }
   }
 }
 function reload() {
@@ -260,12 +258,50 @@ function useMed() { if (P.down) { if (S.inv.med > 0) { if (!(P.selfRev > 0)) { P
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
 function toggleFlash() { if (S.flags.r_nolight) { toast('Kural: fener yok', 1.5); return; } if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
 function shout() { if (!canAct()) return; relay({ k: 'shout' }); AU.tone('sawtooth', 240, 170, .5, .35, 0, .5, .03, 0, [6, 8]); AU.noise(.5, .25, 0, 1200, 600, 2, 'bandpass', .5, .03); noise(P.x, P.z, 26, P, true); say('Sen', 'HEEEEY! BURADAYIM!', 1.5); }
+// orders for the AI team: follow, hold, or go scavenge nearby (food, water, medicine, ammo, anything)
+const ORDERS = { follow: ['Takip et', 'users-group'], hold: ['Burada bekle', 'hand-stop'], food: ['Yiyecek topla', 'meat'], water: ['Su topla', 'droplet'], med: ['İlaç topla', 'first-aid-kit'], ammo: ['Mermi topla', 'target'], all: ['Ne bulursan topla', 'package'] };
+const LOOT_FOR = { food: ['super', 'gas', 'home', 'farm', 'hc', 'street', 'car', 'camp'], water: ['super', 'gas', 'home', 'farm', 'hc', 'street', 'car', 'camp', 'hosp'], med: ['hosp', 'home', 'camp', 'hc', 'street', 'car', 'police'], ammo: ['police', 'base', 'camp', 'street', 'car', 'nest', 'hc'], all: null };
 function teamCmd() {
-  if (isClient()) { toast('Yapay zekâ ekibe kurucu komut verir', 2); return; }
-  const al = aliveAllies().filter(a => a.zone === P.zone); if (!al.length) return;
-  const hold = al[0].mode !== 'hold';
-  for (const a of al) { a.mode = hold ? 'hold' : 'follow'; a.hx = a.x; a.hz = a.z; }
-  toast(hold ? 'Ekip: "Burada bekliyoruz."' : 'Ekip: "Arkandayız."', 2);
+  if (!aliveAllies().length) { toast('Emir verebileceğin bir ekip yok', 2); return; }
+  panel(`<h2>Ekibe emir</h2><p class="dim">Ekip dışarıda, sana yakın (45 m) yerleri arar. Tehlike görünce önce savaşır.</p>
+  <div class="igrid">${Object.entries(ORDERS).map(([k, [n, i]]) => `<button class="ic" data-a="order" data-v="${k}"><b>${ic(i)}${n}</b></button>`).join('')}</div>
+  <div class="row"><button data-a="close">Kapat</button></div>`, 'invp');
+}
+function teamOrder(o, pid) {
+  if (!ORDERS[o]) return;
+  if (isClient()) { hostDo('order', { o }); closePanel(); toast('Emir verildi: ' + ORDERS[o][0], 2); return; }
+  const who = pid && pid !== NET.pid ? RP.get(pid) : P; if (!who) return;
+  const al = aliveAllies().filter(a => a.zone === who.zone); if (!al.length) { closePanel(); toast('Yanında ekipten kimse yok', 2); return; }
+  for (const a of al) { a.mode = o === 'follow' || o === 'hold' ? o : 'loot'; a.lootK = o; a.hx = a.x; a.hz = a.z; a.lt = null; a.skip = {}; a.anchor = who; }
+  closePanel();
+  const msg = { follow: 'Arkandayız.', hold: 'Burada bekliyoruz.', food: 'Yiyecek arıyoruz, uzaklaşma.', water: 'Su arıyoruz.', med: 'İlaç bakıyoruz.', ammo: 'Mermi arıyoruz.', all: 'Ne bulursak topluyoruz.' }[o];
+  bsay(al[0].name, msg, 2.2);
+}
+function allyLoot(a, dt) {
+  const anc = a.anchor && (a.anchor === P || a.anchor.alive) ? a.anchor : P, tabs = LOOT_FOR[a.lootK];
+  if (!a.lt || S.looted[a.lt.id]) {
+    let best = null, bd = 1e9;
+    for (const L of LOOTS) {
+      if (S.looted[L.id] || L.kind === 'note' || a.skip[L.id] || (tabs && !tabs.includes(L.table))) continue;
+      if (Math.abs(L.x - anc.x) > 45 || Math.abs(L.z - anc.z) > 45 || Math.hypot(L.x - anc.x, L.z - anc.z) > 45) continue;
+      if (ALLY.some(b => b !== a && b.lt === L)) continue;
+      const d = Math.hypot(L.x - a.x, L.z - a.z); if (d < bd) { bd = d; best = L; }
+    }
+    a.lt = best; a.ltT = 0;
+    if (!best) { a.mode = 'follow'; bsay(a.name, 'Buralarda işe yarar bir şey kalmadı. Yanına geliyorum.', 2.6); return false; }
+  }
+  const L = a.lt, d = Math.hypot(L.x - a.x, L.z - a.z);
+  if (d > 1.35) {
+    const sp = P.crouch ? 1.8 : 3.2; moveEnt(a, L.x, L.z, sp, dt, .3); a.spd = sp; a.ph += dt * sp * 2.4;
+    if (a.stuck > 2.2) { a.stuck = 0; a.skip[L.id] = 1; a.lt = null; }
+    return true;
+  }
+  a.spd = 0; a.yaw = lerpA(a.yaw, Math.atan2(-(L.x - a.x), -(L.z - a.z)), dt * 6); a.ltT += dt;
+  if (a.ltT > 2.4) {
+    S.looted[L.id] = 1; const got = lootTable(L.table); noise(a.x, a.z, L.kind === 'locker' ? 14 : 4, a); NET.dirty = true;
+    bsay(a.name, got.length ? 'Buldum: ' + got.join(', ') : 'Boş çıktı.', 2.6); a.lt = null;
+  }
+  return true;
 }
 function die() {
   if (P.zmb) return; // zombies don't die of hunger, radiation or exhaustion
@@ -423,6 +459,7 @@ function updateAllies(dt) {
     for (const m of MONS) if (m.alive && !m.flee) { const d = Math.hypot(m.x - a.x, m.z - a.z); if (d < td && (m.state === 'chase' || m.state === 'attack' || d < 6 || m.type === 'boss')) { td = d; tgt = m; } }
     if (tgt && a.cd <= 0 && canAct() && S.phase !== 'scramble') allyShoot(a, tgt, td);
     // movement
+    if (a.mode === 'loot' && !(tgt && td < 7 && (tgt.state === 'chase' || tgt.state === 'attack')) && allyLoot(a, dt)) continue;
     let gx, gz;
     if (a.mode === 'hold') { gx = a.hx; gz = a.hz; }
     else { const s = SLOTS[si++ % SLOTS.length], cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); gx = P.x + cy * s[0] + sy * s[1]; gz = P.z - sy * s[0] + cy * s[1]; }
@@ -464,7 +501,7 @@ function spawnMon(type, x, z) {
   if (isClient()) return null;
   if (blocked(x, z, type === 'boss' ? 1.5 : .6)) return null;
   const d = MDEF[type];
-  const m = { type, x, z, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
+  const m = { type, x, z, y: 0, leapCd: type === 'jumper' ? 2 : null, yaw: R() * TAU, hp: d.hp, maxhp: d.hp, alive: true, state: 'idle', tx: x, tz: z, t: rr(1, 4), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc * (type === 'boss' ? 1 : rr(.92, 1.1)), spd: 0, voice: rr(1, 6), dead: 0, stuck: 0, src: null, heardT: -9, leanX: 0, atkCd: 0, slamCd: 6, screamCd: 10 };
   m.id = ++MID;
   if (type !== 'boss') { m.k = (1 + Math.max(0, (S.day || 1) - 5) * .008) * DK(.7, 1, 1.4); const hk = (1 + Math.max(0, (S.day || 1) - 5) * .012) * DK(.75, 1, 1.35); m.hp *= hk; m.maxhp = m.hp; }
   if (type === 'boss') { const k = isMP() ? 1 + RP.size * .5 : 1; m.sacs = [260 * k, 260 * k, 260 * k]; }
@@ -473,7 +510,7 @@ function spawnMon(type, x, z) {
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
-  if (P.zmb) return;
+  if (P.zmb || CS.on || CS.grace > 0) return;
   if (P.hidden) unhide(true);
   if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
@@ -492,7 +529,7 @@ function monTargets(m) {
 function updateMon(m, dt) {
   const d = MDEF[m.type];
   if (!m.alive) { m.dead += dt; return; }
-  m.stun -= dt; m.atkCd -= dt; m.voice -= dt;
+  m.stun -= dt; m.atkCd -= dt; m.voice -= dt; if (m.leapCd != null) m.leapCd -= dt;
   const tg = monTargets(m);
   // touch sense
   for (const t of tg) { const dd = Math.hypot(t.x - m.x, t.z - m.z); if (dd < 1.5 * m.sc && m.state !== 'attack' && !m.flee) { m.state = 'chase'; m.src = t; m.tx = t.x; m.tz = t.z; } }
@@ -513,6 +550,10 @@ function updateMon(m, dt) {
       if (s && (s === P || s.alive)) { const sd = Math.hypot(s.x - m.x, s.z - m.z); if (T - (s.lastNoiseT || -9) < 1.6 || sd < 3.5 * m.sc) { m.tx = s.x; m.tz = s.z; } }
       for (const t of tg) { const dd = Math.hypot(t.x - m.x, t.z - m.z); if (dd < d.reach * (P.car && t === P ? 1.6 : 1) && m.atkCd <= 0) { m.state = 'attack'; m.atkT = m.type === 'boss' ? .8 : .5; m.atkTgt = t; break; } }
       if (m.state === 'chase' && Math.hypot(m.tx - m.x, m.tz - m.z) < 1.2) { m.state = 'sniff'; m.t = rr(2.5, 5); }
+      if (m.type === 'jumper' && s && m.leapCd <= 0 && m.state === 'chase') {
+        const sd = Math.hypot(s.x - m.x, s.z - m.z), ux = (s.x - m.x) / (sd || 1), uz = (s.z - m.z) / (sd || 1), hitW = sd > 0 ? rayCol(m.x, 1, m.z, ux, 0, uz, sd) : null;
+        if (sd > 3.5 && sd < 15 && !(hitW != null && isFinite(hitW) && hitW < sd - .5)) { m.state = 'leap'; m.lp = { t: 0, d: .38 + sd * .045, x0: m.x, z0: m.z, x1: s.x - ux * .8, z1: s.z - uz * .8, h: 1 + sd * .16, tg: s }; m.yaw = Math.atan2(-ux, -uz); const q = spat(m.x, m.z); AU.screech(Math.min(1.3, q[0] * 1.5 + .3), q[1]); }
+      }
       if (m.type === 'boss') {
         m.screamCd -= dt; m.slamCd -= dt;
         if (m.screamCd <= 0) { m.screamCd = rr(14, 20); AU.roar(1.2); shake(.9); for (let i = 0; i < 2; i++) { const a = R() * TAU; const c = spawnMon('crawler', m.x + Math.sin(a) * 8, m.z + Math.cos(a) * 8); if (c) { c.state = 'chase'; c.src = P; c.tx = P.x; c.tz = P.z; } } }
@@ -531,6 +572,16 @@ function updateMon(m, dt) {
           hurtAny(t, d.dmg * (m.k || 1), m);
         }
         m.state = 'chase'; m.atkCd = m.type === 'boss' ? 1.4 : .9;
+      }
+      break;
+    }
+    case 'leap': {
+      const L = m.lp; L.t += dt; const k = Math.min(1, L.t / L.d);
+      m.x = L.x0 + (L.x1 - L.x0) * k; m.z = L.z0 + (L.z1 - L.z0) * k; m.y = 4 * L.h * k * (1 - k); m.leapK = k; sp = 0;
+      if (k >= 1) {
+        m.y = 0; m.leapK = null; collide(m.x, m.z, .38); m.x = CX; m.z = CZ; m.leapCd = rr(3.5, 6); m.state = 'chase'; m.atkCd = .6;
+        const q = spat(m.x, m.z); AU.thud(Math.min(1.3, q[0] * 1.5), q[1]);
+        if (L.tg && Math.hypot(L.tg.x - m.x, L.tg.z - m.z) < 1.9) { hurtAny(L.tg, d.dmg * 1.5 * (m.k || 1), m); if (L.tg === P) { shake(1.2); P.vx -= Math.sin(m.yaw) * 6; P.vz -= Math.cos(m.yaw) * 6; } }
       }
       break;
     }
@@ -567,6 +618,7 @@ function updateMon(m, dt) {
 }
 function updateMonsters(dt) {
   if (isClient()) { interpWorld(dt); return; }
+  if (CS.on && CS.freeze) return;
   for (const m of MONS) updateMon(m, dt);
   for (let i = 0; i < MONS.length; i++) { const a = MONS[i]; if (!a.alive) continue; for (let j = i + 1; j < MONS.length; j++) { const b = MONS[j]; if (!b.alive) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = .7 * (a.sc + b.sc) * .5; if (d < r && d > .001) { const p = (r - d) / 2 / d; a.x -= dx * p; a.z -= dz * p; b.x += dx * p; b.z += dz * p; } } }
   MONS = MONS.filter(m => (m.alive || m.dead < 25) && (m.type === 'boss' || S.phase === 'siege' || nearestHumanDist(m.x, m.z) < 110));
@@ -585,7 +637,8 @@ function director(dt) {
   if (nearestHumanDist(x, z) < 22) return;
   if (x < WX0 + 15 || x > WX1 - 15 || z < WX0 + 15 || z > WX1 - 15) return;
   const pb = S.day >= 6 ? (night ? .17 : .07) + Math.min(.1, S.day * .001) : 0, ph = S.day >= 6 ? .14 : 0;
-  const r = R(), ty = r < pb ? 'brute' : r < pb + ph ? 'helper' : r < .55 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
+  const r = R(); let ty = r < pb ? 'brute' : r < pb + ph ? 'helper' : r < .55 ? 'stalker' : r < .82 || S.day < 7 ? 'crawler' : 'screamer';
+  if (S.flags.exitCine && ty !== 'brute' && R() < (night ? .16 : .1)) ty = 'jumper';
   spawnMon(ty, x, z);
   // giants' nest: always a few brutes guarding it
   const nest = LANDMARKS.find(l => l.id === 'nest');

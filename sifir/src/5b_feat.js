@@ -14,6 +14,8 @@ function hostAct2(a, o, pid) {
   if (a === 'tturn') { btoast((o.n || 'Biri') + ' HAİNMİŞ! Gözlerinin önünde dönüştü!', 6); return true; }
   if (a === 'sab') { sabotageHost(o.k); return true; }
   if (a === 'vote') { voteHost(pid || NET.pid, o.v); return true; }
+  if (a === 'order') { teamOrder(o.o, pid); return true; }
+  if (a === 'exitcine') { if (!S.flags.exitCine && !CS.on) cineStart('exit'); return true; }
   if (a === 'dogtame') { if (DOG) { DOG.st = 'follow'; DOG.owner = o.pid || pid || NET.pid; S.flags.dogTame = 1; S.flags.dogOwner = DOG.owner; NET.dirty = true; } return true; }
   if (a === 'cup') { const c = CARS[o.i | 0]; if (c) { c.up = (c.up || 0) | (o.b | 0); NET.dirty = true; } return true; }
   if (a === 'qacc') { questAccept(o.i | 0); return true; }

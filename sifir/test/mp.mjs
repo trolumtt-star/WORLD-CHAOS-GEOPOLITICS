@@ -52,6 +52,10 @@ await H.ev("d.S.day=12; d.S.clock=12;");
 await sleep(1500);
 for (const p of [H, ...C]) await p.ev("document.getElementById('panel').hidden=true; d.S.ui=null; d.bunkerDoor()");
 for (const p of [H, ...C]) { if (!(await until(p, "d.P.zone==='out'", 40000))) { await p.ev("d.S.ui=null; d.bunkerDoor()"); await until(p, "d.P.zone==='out'", 40000); } }
+// the first trip outside plays a cutscene for everyone; the host skips it for all
+check(await H.ev("return d.ev('CS.id') === 'exit' || d.S.flags.exitCine === 1"), 'first exit cutscene started');
+await H.ev("d.ev('cineSkip()'); for (const k of ['stalker','crawler','screamer','brute','helper','butcher','jumper']) d.S.flags['seen_'+k]=1;"); await sleep(2000);
+check((await Promise.all(C.map(p => p.ev("return d.ev('CS.on')")))).every(v => v === false), 'clients left the cutscene when the host skipped');
 for (const [i, p] of [H, ...C].entries()) await p.ev(`d.P.x=${40 + i * 2}; d.P.z=22; d.P.yaw=Math.PI/2; d.P.hp=100;`);
 await H.ev("d.MONS().length=0; d.S.spawnT=1e9;");
 await sleep(2500);

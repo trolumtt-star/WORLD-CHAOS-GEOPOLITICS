@@ -52,7 +52,8 @@ const MDEF = {
   screamer: { hp: 95, walk: .9, run: 4.3, dmg: 12, reach: 1.6, hear: 1.4, sc: 1 },
   helper: { hp: 150, walk: .75, run: 4.7, dmg: 24, reach: 1.8, hear: 1.15, sc: 1.04 },
   butcher: { hp: 1100, walk: 1.15, run: 3.6, dmg: 55, reach: 2.3, hear: 1.3, sc: 1.45 },
-  boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 }
+  boss: { hp: 9999, walk: 2.2, run: 5.6, dmg: 42, reach: 5, hear: 2.2, sc: 3.4 },
+  jumper: { hp: 120, walk: 1.2, run: 5.4, dmg: 26, reach: 1.8, hear: 1.25, sc: 1 }
 };
 const ITEMS = {
   can: { name: 'Konserve', mesh: 'can', give: i => i.food += 2 },
@@ -274,6 +275,7 @@ function bunkerDoor() {
   if (S.phase === 'scramble') { if (S.count > 3) { if (isClient()) { csend({ t: 'act', a: 'shut' }); return; } S.count = .01; btoast((MYNAME || 'Biri') + ' kapıyı kilitledi.', 3); } return; }
   if (S.day < 5) { AU.geiger(1); toast('Dozimetre deli gibi tıkırdıyor. Radyoyu dinle, bekle.', 3); return; }
   if (S.phase !== 'day') return;
+  if (!S.flags.exitCine && !P.zmb) { if (isClient()) hostDo('exitcine'); else if (!CS.on) cineStart('exit'); return; }
   if (P.zmb) { toast('Kapı kilitli. İçeriden taze et kokusu geliyor...', 2); return; }
   if (P.zone === 'out' && P.exiled && S.day < P.exiled) { toast('Ekip seni içeri almıyor. ' + (P.exiled - S.day) + ' gün daha.', 2.5); return; }
   openDoor('bunker');
@@ -318,15 +320,17 @@ function startNewGame() {
   for (const l of LIGHTS) if (l.st) l.on = false;
   CARS = [mkCar('pickup', 11, 0, Math.PI)]; resetWorldObjs(); DOG = null; CAMPF.length = 0; FLARES.length = 0; STRANGERS.length = 0; applyGameOpts();
   const n = isMP() ? (isClient() ? 0 : clamp(NET.ai, 0, 5)) : clamp(SET.team - 1, 1, 5);
-  const seats = [[-3.6, 2.2], [-3.6, 3.4], [-4.2, 1.6], [-2.2, 4.2], [-5.3, 4.2]];
-  for (let i = 0; i < n; i++) ALLY.push(mkAlly(i, false, seats[i][0], seats[i][1]));
-  if (isMP()) { const sp = [[-2.3, 1], [-2.6, 3.8], [-5.6, 1.1], [-1.7, 4.6], [-6.4, 4.4], [-2, 2.3]]; const s0 = sp[NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; for (const r of RP.values()) { const s = sp[r.slot % 6]; r.x = r.tx = s[0]; r.z = r.tz = s[1]; r.zone = 'house'; r.alive = true; } }
+  const s0 = isMP() ? RP.size + 1 : 1;
+  for (let i = 0; i < n; i++) { const s = SEATS[(s0 + i) % SEATS.length]; ALLY.push(mkAlly(i, false, s[0], s[1])); }
+  if (isMP()) { const s0 = SEATS[NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; for (const r of RP.values()) { const s = SEATS[r.slot % 6]; r.x = r.tx = s[0]; r.z = r.tz = s[1]; r.zone = 'house'; r.alive = true; } }
   closePanel();
   S.phase = 'intro'; S.cine = 0; S.cineStep = 0;
   $('menu').hidden = true; $('hud').hidden = false; setLetterbox(true);
   if (IS_TOUCH) $('touch').hidden = false;
-  if (!isMP()) { P.x = -2.3; P.z = 1.0; } P.yaw = Math.PI / 2 + .15;
+  if (!isMP()) { P.x = SEATS[0][0]; P.z = SEATS[0][1]; } P.yaw = Math.PI / 2 + .15;
   $('fade').style.opacity = 0;
+  HAKAN.on = false; if (CURTAINS) setCurtains(0);
+  if (!isClient()) cineStart('intro');
 }
 function mkAlly(i, sold, x, z) {
   const rig = sold ? RIG.soldier : RIG.friends[i % 5];
@@ -347,7 +351,7 @@ function updateIntro(dt) {
   while (S.cineStep < CINE.length && S.cine >= CINE[S.cineStep][0]) CINE[S.cineStep++][1]();
   P.yaw = Math.PI / 2 + .15 - S.cine * .01; P.pitch = -.05 + Math.sin(S.cine * .4) * .02;
 }
-function skipIntro() { if (isClient()) { SUBQ.length = 0; subCur = null; return; } if (S && S.phase === 'intro') { while (S.cineStep < CINE.length) { const c = CINE[S.cineStep++]; if (S.cineStep >= 3) c[1](); } SUBQ.length = 0; subCur = null; } }
+function skipIntro() { if (CS.on) { cineSkip(); return; } if (isClient()) { SUBQ.length = 0; subCur = null; return; } if (S && S.phase === 'intro') { while (S.cineStep < CINE.length) { const c = CINE[S.cineStep++]; if (S.cineStep >= 3) c[1](); } SUBQ.length = 0; subCur = null; } }
 function startScramble() {
   if (S.phase !== 'intro') return;
   S.phase = 'scramble'; S.count = 60; S.ev = {}; setLetterbox(false); hev('scr'); $('tvtxt').classList.remove('on');
@@ -412,6 +416,7 @@ function startDay(first) {
     checkpoint(); if (isMP() && NET.sock) NET.sock.emit('ck', CKPT); NET.dirty = true;
   }
   locBig('GÜN ' + S.day);
+  if (S.flags.evlat && R() < .6) setTimeout(() => { say('??? Bilinmeyen frekans', pick(EVLAT_RADIO), 3.6, 'creepy'); AU.whisper && AU.whisper(1); }, 6000);
   if (BROAD[S.day]) setTimeout(() => toast('Radyodan cızırtı geliyor... Yeni bir yayın var.', 4), 1500);
   if (first) {
     setTimeout(() => (aliveAllies()[0] || !isMP()) && say(aliveAllies()[0] ? aliveAllies()[0].name : 'Sen', aliveAllies()[0] ? 'Hâlâ yaşıyoruz... değil mi?' : '(Sığınakta yalnızsın. Sadece jeneratörün uğultusu.)', 3.5), 1200);
@@ -668,6 +673,7 @@ function buy(i) {
   openShop(shopWho);
 }
 const ACT = {
+  order: v => teamOrder(v),
   close: closePanel, sleep: v => sleep(v), wake, siege: startSiege, end: v => finalChoice(v), buy: v => buy(+v),
   new: () => { closePanel(); startNewGame(); }, menu: () => { closePanel(); if (isMP() || NET.code) mpLeave(); toMenu(); },
   mpcreate: mpCreate, mpjoin: () => mpJoin(), mpjoinc: v => mpJoin(v), mprefresh: () => mpRefresh(), mpdel: v => mpDelete(v), mpstart: mpStart, mpleave: mpLeave, lobby: () => { closePanel(); toMenu(); if (NET.host && NET.sock) NET.sock.emit('unstart'); NET.on = false; mpPanel(); },

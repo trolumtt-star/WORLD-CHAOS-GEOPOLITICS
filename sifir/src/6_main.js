@@ -29,7 +29,7 @@ function hud(dt) {
   $('ammo').textContent = BUILD.on ? '' : W.melee ? '' : `${S.inv.mag[P.w]} / ${S.inv.ammo[W.ammo]}`;
   $('res').textContent = `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Metal ${S.inv.metal} · ${S.inv.cash}₺`;
   $('obj').textContent = objective();
-  $('team').innerHTML = [...RP.values()].map(r => `<div class="${r.alive ? '' : 'dead'}"><span style="color:var(--haz)">${escH(r.name)}${r.talk ? ' ◉' : ''}</span><i><b style="width:${clamp(r.hp, 0, 100)}%"></b></i>${r.zone !== P.zone ? `<em>${r.zone === 'bunker' ? 'sığınakta' : r.zone === 'market' ? 'pazarda' : r.zone === 'house' ? 'evde' : 'dışarıda'}</em>` : ''}</div>`).join('') + ALLY.filter(Boolean).map(a => `<div class="${a.alive ? '' : 'dead'}"><span>${a.name}</span>${S.phase === 'scramble' ? `<em>${a.inside ? 'sığınakta' : a.alive ? 'evde' : ''}</em>` : a.alive ? `<i><b style="width:${a.hp / a.maxhp * 100}%"></b></i>${a.mode === 'hold' ? '<em>bekliyor</em>' : ''}` : '<em>öldü</em>'}</div>`).join('');
+  $('team').innerHTML = [...RP.values()].map(r => `<div class="${r.alive ? '' : 'dead'}"><span style="color:var(--haz)">${escH(r.name)}${r.talk ? ' ◉' : ''}</span><i><b style="width:${clamp(r.hp, 0, 100)}%"></b></i>${r.zone !== P.zone ? `<em>${r.zone === 'bunker' ? 'sığınakta' : r.zone === 'market' ? 'pazarda' : r.zone === 'house' ? 'evde' : 'dışarıda'}</em>` : ''}</div>`).join('') + ALLY.filter(Boolean).map(a => `<div class="${a.alive ? '' : 'dead'}"><span>${a.name}</span>${S.phase === 'scramble' ? `<em>${a.inside ? 'sığınakta' : a.alive ? 'evde' : ''}</em>` : a.alive ? `<i><b style="width:${a.hp / a.maxhp * 100}%"></b></i>${a.mode === 'hold' ? '<em>bekliyor</em>' : a.mode === 'loot' ? '<em>' + (a.lt ? 'arıyor' : 'topluyor') + '</em>' : ''}` : '<em>öldü</em>'}</div>`).join('');
   const nl = clamp(Math.max(P.noise, MIC.lvl * 140) / 40, 0, 1);
   $('noiseM').firstChild.style.width = nl * 100 + '%'; $('noiseM').className = nl > .6 ? 'hi' : nl > .25 ? 'mid' : '';
   $('noiseL').textContent = nl > .6 ? 'ÇOK GÜRÜLTÜLÜ' : nl > .25 ? 'DUYULUYOR' : nl > .03 ? 'SESSİZ' : 'SESSİZ';
@@ -53,6 +53,7 @@ addEventListener('keydown', e => {
   if (!gameActive()) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(c)) e.preventDefault();
   INP.k[c] = true;
+  if (CS.on) { if (c === 'Space' || c === 'Enter' || c === 'Escape') cineSkip(); return; }
   if (S.phase === 'intro' && (c === 'Space' || c === 'Enter')) { skipIntro(); return; }
   if (e.repeat) return;
   switch (c) {
@@ -73,12 +74,13 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
 addEventListener('blur', () => { INP.k = {}; INP.fire = false; INP.use = false; });
 document.addEventListener('pointerlockchange', () => { if (!locked() && !IS_TOUCH && gameActive()) setTimeout(() => { if (!locked() && gameActive()) pauseMenu(); }, 80); });
+$('cskip').addEventListener('click', e => { e.stopPropagation(); cineSkip(); });
 $('gear').addEventListener('click', e => { e.stopPropagation(); AU.init(); if (S && S.ui) closePanel(); else pauseMenu(); });
 function wantLock() { if (IS_TOUCH || locked()) return; try { const p = cvs.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 addEventListener('mousedown', e => {
   if (e.target !== cvs || IS_TOUCH) return; AU.init();
   if (!gameActive()) return;
-  if (S.phase === 'intro') { skipIntro(); return; }
+  if (S.phase === 'intro' || CS.on) return;
   if (e.button === 2) { INP.lookDrag = true; return; }
   if (!locked()) { wantLock(); if (!INP.lockTried) { INP.lockTried = 1; return; } }
   if (e.button === 0) { INP.fire = true; INP.firePressed = true; }
@@ -178,13 +180,15 @@ function update(dt) {
   // slow motion (death camera)
   if (S.slowmo > 0) { S.slowmo -= dt; dt *= .35; }
   T += dt;
-  if (!PHOTO.on && !uiOpen) look();
-  if (S.phase === 'intro') updateIntro(dt);
+  cineTick(dt);
+  if (!PHOTO.on && !uiOpen && !CS.on) look();
+  if (S.phase === 'intro') { if (!CS.on) updateIntro(dt); }
   else if (S.phase === 'scramble') updateScramble(dt);
   else if (S.phase === 'blast') updateBlast(dt);
   else if (S.phase === 'siege') updateSiege(dt);
   else if (S.phase === 'dead') { S.deadT2 = (S.deadT2 || 0) + dt; if (S.deadT2 > 3.2) { S.deadT2 = 0; ending('olum'); } }
-  if (P.alive && !uiOpen && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
+  if (CS.on) { P.vx = P.vz = 0; PROMPT = null; }
+  else if (P.alive && !uiOpen && (S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege' || S.phase === 'blast')) { updatePlayer(dt); updateWeapon(dt); updateInteract(dt); updateBuild(); }
   else if (uiOpen) { P.vx = P.vz = 0; PROMPT = null; }
   interpRP(dt);
   updateFeatures(dt);
@@ -192,7 +196,7 @@ function update(dt) {
   if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
   butcherSounds(dt);
   S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
-  updateAllies(dt); updateMonsters(dt); director(dt); bossCheck(); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
+  updateAllies(dt); updateMonsters(dt); if (!CS.on) { director(dt); bossCheck(); } meetCheck(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt); RTC.tick(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }
@@ -212,6 +216,7 @@ async function boot() {
   for (const t of TREES) t.col = colAdd(t.x - .3, t.z - .3, t.x + .3, t.z + .3, 5);
   buildSceneStatics();
   try { await loadModels(p => { ld.textContent = 'KARAKTERLER YÜKLENİYOR %' + Math.round(p * 100); }); } catch (e) { console.error(e); ld.innerHTML = '<p>Karakter modelleri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p>'; return; }
+  buildRigs(); // again, now that the human model is loaded
   S = newState(); S.phase = 'menu'; resetPlayer(); P.zone = 'out';
   initAsh(); touchSetup(); if (IS_TOUCH) document.body.classList.add('touch');
   setupPost(); if (AU.master) AU.master.gain.value = SET.vol;

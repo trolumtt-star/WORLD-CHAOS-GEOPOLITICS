@@ -91,14 +91,14 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper', 'butcher'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee'];
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper', 'butcher', 'jumper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee', 'leap'];
 function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0, P.hidden ? 1 : 0, P.zmb === 2 ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
   for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.zmb ? 3 : r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0, r.hd ? 1 : 0, r.trz ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
-    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0)]),
+    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0)]),
     a: ALLY.map((a, i) => [i, a.sold ? -1 : RIG.friends.indexOf(a.rig), r2(a.x), r2(a.z), r2(a.yaw), a.alive ? 1 : 0, Math.round(a.hp), a.zone, r2(a.spd || 0), a.shots || 0, a.inCar ? 1 : 0, a.inside ? 1 : 0, a.name, a.maxhp]),
     c: CARS.map(c => [c.type, r2(c.x), r2(c.z), r2(c.yaw), c.dead ? 1 : 0, Math.round(c.hp), r2(c.spd), c.driver || ''])
   };
@@ -185,7 +185,7 @@ function onHostMsg(m) {
       const type = MTYPES[a[1]];
       if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
-      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10];
+      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0;
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
       if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.die(s[0] * 1.1, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
@@ -235,7 +235,9 @@ function onEvent(m) {
     case 'say': say(m.who, m.txt, m.d, m.cls); break;
     case 'toast': toast(m.txt, m.d); break;
     case 'loc': locBig(m.txt); break;
-    case 'scr': if (S.phase === 'intro') { SUBQ.length = 0; subCur = null; startScramble(); } break;
+    case 'cine': if (S.phase !== 'menu') cinePlay(m.id, m.d || {}); break;
+    case 'cineskip': cineEnd(true); break;
+    case 'scr': if (CS.on && CS.id === 'intro') cineEnd(true); if (S.phase === 'intro') { SUBQ.length = 0; subCur = null; startScramble(); } break;
     case 'blast': if (S.phase === 'scramble') blast(); break;
     case 'day': closePanel(); fade(() => startDay(m.first), m.txt || ''); break;
     case 'night': panel(`<h2>Gece</h2>${m.log.map(l => `<p>${l}</p>`).join('')}<p class="dim">Kurucu sabahı bekliyor...</p>`); P.hp = clamp(P.hp + m.dh, 5, 100); P.rad = Math.max(0, P.rad - 45); break;

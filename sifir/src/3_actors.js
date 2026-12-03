@@ -29,6 +29,35 @@ async function loadModels(prog) {
     const RX = restOf(X); const retX = c => { const tracks = [], q = new THREE.Quaternion(); for (const t of c.tracks) { const [bone, prop] = t.name.split('.'); if (prop !== 'quaternion' || !RS[bone] || !RX[bone]) continue; const inv = RS[bone].clone().invert(), dr = RX[bone], v = t.values.slice(); for (let i = 0; i < v.length; i += 4) { q.set(v[i], v[i + 1], v[i + 2], v[i + 3]).premultiply(inv).premultiply(dr); v[i] = q.x; v[i + 1] = q.y; v[i + 2] = q.z; v[i + 3] = q.w; } tracks.push(new THREE.QuaternionKeyframeTrack(t.name, t.times, v)); } return new THREE.AnimationClip(c.name, c.duration, tracks); };
     MODELS.xbot = { scene: X.scene, yawFix: Math.PI, clips: { idle: retX(get('Idle')), walk: retX(get('Walk')), run: retX(get('Run')) }, walkSpd: 1.4, runSpd: 4.3 };
   } catch (e) { MODELS.xbot = MODELS.soldier; }
+  // normal people (real faces, skin, clothes): a man and a woman with the same skeleton
+  const rpm = async (url, key, walkSpd) => {
+    const H = await load(url, key); prep(H.scene);
+    H.scene.traverse(o => { if (o.isMesh) { if (/Glasses/.test(o.name)) o.visible = false; if (o.geometry.morphAttributes) { o.geometry.morphAttributes = {}; o.morphTargetInfluences = undefined; o.morphTargetDictionary = undefined; } } });
+    // retarget through world space. The human stands in an A-pose and faces the other way, so first
+    // bend a copy of it into the soldier's T-pose (same bone directions), then copy each bone's world swing.
+    const Rpi = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    const SB = {}; S.scene.traverse(o => { if (o.isBone) SB[o.name] = o; }); S.scene.updateMatrixWorld(true);
+    const TP = SkeletonUtils.clone(H.scene), TB = {}; TP.traverse(o => { if (o.isBone) TB[o.name] = o; });
+    const pa = new THREE.Vector3(), pb = new THREE.Vector3(), da = new THREE.Vector3(), db = new THREE.Vector3(), qs = new THREE.Quaternion();
+    TP.traverse(o => {
+      if (!o.isBone || o.name === 'Hips') return; const sb = SB['mixamorig' + o.name]; if (!sb) return;
+      const kid = o.children.find(k => k.isBone && SB['mixamorig' + k.name]); if (!kid) return; const skid = SB['mixamorig' + kid.name];
+      sb.getWorldPosition(pa); skid.getWorldPosition(pb); da.subVectors(pb, pa); if (da.lengthSq() < 1e-10) return; da.normalize().applyQuaternion(Rpi);
+      TP.updateMatrixWorld(true); o.getWorldPosition(pa); kid.getWorldPosition(pb); db.subVectors(pb, pa); if (db.lengthSq() < 1e-10) return; db.normalize();
+      qs.setFromUnitVectors(db, da); worldRot(o, qs);
+    });
+    TP.updateMatrixWorld(true);
+    const WS = {}, WH = {}, RHT = {};
+    for (const k in SB) WS[k] = SB[k].parent.getWorldQuaternion(new THREE.Quaternion()).premultiply(Rpi);
+    for (const k in TB) { WH[k] = TB[k].parent.getWorldQuaternion(new THREE.Quaternion()); RHT[k] = TB[k].quaternion.clone(); }
+    const retH = c => { const tracks = [], q = new THREE.Quaternion(); for (const t of c.tracks) { const [bone, prop] = t.name.split('.'), hb = bone.replace('mixamorig', ''); if (prop !== 'quaternion' || !RS[bone] || !RHT[hb] || !WS[bone] || !WH[hb]) continue;
+      // q_t = A * q_s * Rs^-1 * A^-1 * Rt, A = Wt(parent)^-1 * Ws(parent): same world-space swing as the source
+      const A = WH[hb].clone().invert().multiply(WS[bone]), pre = A, post = RS[bone].clone().invert().multiply(A.clone().invert()).multiply(RHT[hb]), v = t.values.slice();
+      for (let i = 0; i < v.length; i += 4) { q.set(v[i], v[i + 1], v[i + 2], v[i + 3]).premultiply(pre).multiply(post); v[i] = q.x; v[i + 1] = q.y; v[i + 2] = q.z; v[i + 3] = q.w; } tracks.push(new THREE.QuaternionKeyframeTrack(hb + '.quaternion', t.times, v)); } return new THREE.AnimationClip(c.name, c.duration, tracks); };
+    return { scene: H.scene, yawFix: Math.PI, clips: { idle: retH(get('Idle')), walk: retH(get('Walk')), run: retH(get('Run')) }, walkSpd, runSpd: walkSpd * 3.05, human: 1 };
+  };
+  try { MODELS.human = await rpm('assets/Human.glb', 'h', 1.4); } catch (e) { console.warn('human model', e); MODELS.human = null; }
+  try { MODELS.woman = await rpm('assets/Woman.glb', 'w', 1.35); } catch (e) { console.warn('woman model', e); MODELS.woman = null; }
   try {
     const F = await load('assets/Fox.glb', 'f'); const bb = new THREE.Box3().setFromObject(F.scene), h = bb.max.y - bb.min.y || 1;
     F.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.material.color.setHex(0x3a2a22); } });
@@ -39,12 +68,16 @@ async function loadModels(prog) {
 // descriptors (kept small so the network layer can reference them by index)
 const RIG = {};
 function buildRigs() {
+  const HM = MODELS.human ? 'human' : 'soldier', WM = MODELS.woman ? 'woman' : 'michelle';
   RIG.friends = [
-    { name: 'Kerem', model: 'soldier', tint: 0xffffff }, { name: 'Selin', model: 'michelle', tint: 0xffffff },
-    { name: 'Burak', model: 'soldier', tint: 0x9fae86 }, { name: 'Deniz', model: 'michelle', tint: 0xc8d4ff }, { name: 'Mert', model: 'soldier', tint: 0x8c8c99 }];
-  RIG.players = [{ model: 'soldier', tint: 0xe8cf8a }, { model: 'michelle', tint: 0xffd0c0 }, { model: 'soldier', tint: 0x8ab8c8 }, { model: 'michelle', tint: 0xd0ffd0 }, { model: 'soldier', tint: 0xd09a8a }, { model: 'soldier', tint: 0xb0b0ff }];
-  RIG.soldier = { name: 'Asker', model: 'soldier', tint: 0x6f7d5a, gun: 'rifle' };
-  RIG.trader = { model: 'soldier', tint: 0xb08a66 }; RIG.doctor = { model: 'michelle', tint: 0xffffff };
+    { name: 'Kerem', model: HM, cloth: 0xffffff }, { name: 'Selin', model: WM, cloth: 0xb04a4a },
+    { name: 'Burak', model: HM, cloth: 0x8d9a74 }, { name: 'Deniz', model: WM, cloth: 0x4a6a9a }, { name: 'Mert', model: HM, cloth: 0x7c7c88 }];
+  RIG.players = [{ model: HM, cloth: 0xd8c08a }, { model: WM, cloth: 0xc06060 }, { model: HM, cloth: 0x7aa8b8 }, { model: WM, cloth: 0x60a070 }, { model: HM, cloth: 0xc08a7a }, { model: HM, cloth: 0x9a9ae8 }];
+  RIG.soldier = { name: 'Asker', model: HM, cloth: 0x5a6848, gun: 'rifle' };
+  RIG.trader = { model: HM, cloth: 0xa07a56 }; RIG.doctor = { model: WM, cloth: 0xe8e8e8 };
+  RIG.man = { model: HM }; RIG.woman = { model: WM };
+  if (MODELS.human) { RIG.stalkerH = { model: 'human', mut: 'stalker' }; RIG.crawlerH = { model: 'human', mut: 'crawler' }; RIG.screamerH = { model: 'human', mut: 'screamer' }; RIG.jumperH = { model: 'human', mut: 'jumper' }; }
+  if (MODELS.woman) { RIG.crawlerW = { model: 'woman', mut: 'crawler' }; RIG.stalkerW = { model: 'woman', mut: 'stalker' }; RIG.jumperW = { model: 'woman', mut: 'jumper' }; RIG.helperW = { model: 'woman', mut: 'stalker', scale: 1.02 }; }
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
   RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.butcher = { model: 'soldier', mut: 'brute', scale: 1.45, butcher: 1 }; RIG.pz = { model: 'soldier', mut: 'stalker', scale: 1.02 }; RIG.pzT = { model: 'soldier', mut: 'brute', scale: 1.5 }; RIG.stalkerX = { model: 'xbot', mut: 'stalker' }; RIG.crawlerX = { model: 'xbot', mut: 'crawler' }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
@@ -104,7 +137,14 @@ class Char {
       if (o.isBone) this.B[o.name.replace('mixamorig', '')] = o;
       if (o.isMesh) {
         o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-        if (this.mut) {
+        const mn = (o.material && o.material.name) || '';
+        if (M.human) {
+          if (/Headwear/.test(mn) && !desc.hat && (!desc.mut || Math.random() < .55)) o.visible = false;
+          if (/Eye/.test(mn)) { o.material = this.mut ? new THREE.MeshStandardMaterial({ color: 0xd8dcd6, roughness: .15, emissive: 0x30352f }) : o.material.clone(); }
+          else if (this.mut && /Skin|Body/.test(mn)) { const bb = o.geometry.boundingBox, h = bb ? bb.max.y - bb.min.y : 1.8; o.material = mutantMat(o.material, this.mut, 1.8 / Math.max(.5, h)); this.mats.push(o.material); }
+          else if (this.mut) { o.material = o.material.clone(); o.material.color.multiplyScalar(/Teeth/.test(mn) ? .55 : .42); o.material.color.r *= 1.15; o.material.roughness = 1; }
+          else { o.material = o.material.clone(); if (desc.cloth != null && /Outfit_Top|Outfit_Bottom/.test(mn)) o.material.color.setHex(desc.cloth); }
+        } else if (this.mut) {
           if (/visor/i.test(o.name)) { o.material = new THREE.MeshStandardMaterial({ color: 0x0b0a0a, roughness: .25, metalness: .4 }); }
           else { const bb = o.geometry.boundingBox, h = bb ? bb.max.y - bb.min.y : 1.8; o.material = mutantMat(o.material, this.mut, 1.8 / Math.max(.5, h)); this.mats.push(o.material); }
         } else { o.material = o.material.clone(); if (desc.tint != null) o.material.color.setHex(desc.tint); }
@@ -115,6 +155,7 @@ class Char {
     this.walkSpd = M.walkSpd; this.runSpd = M.runSpd;
     const B = this.B;
     if (this.mut === 'stalker') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.2; B[s + 'ForeArm'].scale.y = 1.15; } B.Neck.scale.y = 1.4; B.Spine2.scale.x = .88; }
+    if (this.mut === 'jumper') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.18; B[s + 'ForeArm'].scale.y = 1.22; B[s + 'UpLeg'].scale.y = 1.08; B[s + 'Leg'].scale.y = 1.12; } B.Neck.scale.y = 1.5; B.Spine2.scale.x = .85; B.Head.scale.set(.92, 1.05, .95); }
     if (this.mut === 'crawler') { for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.y = 1.25; B[s + 'ForeArm'].scale.y = 1.2; } B.Neck.scale.y = 1.3; }
     if (this.mut === 'screamer') { B.Head.scale.setScalar(1.3); B.Spine1.scale.set(1.25, 1, 1.25); }
     if (this.mut === 'brute') { B.Spine2.scale.set(1.3, 1.05, 1.35); for (const s of ['Left', 'Right']) { B[s + 'Arm'].scale.set(1.3, 1.1, 1.3); B[s + 'ForeArm'].scale.set(1.2, 1.15, 1.2); } B.Head.scale.setScalar(.8); }
@@ -161,7 +202,7 @@ class Char {
     const yaw = s.yaw, right = _vc.set(Math.cos(yaw), 0, -Math.sin(yaw)).clone(), fwd = V3(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V3(0, 1, 0);
     const t = this.t;
     if (this.mut === 'crawler') this.poseCrawl(s, right, fwd, up);
-    else if (this.mut) {
+    else if (this.mut && this.mut !== 'jumper') {
       const hunch = this.mut === 'stalker' ? .55 : this.mut === 'boss' ? .4 : this.mut === 'brute' ? .35 : .3;
       rotBone(B.Spine, right, -hunch * .5); rotBone(B.Spine1, right, -hunch * .4); rotBone(B.Spine2, right, -hunch * .3); rotBone(B.Neck, right, hunch * .7);
       const reach = s.atk != null ? 0 : (s.spd > 2 ? .55 : .2);
@@ -194,6 +235,8 @@ class Char {
       if (s.sniff) rotBone(B.Neck, right, -.35);
     }
     if (this.mats.length && s.blood != null) for (const m of this.mats) m.userData.blood.value = s.blood;
+    if (this.mut === 'jumper' && !s.pose && s.dead == null) poseJumper(this, s, right, fwd, up);
+    if (s.pose) s.pose(this, s, right, fwd, up);
     if (this.sacs && s.sacs) this.sacs.forEach((o, i) => { o.visible = s.sacs[i] > 0; o.scale.setScalar(1 + Math.sin(t * 6 + i) * .12); o.material.emissiveIntensity = 1.8 + Math.sin(t * 5 + i) * .8; });
     if (this.gun) {
       const show = !!s.aim; this.gun.visible = show;

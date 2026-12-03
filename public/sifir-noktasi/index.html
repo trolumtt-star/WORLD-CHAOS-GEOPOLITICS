@@ -34,6 +34,9 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 Ba
 #fade{background:#000;opacity:1;display:grid;place-items:center;font:600 clamp(28px,6vw,64px)/1 Oswald,sans-serif;letter-spacing:.08em;color:var(--ink);transition:opacity .45s}
 .bar{background:#000;height:0;transition:height .8s ease}
 #lbTop{bottom:auto}#lbBot{top:auto}
+#cskip{position:fixed;right:18px;bottom:18px;z-index:30;background:#0008;color:#e6e1d7;border:1px solid #fff3;border-radius:8px;padding:8px 14px;font:600 13px system-ui;letter-spacing:.12em;opacity:.7}#cskip[hidden]{display:none}
+body.incine #touch,body.incine #gear{display:none}
+.sub.whisper .txt,.whisper{font-style:italic;opacity:.9}
 .bar.on{height:11vh}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:2;font-size:14px;text-shadow:0 1px 3px #000}
 #hud.cine>*:not(#toasts){opacity:0}
@@ -216,6 +219,7 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
 <body>
 <canvas id="cv"></canvas>
 <div id="fx"><div id="vig"></div><canvas id="grain" width="256" height="144"></canvas><div id="blood"></div><div id="flash"></div><div class="bar" id="lbTop"></div><div class="bar" id="lbBot"></div><div id="fade"></div></div>
+<button id="cskip" hidden>GEÇ ›</button>
 <div id="tvtxt"><span>SON DAKİKA · BALİSTİK FÜZE TEHDİDİ · ŞEHİR MERKEZİ HEDEFTE · DERHAL SIĞINAKLARA GEÇİN · BU BİR TATBİKAT DEĞİLDİR · SON DAKİKA · BALİSTİK FÜZE TEHDİDİ</span></div>
 <div id="hud" hidden>
   <div id="tl"><div id="dayl"></div><div id="loc"></div>
@@ -303,6 +307,6 @@ body.touch #sub{bottom:18vh;width:min(560px,60vw);font-size:15px}
 <noscript>Bu oyun için JavaScript gerekli.</noscript>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));</script>
-<script type="module" src="./game.js?v=mx54s7cy"></script>
+<script type="module" src="./game.js?v=mx7pbj45"></script>
 </body>
 </html>
