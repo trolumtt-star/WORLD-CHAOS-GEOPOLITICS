@@ -153,7 +153,7 @@ document.addEventListener('click', e => {
   if (m === 'new') { $('panel').dataset.lobby = '0'; newGamePanel(false); }
   if (m === 'rec') recordsPanel();
   else if (m === 'cont') ACT.load();
-  else if (m === 'q') { applyPreset((SET.q + 1) % 4); }
+  else if (m === 'q') { applyPreset(PRESET_ORDER[(PRESET_ORDER.indexOf(SET.q) + 1) % PRESET_ORDER.length]); }
   else if (m === 'set') { settingsPanel('menu'); return; }
   else if (m === 't') { SET.team = SET.team >= 6 ? 2 : SET.team + 1; }
   else if (m === 'v') { SET.voice = !SET.voice; }
@@ -203,9 +203,20 @@ function update(dt) {
 }
 function loop(t) {
   requestAnimationFrame(loop);
+  // frame limit: fewer frames = less heat. Menus and panels run slow; the heat guard caps play at 30.
+  const idle = S && (S.phase === 'menu' || S.ui);
+  let cap = SET.cap || 0; if (SET.cool) cap = cap ? Math.min(cap, 30) : 30; if (idle && (SET.cool || cap)) cap = 20;
+  if (cap) { const iv = 1000 / cap; if (loop.lt && t - loop.lt < iv - 2) return; loop.lt = loop.lt && t - loop.lt < iv * 2 ? loop.lt + iv : t; }
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
-  FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
+  FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; heatGuard(FPS.v, cap, idle); const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
   try { update(DT); render(); hud(DT); drawTags(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
+}
+// heat guard: if the phone can't keep the frame rate, lower the resolution step by step; raise it back slowly
+function heatGuard(fps, cap, idle) {
+  if (!SET.cool || idle || !S || S.phase === 'menu') { ADAPT.lo = ADAPT.hi = 0; return; }
+  const target = (cap || 60) * .85;
+  if (fps < target) { ADAPT.hi = 0; if (++ADAPT.lo >= 3 && ADAPT.k > .55) { ADAPT.k = Math.max(.55, ADAPT.k - .1); ADAPT.lo = 0; } }
+  else { ADAPT.lo = 0; if (++ADAPT.hi >= 10 && ADAPT.k < 1) { ADAPT.k = Math.min(1, ADAPT.k + .05); ADAPT.hi = 0; } }
 }
 async function boot() {
   const ld = $('loading');

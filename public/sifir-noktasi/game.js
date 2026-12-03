@@ -1607,14 +1607,21 @@ const QUALS = [
   { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 1, shafts: 0, ao: 0, gore: 1 },
   { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
   { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
-  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 }];
+  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 },
+  // for weak or hot phones: half resolution, short view distance, nothing extra
+  { name: 'Aşırı düşük', scale: .5, mon: 8, ash: 0, dpr: 1, grit: 0, fogk: 1.35, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 0, shafts: 0, ao: 0, gore: 1, far: 170 }];
+const PRESET_ORDER = [4, 0, 1, 2, 3];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
 const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr', 'rag', 'shafts', 'ao', 'gore'];
 function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
 if (SET['g_scale'] == null) applyPreset(SET.q);
 if (SET.fov == null) SET.fov = IS_TOUCH ? 78 : 72;
 if (SET.fps == null) SET.fps = false;
-const Q = () => { const b = QUALS[SET.q], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
+// frame limit and the heat guard: on phones by default (less heat, longer battery, steadier frames)
+if (SET.cap == null) SET.cap = IS_TOUCH ? 30 : 0;
+if (SET.cool == null) SET.cool = IS_TOUCH;
+const ADAPT = { k: 1, lo: 0, hi: 0 };
+const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450 }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
 const gfxSig = () => GFX_KEYS.map(k => SET['g_' + k]).join('|');
 const $ = id => document.getElementById(id);
 
@@ -2375,7 +2382,9 @@ function craftWorld(k) {
 }
 /* ---------- in-game settings ---------- */
 const OPTS = {
-  preset: { n: 'Hazır ayar', vals: [0, 1, 2, 3], lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
+  preset: { n: 'Hazır ayar', vals: PRESET_ORDER, lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
+  cap: { n: 'FPS sınırı', vals: [0, 60, 45, 30], lab: v => v ? v + ' FPS' : 'Sınırsız', get: () => SET.cap, set: v => { SET.cap = v; }, d: '30 FPS telefonu çok daha az ısıtır ve şarjı uzatır.' },
+  cool: { n: 'Isınma önleyici', vals: [true, false], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.cool, set: v => { SET.cool = v; ADAPT.k = 1; }, d: 'Oyun kasarsa çözünürlüğü kendiliğinden düşürür, menüdeyken ekranı yavaşlatır. Telefon ısınıyorsa açık tut.' },
   g_scale: { n: 'Çözünürlük', vals: [.5, .6, .7, .85, 1], lab: v => '%' + Math.round(v * 100), d: 'Düşürmek telefonda en çok hız kazandıran ayar.' },
   g_dpr: { n: 'Keskinlik', vals: [1, 1.25, 1.5, 2], lab: v => v + 'x', d: 'Yüksek ekranlarda daha net, ama daha ağır.' },
   g_shadow: { n: 'Gölgeler', vals: [0, 1, 2], lab: v => ['Kapalı', 'Güneş', 'Güneş + fener'][v] },
@@ -2403,6 +2412,7 @@ function settingsPanel(from) {
   const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k] != null ? SET[k] : (k.startsWith('g_') ? Q()[k.slice(2)] : SET[k]); return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
   const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
+  <h3>Performans ve ısınma</h3>${['cool', 'cap'].map(row).join('')}
   <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_shafts', 'g_ao', 'g_rag', 'g_gore', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
   <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
@@ -4764,7 +4774,7 @@ document.addEventListener('click', e => {
   if (m === 'new') { $('panel').dataset.lobby = '0'; newGamePanel(false); }
   if (m === 'rec') recordsPanel();
   else if (m === 'cont') ACT.load();
-  else if (m === 'q') { applyPreset((SET.q + 1) % 4); }
+  else if (m === 'q') { applyPreset(PRESET_ORDER[(PRESET_ORDER.indexOf(SET.q) + 1) % PRESET_ORDER.length]); }
   else if (m === 'set') { settingsPanel('menu'); return; }
   else if (m === 't') { SET.team = SET.team >= 6 ? 2 : SET.team + 1; }
   else if (m === 'v') { SET.voice = !SET.voice; }
@@ -4814,9 +4824,20 @@ function update(dt) {
 }
 function loop(t) {
   requestAnimationFrame(loop);
+  // frame limit: fewer frames = less heat. Menus and panels run slow; the heat guard caps play at 30.
+  const idle = S && (S.phase === 'menu' || S.ui);
+  let cap = SET.cap || 0; if (SET.cool) cap = cap ? Math.min(cap, 30) : 30; if (idle && (SET.cool || cap)) cap = 20;
+  if (cap) { const iv = 1000 / cap; if (loop.lt && t - loop.lt < iv - 2) return; loop.lt = loop.lt && t - loop.lt < iv * 2 ? loop.lt + iv : t; }
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
-  FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
+  FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; heatGuard(FPS.v, cap, idle); const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
   try { update(DT); render(); hud(DT); drawTags(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
+}
+// heat guard: if the phone can't keep the frame rate, lower the resolution step by step; raise it back slowly
+function heatGuard(fps, cap, idle) {
+  if (!SET.cool || idle || !S || S.phase === 'menu') { ADAPT.lo = ADAPT.hi = 0; return; }
+  const target = (cap || 60) * .85;
+  if (fps < target) { ADAPT.hi = 0; if (++ADAPT.lo >= 3 && ADAPT.k > .55) { ADAPT.k = Math.max(.55, ADAPT.k - .1); ADAPT.lo = 0; } }
+  else { ADAPT.lo = 0; if (++ADAPT.hi >= 10 && ADAPT.k < 1) { ADAPT.k = Math.min(1, ADAPT.k + .05); ADAPT.hi = 0; } }
 }
 async function boot() {
   const ld = $('loading');
@@ -4897,7 +4918,7 @@ function setupPost() {
 function refreshMaterials() { const seen = new Set(); const f = o => { const m = o.material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if (!seen.has(x)) { seen.add(x); x.needsUpdate = true; } }; scene.traverse(f); vmScene.traverse(f); }
 function resize() {
   if (curQ !== gfxSig()) { setupPost(); refreshMaterials(); }
-  const q = Q(), dpr = Math.min(devicePixelRatio || 1, q.dpr) * q.scale;
+  const q = Q(), dpr = Math.round(Math.min(devicePixelRatio || 1, q.dpr) * q.scale * (SET.cool ? ADAPT.k : 1) * 20) / 20;
   const w = innerWidth, h = innerHeight;
   if (w !== CW || h !== CH || dpr !== resize.dpr) {
     CW = w; CH = h; resize.dpr = dpr;
@@ -5235,7 +5256,7 @@ function render() {
     if (!P.alive) { P.deadT = (P.deadT || 0) + DT; cy = Math.max(.25, P.eye - P.deadT * 1.6); roll = Math.min(1.2, P.deadT * 1.5); }
   }
   if (P.shake > 0 && !(CS.on && CS.id === 'intro' && CS.t < 16)) { const s = P.shake * P.shake * .06; cx += rr(-s, s); cy += rr(-s, s); cz += rr(-s, s); cp += rr(-s, s) * .5; }
-  camera.position.set(cx, cy, cz); camera.rotation.set(cp, cyaw, roll); camera.fov = cfov || SET.fov || 72; camera.far = CS.on && CS.sky ? 4000 : 450; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  camera.position.set(cx, cy, cz); camera.rotation.set(cp, cyaw, roll); camera.fov = cfov || SET.fov || 72; camera.far = CS.on && CS.sky ? 4000 : Q().far; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
   computeEnv(zone, S.phase === 'menu' ? 18.6 : S.clock);
   // sun follows camera
   const sd = ENVC.sunD; sun.position.set(cx - sd[0] * 80, Math.max(20, -sd[1] * 80), cz - sd[2] * 80); sun.target.position.set(cx, 0, cz); sun.visible = zone === 'out';

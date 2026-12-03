@@ -7,14 +7,21 @@ const QUALS = [
   { name: 'Düşük', scale: .7, mon: 11, ash: 120, dpr: 1, grit: 0, fogk: 1.15, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 1, shafts: 0, ao: 0, gore: 1 },
   { name: 'Orta', scale: .85, mon: 16, ash: 260, dpr: 1.25, grit: 1, fogk: 1.05, shadow: 1, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
   { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
-  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 }];
+  { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 },
+  // for weak or hot phones: half resolution, short view distance, nothing extra
+  { name: 'Aşırı düşük', scale: .5, mon: 8, ash: 0, dpr: 1, grit: 0, fogk: 1.35, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 0, shafts: 0, ao: 0, gore: 1, far: 170 }];
+const PRESET_ORDER = [4, 0, 1, 2, 3];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
 const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr', 'rag', 'shafts', 'ao', 'gore'];
 function applyPreset(i) { SET.q = i; for (const k of GFX_KEYS) SET['g_' + k] = QUALS[i][k]; SET.custom = false; }
 if (SET['g_scale'] == null) applyPreset(SET.q);
 if (SET.fov == null) SET.fov = IS_TOUCH ? 78 : 72;
 if (SET.fps == null) SET.fps = false;
-const Q = () => { const b = QUALS[SET.q], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
+// frame limit and the heat guard: on phones by default (less heat, longer battery, steadier frames)
+if (SET.cap == null) SET.cap = IS_TOUCH ? 30 : 0;
+if (SET.cool == null) SET.cool = IS_TOUCH;
+const ADAPT = { k: 1, lo: 0, hi: 0 };
+const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450 }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
 const gfxSig = () => GFX_KEYS.map(k => SET['g_' + k]).join('|');
 const $ = id => document.getElementById(id);
 
@@ -775,7 +782,9 @@ function craftWorld(k) {
 }
 /* ---------- in-game settings ---------- */
 const OPTS = {
-  preset: { n: 'Hazır ayar', vals: [0, 1, 2, 3], lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
+  preset: { n: 'Hazır ayar', vals: PRESET_ORDER, lab: v => QUALS[v].name, get: () => SET.q, set: v => applyPreset(v) },
+  cap: { n: 'FPS sınırı', vals: [0, 60, 45, 30], lab: v => v ? v + ' FPS' : 'Sınırsız', get: () => SET.cap, set: v => { SET.cap = v; }, d: '30 FPS telefonu çok daha az ısıtır ve şarjı uzatır.' },
+  cool: { n: 'Isınma önleyici', vals: [true, false], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.cool, set: v => { SET.cool = v; ADAPT.k = 1; }, d: 'Oyun kasarsa çözünürlüğü kendiliğinden düşürür, menüdeyken ekranı yavaşlatır. Telefon ısınıyorsa açık tut.' },
   g_scale: { n: 'Çözünürlük', vals: [.5, .6, .7, .85, 1], lab: v => '%' + Math.round(v * 100), d: 'Düşürmek telefonda en çok hız kazandıran ayar.' },
   g_dpr: { n: 'Keskinlik', vals: [1, 1.25, 1.5, 2], lab: v => v + 'x', d: 'Yüksek ekranlarda daha net, ama daha ağır.' },
   g_shadow: { n: 'Gölgeler', vals: [0, 1, 2], lab: v => ['Kapalı', 'Güneş', 'Güneş + fener'][v] },
@@ -803,6 +812,7 @@ function settingsPanel(from) {
   const row = (k) => { const o = OPTS[k], cur = o.get ? o.get() : SET[k] != null ? SET[k] : (k.startsWith('g_') ? Q()[k.slice(2)] : SET[k]); return `<div class="setrow"><span>${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button data-a="opt" data-v="${k}">${o.lab(cur)}</button></div>`; };
   const sl = (k) => { const o = SLIDERS[k], v = SET[k]; return `<div class="setrow"><span>${o.n}</span><label class="rng"><input type="range" data-s="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}"><b>${o.lab(v)}</b></label></div>`; };
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
+  <h3>Performans ve ısınma</h3>${['cool', 'cap'].map(row).join('')}
   <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_shafts', 'g_ao', 'g_rag', 'g_gore', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
   <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
