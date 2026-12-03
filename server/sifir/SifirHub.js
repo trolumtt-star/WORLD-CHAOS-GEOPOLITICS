@@ -33,7 +33,7 @@ const db = {
   },
   save(r) {
     if (!this.on || !r.started) return Promise.resolve();
-    const row = { code: r.code, name: r.name, owner_name: r.owner, owner_pid: r.ownerPid, pass: r.pass, started: true, day: r.day || 1, names: [...r.known.values()].join(', ').slice(0, 200), ck_gz: r.ck ? gzipSync(Buffer.from(r.ck)).toString('base64') : null, updated_at: new Date().toISOString() };
+    const row = { code: r.code, name: r.name, owner_name: r.owner, owner_pid: r.ownerPid, pass: r.pass, started: true, day: r.day || 1, names: [...new Set(r.known.values())].join(', ').slice(0, 200), ck_gz: r.ck ? gzipSync(Buffer.from(r.ck)).toString('base64') : null, updated_at: new Date().toISOString() };
     return this.req('sifir_rooms?on_conflict=code', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) }).catch((e) => console.error('[sifir kayıt]', e.message));
   },
   list() { return this.on ? this.req('sifir_rooms?select=code,name,owner_name,owner_pid,pass,day,names,updated_at&order=updated_at.desc&limit=40').catch(() => []) : Promise.resolve([]); },
