@@ -404,12 +404,19 @@ const VC = {
   async start() {
     if (this.enabled) return true; AU.init(); const ctx = AU.ctx;
     if (!ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Mikrofon desteklenmiyor');
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-    RTC.setTrack(this.stream.getAudioTracks()[0] || null);
+    // the phone's own echo cancelling and noise removal; its auto-gain is off because it pumps up room noise between words
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 } });
     this.src = ctx.createMediaStreamSource(this.stream);
-    this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 7000;
-    this.hp = ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 90;
+    this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 6500;
+    this.hp = ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 140; // cuts hum, wind, table knocks
     this.src.connect(this.hp); this.hp.connect(this.lp);
+    // what friends hear: filtered → evened out → noise gate (silent between words) → a little louder
+    this.comp = ctx.createDynamicsCompressor(); this.comp.threshold.value = -30; this.comp.knee.value = 18; this.comp.ratio.value = 5; this.comp.attack.value = .004; this.comp.release.value = .2;
+    this.gate = ctx.createGain(); this.gate.gain.value = 0; this.boost = ctx.createGain(); this.boost.gain.value = 2.2;
+    this.dest = ctx.createMediaStreamDestination();
+    this.lp.connect(this.comp); this.comp.connect(this.gate); this.gate.connect(this.boost); this.boost.connect(this.dest);
+    RTC.setTrack(this.dest.stream.getAudioTracks()[0] || this.stream.getAudioTracks()[0] || null);
+    this.open = false;
     this.mute = ctx.createGain(); this.mute.gain.value = 0;
     const st = { step: ctx.sampleRate / VRATE, pos: 0, prev: 0, frame: new Float32Array(VFRAME), fi: 0 };
     const feed = (input) => { for (let i = 0; i < input.length; i++) { const cur = input[i]; while (st.pos <= 1) { st.frame[st.fi++] = st.prev + (cur - st.prev) * st.pos; st.pos += st.step; if (st.fi === VFRAME) { this.flush(st.frame); st.frame = new Float32Array(VFRAME); st.fi = 0; } } st.pos -= 1; st.prev = cur; } };
@@ -427,9 +434,13 @@ const VC = {
     let sum = 0; for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
     const rms = Math.sqrt(sum / frame.length); this.rms = rms;
     if (rms < this.noise * 2.5) this.noise = this.noise * .95 + rms * .05;
-    const voice = rms > Math.max(.01, this.noise * 3), was = this.talking;
-    if (voice) this.hang = 8; else if (this.hang > 0) this.hang--;
-    this.talking = voice || this.hang > 0; MIC.talk = this.talking;
+    const g = SET.micGate || 1, voice = rms > Math.max(.012 * g, this.noise * 3.2 * g), was = this.talking;
+    if (voice) this.hang = 7; else if (this.hang > 0) this.hang--;
+    const mode = SET.micMode || 'auto';
+    this.talking = mode === 'open' ? true : mode === 'ptt' ? !!this.ptt : voice || this.hang > 0;
+    MIC.talk = this.talking && (voice || this.hang > 0);
+    // noise gate on what is sent: opens fast, closes softly
+    const open = this.talking; if (open !== this.open && this.gate) { this.open = open; const t = AU.ctx.currentTime; this.gate.gain.cancelScheduledValues(t); this.gate.gain.setTargetAtTime(open ? 1 : 0, t, open ? .012 : .12); }
     if (!this.talking || !NET.on || !NET.sock || RTC.allUp()) return;
     if (voice) { const want = Math.max(.8, Math.min(2.2, .12 / Math.max(rms, .005))); this.agc += (want - this.agc) * .15; }
     const n = frame.length, fd = 160, bytes = new Uint8Array(n);
@@ -438,7 +449,8 @@ const VC = {
   },
   stop() {
     if (!this.enabled) return; this.enabled = false; MIC.talk = false; RTC.setTrack(null);
-    try { if (this.node.port) this.node.port.onmessage = null; this.src.disconnect(); this.hp.disconnect(); this.lp.disconnect(); this.node.disconnect(); this.mute.disconnect(); } catch (e) { }
+    try { if (this.node.port) this.node.port.onmessage = null; this.src.disconnect(); this.hp.disconnect(); this.lp.disconnect(); this.node.disconnect(); this.mute.disconnect(); this.comp.disconnect(); this.gate.disconnect(); this.boost.disconnect(); } catch (e) { }
+    this.ptt = false;
     try { this.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
   },
   receive(id, d, a, pos, mode) {

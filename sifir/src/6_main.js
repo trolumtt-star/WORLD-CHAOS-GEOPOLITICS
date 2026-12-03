@@ -64,14 +64,14 @@ addEventListener('keydown', e => {
     case 'Digit1': selectWeapon('melee'); break; case 'Digit2': selectWeapon('pistol'); break; case 'Digit3': selectWeapon('shotgun'); break; case 'Digit4': selectWeapon('rifle'); break;
     case 'KeyH': useMed(); break; case 'KeyG': toggleMask(); break; case 'KeyB': toggleBuild(); break;
     case 'KeyQ': teamCmd(); break; case 'KeyV': shout(); break;
-    case 'KeyT': toggleMic(); break;
+    case 'KeyT': if (SET.micMode === 'ptt') { if (!VC.enabled) toggleMic(true); VC.ptt = true; } else toggleMic(); break;
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
     case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
     case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
     case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
   }
 });
-addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
+addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyT' && SET.micMode === 'ptt') { VC.ptt = false; } if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
 addEventListener('blur', () => { INP.k = {}; INP.fire = false; INP.use = false; });
 document.addEventListener('pointerlockchange', () => { if (!locked() && !IS_TOUCH && gameActive()) setTimeout(() => { if (!locked() && gameActive()) pauseMenu(); }, 80); });
 $('cskip').addEventListener('click', e => { e.stopPropagation(); cineSkip(); });
@@ -123,6 +123,7 @@ function tbtn(k, down, el) {
   if (!S) return;
   if (k === 'fire') { INP.fire = down; if (down) INP.firePressed = true; return; }
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
+  if (k === 'mic' && SET.micMode === 'ptt') { if (down && !VC.enabled) toggleMic(true); VC.ptt = down; el.classList.toggle('act', down); return; }
   if (!down) return;
   if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'flare') { throwFlare(); return; } if (k === 'nv') { toggleNV(); return; } if (k === 'radio') { radioPTT(!RADIO.on); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
