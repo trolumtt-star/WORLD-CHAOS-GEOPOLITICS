@@ -123,6 +123,10 @@ await C[1].ev("d.radioPTT(false)");
 await H.ev(`d.hostDo('vote', { v: '${pids[2]}' })`); await C[0].ev(`d.hostDo('vote', { v: '${pids[2]}' })`); await sleep(2500);
 check(await until(C[1], 'd.P.exiled > 0'), 'Veli voted out (exiled)');
 for (const [i, p] of [H, ...C].entries()) await p.screenshot({ path: `${OUT}/p${i}.png` });
+// text chat: everyone sees it, swear words are starred
+await C[0].ev("d.ev('chatOpen()'); document.getElementById('chatin').value = 'selam ekip amk'; d.ev('chatSend()')"); await sleep(2500);
+const hl = await H.ev("return JSON.stringify(d.ev('CHAT.log'))"); log('chat', hl);
+check(/selam ekip \*\*\*/.test(hl) && !/amk/.test(hl), 'host got the chat message, swear word starred');
 log('errors:', errs.length); for (const e of errs.slice(0, 30)) log(e);
 log('FAILS:', fails.length, fails.join(' | '));
 for (const b of browsers) await b.close();

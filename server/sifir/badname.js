@@ -23,3 +23,19 @@ export function badName(s) {
   }
   return false;
 }
+
+// Sohbet: küfürlü kelimeleri yıldızla kapatır (tek tek ve harf harf aralıklı yazılanlar dahil)
+export function censor(text) {
+  const toks = String(text || '').split(/(\s+)/);
+  const star = w => w.replace(/[^\s]/g, '*');
+  for (let i = 0; i < toks.length; i++) if (toks[i].trim() && badName(toks[i])) toks[i] = star(toks[i]);
+  // "o r o s p u" gibi aralıklı yazım
+  const idx = []; for (let i = 0; i < toks.length; i++) if (toks[i].trim()) idx.push(i);
+  for (let a = 0; a < idx.length; a++) {
+    if (toks[idx[a]].replace(/[^\p{L}\d]/gu, '').length > 2) continue;
+    let b = a, joined = ''; while (b < idx.length && toks[idx[b]].replace(/[^\p{L}\d]/gu, '').length <= 2) { joined += toks[idx[b]]; b++; }
+    if (b - a >= 2 && badName(joined)) for (let k = a; k < b; k++) toks[idx[k]] = star(toks[idx[k]]);
+    a = b - 1;
+  }
+  return toks.join('');
+}

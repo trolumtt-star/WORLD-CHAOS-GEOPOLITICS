@@ -46,6 +46,8 @@ function gameActive() { return S && S.phase !== 'menu' && S.phase !== 'ending' &
 addEventListener('keydown', e => {
   if (!S) return; AU.init();
   const c = e.code;
+  if (CHAT.open) { if (c === 'Enter') { e.preventDefault(); chatSend(); } else if (c === 'Escape') chatClose(); return; }
+  if ((c === 'Enter' || c === 'NumpadEnter') && NET.on && NET.code && !CS.on && S.phase !== 'intro') { e.preventDefault(); chatOpen(); return; }
   if (c === 'Escape') { if (S.ui === 'map') toggleMap(); else if (S.ui) { if (!$('panel').querySelector('.end')) closePanel(); } else pauseMenu(); return; }
   if (c === 'KeyM') { toggleMap(); return; }
   if (c === 'KeyK') { if (S.ui === 'panel' && $('panel').classList.contains('craftp')) closePanel(); else if (!S.ui) craftPanel(); return; }
@@ -74,6 +76,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyT' && SET.micMode === 'ptt') { VC.ptt = false; } if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
 addEventListener('blur', () => { INP.k = {}; INP.fire = false; INP.use = false; });
 document.addEventListener('pointerlockchange', () => { if (!locked() && !IS_TOUCH && gameActive()) setTimeout(() => { if (!locked() && gameActive()) pauseMenu(); }, 80); });
+$('chatf').addEventListener('submit', e => { e.preventDefault(); chatSend(); });
+$('chatin').addEventListener('blur', () => { if (CHAT.open && IS_TOUCH) setTimeout(() => { if (document.activeElement !== $('chatin')) chatClose(); }, 150); });
 $('cskip').addEventListener('click', e => { e.stopPropagation(); cineSkip(); });
 $('gear').addEventListener('click', e => { e.stopPropagation(); AU.init(); if (S && S.ui) closePanel(); else pauseMenu(); });
 function wantLock() { if (IS_TOUCH || locked()) return; try { const p = cvs.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
@@ -125,13 +129,13 @@ function tbtn(k, down, el) {
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (k === 'mic' && SET.micMode === 'ptt') { if (down && !VC.enabled) toggleMic(true); VC.ptt = down; el.classList.toggle('act', down); return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'flare') { throwFlare(); return; } if (k === 'nv') { toggleNV(); return; } if (k === 'radio') { radioPTT(!RADIO.on); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'flare') { throwFlare(); return; } if (k === 'nv') { toggleNV(); return; } if (k === 'radio') { radioPTT(!RADIO.on); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'chat') { chatOpen(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
     crouch: () => { INP.crouch = !INP.crouch; el.classList.toggle('act', INP.crouch); },
     flash: toggleFlash, reload: () => BUILD.on ? BUILD.rot ^= 1 : reload(), weap: () => BUILD.on ? BUILD.type = (BUILD.type + 1) % 4 : cycleWeapon(1),
-    build: toggleBuild, shout, mic: () => toggleMic(), jump: () => { INP.jump = true; }, heal: useMed, mask: toggleMask, team: teamCmd
+    build: toggleBuild, shout, chat: chatOpen, mic: () => toggleMic(), jump: () => { INP.jump = true; }, heal: useMed, mask: toggleMask, team: teamCmd
   })[k]?.();
 }
 

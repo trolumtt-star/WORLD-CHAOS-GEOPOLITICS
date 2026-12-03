@@ -41,6 +41,7 @@ async function netConnect() {
   s.on('r', ({ pid, m }) => onRelay(pid, m));
   s.on('voice', ({ pid, a, r }) => onVoice(pid, a, r));
   s.on('rtc', ({ from, d }) => RTC.onSig(from, d));
+  s.on('chat', m => chatAdd(m));
   s.on('pjoin', d => { RP.set(d.pid, mkRP(d)); btoast(d.name + ' oyuna katıldı', 3); netSendFull(d.pid); });
   s.on('pleave', d => { const p = RP.get(d.pid); RP.delete(d.pid); if (p) btoast(p.name + ' oyundan ayrıldı', 3); });
   s.on('handover', () => { if (NET.host && S.phase !== 'menu') NET.sock.emit('handed', snapshot()); });
@@ -304,6 +305,30 @@ function rpPose(r) {
 
 /* ---------- name tags ---------- */
 const _tv = new THREE.Vector3();
+/* ---------- text chat ---------- */
+const CHAT = { log: [], open: false };
+function chatAdd(m) {
+  const t = performance.now(); CHAT.log.push({ n: m.sys ? '' : m.n, t: m.t, sys: !!m.sys, at: t }); if (CHAT.log.length > 40) CHAT.log.shift();
+  const r = m.pid && RP.get(m.pid); if (r) { r.chat = m.t.slice(0, 60); r.chatT = T; }
+  if (m.pid && m.pid !== NET.pid && !CHAT.open) AU.ui && AU.ui();
+  chatDraw();
+}
+function chatDraw() {
+  const el = $('chatlog'); if (!el) return; const now = performance.now();
+  const rows = CHAT.log.filter(x => CHAT.open || now - x.at < 12000).slice(CHAT.open ? -12 : -6);
+  el.innerHTML = rows.map(x => `<div class="${x.sys ? 'sys' : ''}" style="opacity:${CHAT.open ? 1 : Math.min(1, (12000 - (now - x.at)) / 2000)}">${x.n ? `<b>${escH(x.n)}:</b> ` : ''}${escH(x.t)}</div>`).join('');
+  el.classList.toggle('open', CHAT.open);
+}
+function chatOpen() {
+  if (!NET.on || !NET.sock || !NET.code) { toast('Yazılı sohbet çok oyunculu odalarda', 2); return; }
+  CHAT.open = true; const f = $('chatf'); f.hidden = false; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) { }
+  const i = $('chatin'); i.value = ''; setTimeout(() => i.focus(), 30); chatDraw();
+}
+function chatClose() { CHAT.open = false; $('chatf').hidden = true; $('chatin').blur(); chatDraw(); }
+function chatSend() {
+  const i = $('chatin'), t = i.value.trim(); if (t && NET.sock) NET.sock.emit('chat', t.slice(0, 140)); chatClose();
+}
+setInterval(() => { if (CHAT.log.length && !CHAT.open) chatDraw(); }, 1000);
 function drawTags() {
   const box = $('tags'); if (!box) return;
   if (!NET.on || S.phase === 'menu') { if (box.innerHTML) box.innerHTML = ''; return; }
@@ -313,7 +338,7 @@ function drawTags() {
     const x = r.x, y = 2.05, z = r.z; const d = Math.hypot(x - P.x, z - P.z); if (d > 45) continue;
     _tv.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); if (_tv.z > -.3) continue; _tv.applyMatrix4(camera.projectionMatrix);
     const sx = (_tv.x * .5 + .5) * innerWidth, sy = (1 - (_tv.y * .5 + .5)) * innerHeight;
-    html += `<div class="tag${r.alive ? '' : ' dead'}" style="transform:translate(${sx | 0}px,${sy | 0}px)">${r.talk || T - r.talkT < .4 ? '◉ ' : ''}${escH(r.name)}${r.alive ? '' : ' (baygın)'}</div>`;
+    html += `<div class="tag${r.alive ? '' : ' dead'}" style="transform:translate(${sx | 0}px,${sy | 0}px)">${r.chat && T - r.chatT < 5 ? `<i class="bub">${escH(r.chat)}</i>` : ''}${r.talk || T - r.talkT < .4 ? '◉ ' : ''}${escH(r.name)}${r.alive ? '' : ' (baygın)'}</div>`;
   }
   if (box.innerHTML !== html) box.innerHTML = html;
 }
@@ -378,6 +403,22 @@ function badName(s) {
     for (const w of WORDS) if (words.includes(w) || flat === w) return true;
   }
   return false;
+}
+
+// Sohbet: küfürlü kelimeleri yıldızla kapatır (tek tek ve harf harf aralıklı yazılanlar dahil)
+function censor(text) {
+  const toks = String(text || '').split(/(\s+)/);
+  const star = w => w.replace(/[^\s]/g, '*');
+  for (let i = 0; i < toks.length; i++) if (toks[i].trim() && badName(toks[i])) toks[i] = star(toks[i]);
+  // "o r o s p u" gibi aralıklı yazım
+  const idx = []; for (let i = 0; i < toks.length; i++) if (toks[i].trim()) idx.push(i);
+  for (let a = 0; a < idx.length; a++) {
+    if (toks[idx[a]].replace(/[^\p{L}\d]/gu, '').length > 2) continue;
+    let b = a, joined = ''; while (b < idx.length && toks[idx[b]].replace(/[^\p{L}\d]/gu, '').length <= 2) { joined += toks[idx[b]]; b++; }
+    if (b - a >= 2 && badName(joined)) for (let k = a; k < b; k++) toks[idx[k]] = star(toks[idx[k]]);
+    a = b - 1;
+  }
+  return toks.join('');
 }
 
 async function mpCreate() {

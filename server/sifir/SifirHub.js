@@ -14,7 +14,7 @@
  */
 import { createHash } from 'crypto';
 import { gzipSync, gunzipSync } from 'zlib';
-import { badName } from './badname.js';
+import { badName, censor } from './badname.js';
 
 const CODE_CH = 'ABCDEFGHJKLMNPRSTUVYZ23456789';
 const hashPass = (p) => (p ? createHash('sha256').update('sn:' + p).digest('hex') : '');
@@ -172,6 +172,15 @@ export function attachSifir(io) {
     s.on('c', (d) => toHost(d, false));
     s.on('cv', (d) => toHost(d, true));
     s.on('r', (d) => { if (room) s.to(room.code).emit('r', { pid: me.pid, m: d }); });
+    // yazılı sohbet: herkes görür, küfürler yıldızlanır, flood sınırı var
+    let cWin = 0, cN = 0;
+    s.on('chat', (t) => {
+      if (!room || !me || typeof t !== 'string') return;
+      const now = Date.now(); if (now - cWin > 10000) { cWin = now; cN = 0; }
+      if (++cN > 8) { s.emit('chat', { sys: 1, t: 'Çok hızlı yazıyorsun, biraz bekle.' }); return; }
+      const msg = censor(t.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140)); if (!msg) return;
+      nsp.to(room.code).emit('chat', { pid: me.pid, n: me.name, t: msg });
+    });
     s.on('voice', (a) => {
       let r = 0; if (a && typeof a === 'object') { r = a.r ? 1 : 0; a = a.a; }
       if (!room || typeof a !== 'string' || a.length > 4000) return;
