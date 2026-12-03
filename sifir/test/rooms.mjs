@@ -64,6 +64,8 @@ const C = await open('Cem', 'pCem');
 await C.click('[data-m=mp]'); await sleep(4000);
 const list2 = await C.ev("return JSON.stringify(d.NET.rooms)"); log('list2', list2);
 check(/Test Sığınağı/.test(list2) && /"live":false/.test(list2), 'room is listed as sleeping');
+await C.ev(`d.NET.sock.emit('join', { code: '${code}', pid: 'pBad', name: 'amk', pass: 'gizli1' }, r => window.__bad = r)`); await sleep(1500);
+check(/kullanılamaz/.test(await C.ev('return window.__bad && window.__bad.err') || ''), 'offensive name refused by the server');
 // Ayse (owner, returning) wakes it up without typing the password and continues from day 2 with 777₺
 const A2 = await open('Ayse', 'pAyse');
 await A2.click('[data-m=mp]'); await sleep(4000);

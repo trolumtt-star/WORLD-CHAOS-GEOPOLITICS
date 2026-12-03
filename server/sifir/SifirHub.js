@@ -14,6 +14,7 @@
  */
 import { createHash } from 'crypto';
 import { gzipSync, gunzipSync } from 'zlib';
+import { badName } from './badname.js';
 
 const CODE_CH = 'ABCDEFGHJKLMNPRSTUVYZ23456789';
 const hashPass = (p) => (p ? createHash('sha256').update('sn:' + p).digest('hex') : '');
@@ -103,6 +104,8 @@ export function attachSifir(io) {
       if (typeof cb !== 'function') return;
       if (room) leave(true);
       if (rooms.size > 200) return cb({ ok: false, err: 'Sunucu dolu, biraz sonra dene.' });
+      if (badName(d?.name)) return cb({ ok: false, err: 'Bu isim kullanılamaz: küfür, +18 ya da hakaret içeren isimler yasak.' });
+      if (badName(d?.room)) return cb({ ok: false, err: 'Bu oda adı kullanılamaz: küfür, +18 ya da hakaret içeren adlar yasak.' });
       const p = { pid: String(d?.pid || s.id).slice(0, 40), name: clean(d?.name), slot: 0 };
       const r = mkRoom({ code: mkCode(), name: cleanRoom(d?.room) || p.name + ' sığınağı', pass: hashPass(String(d?.pass || '').slice(0, 32)), owner: p.name, ownerPid: p.pid, ai: clampInt(d?.ai, 0, 5, 1) });
       r.host = p.pid; r.players.set(p.pid, p); r.known.set(p.pid, p.name); rooms.set(r.code, r); bind(r, p);
@@ -118,6 +121,7 @@ export function attachSifir(io) {
       // returning players and the owner don't need the password again
       if (r.pass && !r.known.has(pid) && r.ownerPid !== pid && hashPass(String(d?.pass || '').slice(0, 32)) !== r.pass) return cb({ ok: false, needPass: true, err: d?.pass ? 'Şifre yanlış.' : 'Bu oda şifreli.' });
       // a name is unique in a room: same name online = refused; same name gone = that person coming back
+      if (badName(d?.name)) return cb({ ok: false, err: 'Bu isim kullanılamaz: küfür, +18 ya da hakaret içeren isimler yasak.' });
       const name = clean(d?.name), key = nkey(name);
       const clash = [...r.players.values()].find((x) => x.pid !== pid && nkey(x.name) === key);
       if (clash) {
