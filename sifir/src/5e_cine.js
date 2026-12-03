@@ -40,7 +40,7 @@ function cinePlay(id, d) {
   try { C.init && C.init(d); } catch (e) { console.error(e); }
 }
 function cineTick(dt) {
-  if (!CS.on) { if (CS.grace > 0) CS.grace -= dt; return; }
+  if (!CS.on) return;
   CS.t += dt; const C = CS.C;
   const cues = C.cues || [];
   while (CS.ci < cues.length && CS.t >= cues[CS.ci][0]) { try { cues[CS.ci][1](CS.d); } catch (e) { console.error(e); } CS.ci++; }
@@ -51,7 +51,7 @@ function cineTick(dt) {
 function cineEnd(skipped) {
   if (!CS.on) return; const C = CS.C, d = CS.d;
   if (skipped) { const cues = C.cues || []; while (CS.ci < cues.length) { const c = cues[CS.ci++]; if (c[2]) try { c[1](d); } catch (e) { } } }
-  CS.on = false; CS.sky = false; CS.freeze = false; CS.grace = 1.5;
+  CS.on = false; CS.sky = false; CS.freeze = false; CS.grace = performance.now() + 1500; // a moment to get your bearings
   for (const a of CS.act) if (!a.keep && a.ent._ch) { a.ent._ch.dispose(); CHARS.delete(a.ent); a.ent._ch = null; }
   for (const pr of CS.props) if (!pr.keep && pr.m) scene.remove(pr.m);
   CS.act = []; CS.props = [];

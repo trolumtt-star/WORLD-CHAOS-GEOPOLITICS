@@ -510,7 +510,7 @@ function spawnMon(type, x, z) {
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
-  if (P.zmb || CS.on || CS.grace > 0) return;
+  if (P.zmb || CS.on || performance.now() < (CS.grace || 0)) return;
   if (P.hidden) unhide(true);
   if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }

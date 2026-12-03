@@ -2977,7 +2977,7 @@ function spawnMon(type, x, z) {
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
-  if (P.zmb || CS.on || CS.grace > 0) return;
+  if (P.zmb || CS.on || performance.now() < (CS.grace || 0)) return;
   if (P.hidden) unhide(true);
   if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
@@ -4009,7 +4009,7 @@ function cinePlay(id, d) {
   try { C.init && C.init(d); } catch (e) { console.error(e); }
 }
 function cineTick(dt) {
-  if (!CS.on) { if (CS.grace > 0) CS.grace -= dt; return; }
+  if (!CS.on) return;
   CS.t += dt; const C = CS.C;
   const cues = C.cues || [];
   while (CS.ci < cues.length && CS.t >= cues[CS.ci][0]) { try { cues[CS.ci][1](CS.d); } catch (e) { console.error(e); } CS.ci++; }
@@ -4020,7 +4020,7 @@ function cineTick(dt) {
 function cineEnd(skipped) {
   if (!CS.on) return; const C = CS.C, d = CS.d;
   if (skipped) { const cues = C.cues || []; while (CS.ci < cues.length) { const c = cues[CS.ci++]; if (c[2]) try { c[1](d); } catch (e) { } } }
-  CS.on = false; CS.sky = false; CS.freeze = false; CS.grace = 1.5;
+  CS.on = false; CS.sky = false; CS.freeze = false; CS.grace = performance.now() + 1500; // a moment to get your bearings
   for (const a of CS.act) if (!a.keep && a.ent._ch) { a.ent._ch.dispose(); CHARS.delete(a.ent); a.ent._ch = null; }
   for (const pr of CS.props) if (!pr.keep && pr.m) scene.remove(pr.m);
   CS.act = []; CS.props = [];
