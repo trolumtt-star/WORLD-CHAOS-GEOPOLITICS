@@ -20,6 +20,7 @@ if (SET.fps == null) SET.fps = false;
 // frame limit and the heat guard: on phones by default (less heat, longer battery, steadier frames)
 if (SET.cap == null) SET.cap = IS_TOUCH ? 30 : 0;
 if (SET.cool == null) SET.cool = IS_TOUCH;
+if (SET.aim == null) SET.aim = IS_TOUCH ? 'manual' : 'off';
 const ADAPT = { k: 1, lo: 0, hi: 0 };
 const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450 }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
 const gfxSig = () => GFX_KEYS.map(k => SET['g_' + k]).join('|');
@@ -797,6 +798,7 @@ const OPTS = {
   g_gore: { n: 'Vahşet', vals: [0, 1], lab: v => v ? 'Açık' : 'Kapalı', d: 'Kafa ve kol kopması, et parçaları.' },
   g_ash: { n: 'Kül yağışı', vals: [0, 120, 260, 420, 650], lab: v => ['Yok', 'Az', 'Orta', 'Yoğun', 'Fırtına'][[0, 120, 260, 420, 650].indexOf(v)] || v },
   g_fogk: { n: 'Görüş mesafesi', vals: [1.25, 1.1, 1, .88, .75], lab: v => ({ 1.25: 'Çok yakın', 1.1: 'Yakın', 1: 'Normal', .88: 'Uzak', .75: 'Çok uzak' })[v] || v },
+  aim: { n: 'Nişan kilidi', vals: ['off', 'manual', 'auto'], lab: v => ({ off: 'Kapalı', manual: 'Tuşla kilitle', auto: 'Otomatik (kilitle + ateş)' })[v], get: () => SET.aim || 'off', set: v => { SET.aim = v; AIM.t = null; document.body.classList.toggle('aimbtn', v === 'manual'); }, d: 'Tuşla: hedef düğmesine (PC: X) basınca en yakın zombiye kilitlenir. Otomatik: görüşe giren zombiye kendisi döner ve ateş eder.' },
   micMode: { n: 'Mikrofon modu', vals: ['auto', 'ptt', 'open'], lab: v => ({ auto: 'Konuşunca açılır', ptt: 'Bas-konuş', open: 'Hep açık' })[v], get: () => SET.micMode || 'auto', set: v => { SET.micMode = v; VC.ptt = false; }, d: 'Bas-konuş: mikrofon tuşunu (PC: T) basılı tutarken duyulursun. Gürültüde en temizi.' },
   micGate: { n: 'Mikrofon hassasiyeti', vals: [.6, 1, 1.6, 2.4], lab: v => ({ .6: 'Çok hassas', 1: 'Normal', 1.6: 'Az hassas', 2.4: 'Sadece net ses' })[v], get: () => SET.micGate || 1, set: v => { SET.micGate = v; }, d: 'Arka plan sesi seni açıyorsa azalt. Sesin kesiliyorsa artır.' },
   voice: { n: 'Radyo seslendirme', vals: [true, false], lab: v => v ? 'Açık' : 'Kapalı', get: () => SET.voice, set: v => { SET.voice = v; } },
@@ -816,7 +818,7 @@ function settingsPanel(from) {
   panel(`<h2>Ayarlar</h2><p class="dim">Değişiklikler anında uygulanır${S && S.phase !== 'menu' ? ', arkada oyunda görebilirsin' : ''}. Kasma olursa önce <b>Çözünürlük</b> ve <b>Gölgeler</b>'i düşür.</p>
   <h3>Performans ve ısınma</h3>${['cool', 'cap'].map(row).join('')}
   <h3>Grafik · ${Q().name}</h3>${['preset', 'g_scale', 'g_dpr', 'g_shadow', 'g_post', 'g_bloom', 'g_shafts', 'g_ao', 'g_rag', 'g_gore', 'g_grit', 'g_ash', 'g_fogk'].map(row).join('')}
-  <h3>Kontrol ve ses</h3>${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['micMode', 'micGate', 'voice', 'fps'].map(row).join('')}
+  <h3>Kontrol ve ses</h3>${['aim'].map(row).join('')}${['fov', 'sens', 'vol', 'mus'].map(sl).join('')}${['micMode', 'micGate', 'voice', 'fps'].map(row).join('')}
   <div class="setrow"><span>Mikrofon<small>Açıkken mutantlar gerçek sesini duyar.</small></span><button data-a="micT">${VC.enabled ? 'Açık' : 'Kapalı'}</button></div>
   <div class="row"><button data-a="setBack">${setFrom === 'pause' ? 'Geri' : 'Tamam'}</button></div>`, 'setp');
 }

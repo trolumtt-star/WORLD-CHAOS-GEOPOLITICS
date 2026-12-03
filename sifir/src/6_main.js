@@ -68,7 +68,7 @@ addEventListener('keydown', e => {
     case 'KeyQ': teamCmd(); break; case 'KeyV': shout(); break;
     case 'KeyT': if (SET.micMode === 'ptt') { if (!VC.enabled) toggleMic(true); VC.ptt = true; } else toggleMic(); break;
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
-    case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
+    case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (!BUILD.on) { aimToggle(); break; } if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
     case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
     case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
   }
@@ -129,7 +129,7 @@ function tbtn(k, down, el) {
   if (k === 'use') { if (down && P.car) { exitCar(); P.holdId = 'carint'; P.holdDone = true; } INP.use = down; return; }
   if (k === 'mic' && SET.micMode === 'ptt') { if (down && !VC.enabled) toggleMic(true); VC.ptt = down; el.classList.toggle('act', down); return; }
   if (!down) return;
-  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'flare') { throwFlare(); return; } if (k === 'nv') { toggleNV(); return; } if (k === 'radio') { radioPTT(!RADIO.on); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'chat') { chatOpen(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
+  if (k === 'pause') { pauseMenu(); return; } if (k === 'inv') { invPanel(); return; } if (k === 'flare') { throwFlare(); return; } if (k === 'nv') { toggleNV(); return; } if (k === 'radio') { radioPTT(!RADIO.on); return; } if (k === 'craft') { craftPanel(); return; } if (k === 'chat') { chatOpen(); return; } if (k === 'lock') { aimToggle(); return; } if (k === 'mic') { toggleMic(); return; } if (k === 'map') { toggleMap(); return; }
   if (!gameActive()) return;
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
@@ -186,7 +186,7 @@ function update(dt) {
   if (S.slowmo > 0) { S.slowmo -= dt; dt *= .35; }
   T += dt;
   cineTick(dt);
-  if (!PHOTO.on && !uiOpen && !CS.on) look();
+  if (!PHOTO.on && !uiOpen && !CS.on) { look(); aimAssist(dt); }
   if (S.phase === 'intro') { if (!CS.on) updateIntro(dt); }
   else if (S.phase === 'scramble') updateScramble(dt);
   else if (S.phase === 'blast') updateBlast(dt);
@@ -214,7 +214,7 @@ function loop(t) {
   if (cap) { const iv = 1000 / cap; if (loop.lt && t - loop.lt < iv - 2) return; loop.lt = loop.lt && t - loop.lt < iv * 2 ? loop.lt + iv : t; }
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
   FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; heatGuard(FPS.v, cap, idle); const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
-  try { update(DT); render(); hud(DT); drawTags(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
+  try { update(DT); render(); hud(DT); drawTags(); drawLock(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
 }
 // heat guard: if the phone can't keep the frame rate, lower the resolution step by step; raise it back slowly
 function heatGuard(fps, cap, idle) {
@@ -234,7 +234,7 @@ async function boot() {
   try { await loadModels(p => { ld.textContent = 'KARAKTERLER YÜKLENİYOR %' + Math.round(p * 100); }); } catch (e) { console.error(e); ld.innerHTML = '<p>Karakter modelleri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p>'; return; }
   buildRigs(); // again, now that the human model is loaded
   S = newState(); S.phase = 'menu'; resetPlayer(); P.zone = 'out';
-  initAsh(); touchSetup(); if (IS_TOUCH) document.body.classList.add('touch');
+  initAsh(); touchSetup(); if (IS_TOUCH) document.body.classList.add('touch'); document.body.classList.toggle('aimbtn', SET.aim === 'manual');
   setupPost(); if (AU.master) AU.master.gain.value = SET.vol;
   // warm up shaders for characters so the first mutant does not stutter
   try { const w = [new Char(RIG.stalker), new Char(RIG.crawler), new Char(RIG.friends[0])]; w.forEach((c, i) => c.update(.016, { x: 0, z: -900 - i * 3, yaw: 0, spd: 0 })); renderer.compile(scene, camera); w.forEach(c => c.dispose()); } catch (e) { }

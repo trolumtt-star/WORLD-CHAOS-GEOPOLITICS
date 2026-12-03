@@ -87,6 +87,49 @@ function updateWeapon(dt) {
     fire(W);
   }
 }
+
+/* ---------- aim lock (mostly for phones): manual = a button locks on, auto = locks and shoots by itself ---------- */
+const AIM = { t: null, auto: false, err: 9 };
+function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
+function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
+function aimValid(t, cone, range) {
+  if (!t || !t.alive || (t.isRemote && !t.zmb)) return null;
+  const p = aimPoint(t), dx = p[0] - P.x, dy = p[1] - P.eye, dz = p[2] - P.z, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy);
+  if (d > range || d3 < .3) return null;
+  const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, d), ea = Math.abs(((yaw - P.yaw + Math.PI * 3) % TAU) - Math.PI), err = Math.hypot(ea, pitch - P.pitch);
+  if (err > cone) return null;
+  const hit = rayCol(P.x, P.eye, P.z, dx / d3, dy / d3, dz / d3, d3); if (hit != null && isFinite(hit) && hit < d3 - .6) return null;
+  return { yaw, pitch, err, d };
+}
+function aimPick(cone, range) { let best = null, bs = 1e9; for (const t of aimTargets()) { const v = aimValid(t, cone, range); if (!v) continue; const sc = v.err * 6 + v.d * .02; if (sc < bs) { bs = sc; best = t; } } return best; }
+function aimToggle() {
+  if ((SET.aim || 'off') === 'off') { toast('Nişan kilidi kapalı (Ayarlar > Nişan kilidi)', 2); return; }
+  if (AIM.t) { AIM.t = null; return; }
+  const W = WEAP[P.w] || WEAP.fist; AIM.t = aimPick(.7, W.melee ? W.range + 1 : Math.min(W.range, 55)); if (!AIM.t) toast('Görüş alanında hedef yok', 1.2); else AU.ui && AU.ui();
+}
+function aimAssist(dt) {
+  const mode = SET.aim || 'off', W = WEAP[P.w] || WEAP.fist;
+  if (AIM.firing) { INP.fire = false; AIM.firing = false; }
+  if (mode === 'off' || P.zone !== 'out' || !P.alive || P.zmb || P.car || P.hidden || CS.on || BUILD.on || S.ui || (S.phase !== 'day' && S.phase !== 'siege')) { AIM.t = null; return; }
+  const range = W.melee ? W.range + 1 : Math.min(W.range, 55);
+  let v = AIM.t && aimValid(AIM.t, 1.0, range * 1.15);
+  if (!v) { AIM.t = null; if (mode === 'auto') { AIM.t = aimPick(.55, range); v = AIM.t && aimValid(AIM.t, .55, range); } }
+  if (!v) { AIM.err = 9; return; }
+  // turn toward it fast but not instantly (still feels like aiming)
+  const k = Math.min(1, dt * (mode === 'auto' ? 10 : 14));
+  P.yaw = lerpA(P.yaw, v.yaw, k); P.pitch += (v.pitch - P.pitch) * k; AIM.err = v.err;
+  if (mode === 'auto' && v.err < (P.w === 'shotgun' ? .08 : .04) && P.cd <= 0 && P.rel <= 0) {
+    if (W.melee ? v.d < W.range + .3 : true) { if (W.auto) { INP.fire = true; AIM.firing = true; } else INP.firePressed = true; }
+  }
+}
+function drawLock() {
+  const el = $('lockm'); if (!el) return;
+  if (!AIM.t || !AIM.t.alive) { if (!el.hidden) el.hidden = true; return; }
+  const p = aimPoint(AIM.t); _tv.set(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse); if (_tv.z > -.3) { el.hidden = true; return; }
+  _tv.applyMatrix4(camera.projectionMatrix); el.hidden = false;
+  el.style.transform = `translate(${((_tv.x * .5 + .5) * innerWidth) | 0}px,${((1 - (_tv.y * .5 + .5)) * innerHeight) | 0}px)`;
+  el.classList.toggle('on', AIM.err < .06);
+}
 function camDir() {
   const cp = Math.cos(P.pitch), sp = Math.sin(P.pitch), cy = Math.cos(P.yaw), sy = Math.sin(P.yaw);
   return { f: [-sy * cp, sp, -cy * cp], u: [sy * sp, cp, cy * sp], r: [cy, 0, -sy] };
