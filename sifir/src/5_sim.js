@@ -37,7 +37,7 @@ const lerpA = (a, b, t) => { let d = ((b - a + Math.PI) % TAU + TAU) % TAU - Mat
 function canAct() { return S.phase === 'scramble' || S.phase === 'day' || S.phase === 'siege'; }
 function look() {
   const k = .0023 * SET.sens;
-  VMS.lmx = (VMS.lmx || 0) + INP.mx; VMS.lmy = (VMS.lmy || 0) + INP.my;
+  VMS.lmx = (VMS.lmx || 0) + INP.mx; VMS.lmy = (VMS.lmy || 0) + INP.my; AIM.mv += Math.abs(INP.mx) + Math.abs(INP.my);
   if (P.car) { P.lookYaw = clamp(P.lookYaw - INP.mx * k, -2.2, 2.2); }
   else if (S.phase !== 'intro' && S.phase !== 'dead' && P.alive) P.yaw -= INP.mx * k;
   if (S.phase !== 'intro' && S.phase !== 'dead' && P.alive) P.pitch = clamp(P.pitch - INP.my * k, -1.45, 1.45);
@@ -89,7 +89,7 @@ function updateWeapon(dt) {
 }
 
 /* ---------- aim lock (mostly for phones): manual = a button locks on, auto = locks and shoots by itself ---------- */
-const AIM = { t: null, auto: false, err: 9 };
+const AIM = { t: null, auto: false, err: 9, mv: 0, cool: 0 };
 function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
 function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
 function aimValid(t, cone, range) {
@@ -111,9 +111,12 @@ function aimAssist(dt) {
   const mode = SET.aim || 'off', W = WEAP[P.w] || WEAP.fist;
   if (AIM.firing) { INP.fire = false; AIM.firing = false; }
   if (mode === 'off' || P.zone !== 'out' || !P.alive || P.zmb || P.car || P.hidden || CS.on || BUILD.on || S.ui || (S.phase !== 'day' && S.phase !== 'siege')) { AIM.t = null; return; }
+  // you turning the camera yourself always wins: a real swipe breaks the lock, and auto waits a moment before grabbing again
+  AIM.mv *= Math.max(0, 1 - dt * 6); AIM.cool -= dt;
+  if (AIM.mv > 45) { AIM.t = null; AIM.mv = 0; AIM.cool = 1.6; }
   const range = W.melee ? W.range + 1 : Math.min(W.range, 55);
   let v = AIM.t && aimValid(AIM.t, 1.0, range * 1.15);
-  if (!v) { AIM.t = null; if (mode === 'auto') { AIM.t = aimPick(.55, range); v = AIM.t && aimValid(AIM.t, .55, range); } }
+  if (!v) { AIM.t = null; if (mode === 'auto' && AIM.cool <= 0) { AIM.t = aimPick(.55, range); v = AIM.t && aimValid(AIM.t, .55, range); } }
   if (!v) { AIM.err = 9; return; }
   // turn toward it fast but not instantly (still feels like aiming)
   const k = Math.min(1, dt * (mode === 'auto' ? 10 : 14));
