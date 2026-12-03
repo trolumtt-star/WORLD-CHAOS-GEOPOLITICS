@@ -51,6 +51,21 @@ export function attachSifir(io) {
   const rooms = new Map();
   const mkCode = () => { let c; do { c = Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join(''); } while (rooms.has(c)); return c; };
   const list = (r) => [...r.players.values()].map((p) => ({ pid: p.pid, name: p.name, slot: p.slot, host: p.pid === r.host, on: !!p.sid }));
+  const nkey = (n) => String(n || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+  // hand the running game from the current host to the founder: the old host sends a fresh save first
+  const handover = (r, to) => {
+    const hs = sidOf(r, r.host); if (!hs || r.host === to || !r.players.get(to)?.sid) return;
+    r.hand = to; nsp.to(hs).emit('handover');
+    clearTimeout(r.handT); r.handT = setTimeout(() => finishHand(r), 5000);
+  };
+  const finishHand = (r) => {
+    const to = r.hand; r.hand = null; clearTimeout(r.handT); if (!to) return;
+    const tp = r.players.get(to); if (!tp?.sid) return;
+    const from = r.players.get(r.host); r.host = to;
+    nsp.to(tp.sid).emit('host', { ck: r.started ? r.ck : null, started: r.started, owner: 1 });
+    if (from?.sid) { nsp.to(from.sid).emit('unhost'); nsp.to(tp.sid).emit('pjoin', { pid: from.pid, name: from.name, slot: from.slot }); }
+    push(r);
+  };
   const push = (r) => nsp.to(r.code).emit('lobby', { code: r.code, name: r.name, locked: !!r.pass, players: list(r), started: r.started, ai: r.ai });
   const mkRoom = (o) => ({ code: o.code, name: o.name, pass: o.pass || '', owner: o.owner || '', ownerPid: o.ownerPid || '', host: null, players: new Map(), known: new Map(o.known || []), started: !!o.started, ai: o.ai ?? 1, ck: o.ck || null, day: o.day || 1, t: Date.now(), sleep: o.sleep || 0 });
   const online = (r) => [...r.players.values()].filter((p) => p.sid).length;
@@ -102,6 +117,16 @@ export function attachSifir(io) {
       const pid = String(d?.pid || s.id).slice(0, 40);
       // returning players and the owner don't need the password again
       if (r.pass && !r.known.has(pid) && r.ownerPid !== pid && hashPass(String(d?.pass || '').slice(0, 32)) !== r.pass) return cb({ ok: false, needPass: true, err: d?.pass ? 'Şifre yanlış.' : 'Bu oda şifreli.' });
+      // a name is unique in a room: same name online = refused; same name gone = that person coming back
+      const name = clean(d?.name), key = nkey(name);
+      const clash = [...r.players.values()].find((x) => x.pid !== pid && nkey(x.name) === key);
+      if (clash) {
+        if (clash.sid) return cb({ ok: false, err: `"${name}" adı bu odada kullanılıyor. Başka bir isim seç.` });
+        clearTimeout(clash.gone); r.players.delete(clash.pid); if (r.host === clash.pid) r.host = null;
+      }
+      // the founder is whoever carries the founder's name
+      const isOwner = nkey(r.owner) === key;
+      if (isOwner && r.ownerPid !== pid) { r.ownerPid = pid; db.save(r); }
       // waking a sleeping world: the first one in hosts it from the last save
       if (!online(r)) { r.host = null; r.sleep = 0; }
       let p = r.players.get(pid);
@@ -109,7 +134,7 @@ export function attachSifir(io) {
         if (r.players.size >= MAX_PLAYERS) return cb({ ok: false, err: 'Oda dolu (en fazla 6 kişi).' });
         const used = new Set([...r.players.values()].map((x) => x.slot));
         let slot = 0; while (used.has(slot)) slot++;
-        p = { pid, name: clean(d?.name), slot };
+        p = { pid, name, slot };
         r.players.set(pid, p);
       }
       if (room && room !== r) leave(true);
@@ -119,7 +144,13 @@ export function attachSifir(io) {
       cb({ ok: true, code: r.code, pid, host: r.host === pid, started: r.started, slot: p.slot, ck: r.started ? r.ck : null });
       push(r);
       if (r.started && r.host !== pid) { const hs = sidOf(r, r.host); if (hs) nsp.to(hs).emit('pjoin', { pid, name: p.name, slot: p.slot }); }
+      // the founder came back: the running game is handed over to them
+      if (isOwner && r.host !== pid) {
+        if (!r.started) { r.host = pid; push(r); }
+        else setTimeout(() => handover(r, pid), 2500);
+      }
     });
+    s.on('handed', (ck) => { if (room && me.pid === room.host && room.hand) { if (typeof ck === 'string' && ck.length < 900000) { room.ck = ck; const m = /"day":(\d+)/.exec(ck); if (m) room.day = +m[1]; } finishHand(room); } });
 
     s.on('ai', (n) => { if (room && me.pid === room.host && !room.started) { room.ai = clampInt(n, 0, 5, 1); push(room); } });
     s.on('start', (d) => {

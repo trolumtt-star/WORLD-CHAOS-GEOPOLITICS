@@ -5457,7 +5457,9 @@ async function netConnect() {
   s.on('rtc', ({ from, d }) => RTC.onSig(from, d));
   s.on('pjoin', d => { RP.set(d.pid, mkRP(d)); btoast(d.name + ' oyuna katıldı', 3); netSendFull(d.pid); });
   s.on('pleave', d => { const p = RP.get(d.pid); RP.delete(d.pid); if (p) btoast(p.name + ' oyundan ayrıldı', 3); });
-  s.on('host', d => { NET.host = true; toast('Kurucu ayrıldı. Oyunu sen devraldın!', 5); if (d.ck) { loadSnap(d.ck); } else if (d.started && S.phase !== 'menu') { startDay(false); } });
+  s.on('handover', () => { if (NET.host && S.phase !== 'menu') NET.sock.emit('handed', snapshot()); });
+  s.on('unhost', () => { NET.host = false; toast('Odanın kurucusu geri döndü, oyunu o yönetiyor.', 5); });
+  s.on('host', d => { NET.host = true; toast(d.owner ? 'Kurucu olarak geri döndün. Oyunu sen yönetiyorsun.' : 'Kurucu ayrıldı. Oyunu sen devraldın!', 5); if (d.ck) { loadSnap(d.ck); } else if (d.started && S.phase !== 'menu') { startDay(false); } });
   return new Promise((res, rej) => { if (s.connected) return res(s); s.once('connect', () => res(s)); s.once('connect_error', e => { NET.status = 'Bağlanamadı: ' + (e && e.message || 'sunucu kapalı'); mpPanel(); }); });
 }
 function netLost(err) { toast(err || 'Odadan düşüldü', 4); NET.code = null; NET.on = false; mpPanel(); }

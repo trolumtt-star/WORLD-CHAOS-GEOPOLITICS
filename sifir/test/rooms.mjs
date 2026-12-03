@@ -42,9 +42,23 @@ check(!(await B.ev('return d.NET.code')) && /yanlış/i.test(await B.ev('return 
 await B.fill('#rp_' + code, 'gizli1'); await B.click(`[data-a=mpjoinc][data-v="${code}"]`);
 check(await until(B, `d.NET.code==='${code}'`, 20000), 'right password accepted');
 check(await until(B, "d.S.phase==='day'", 60000), 'B is in the running game');
+// names are unique in a room: a second "Ayse" can't get in while Ayse is online
+const X = await open('Ayse', 'pX'); await X.click('[data-m=mp]'); await sleep(4000);
+const xjoin = async () => { await X.ev(`d.NET.needPass='${code}'; d.mpPanel()`); await sleep(500); await X.fill('#rp_' + code, 'gizli1'); await X.click(`[data-a=mpjoinc][data-v="${code}"]`); };
+await xjoin(); await sleep(3000);
+const jx = await X.ev('return d.NET.status'); log('dup name', jx);
+check(/kullanılıyor/.test(jx || '') && !(await X.ev('return d.NET.code')), 'same name refused while that player is online');
+// the founder leaves (Bora takes over), then comes back on a new device with the same name → gets the game back
+await A.ev('d.NET.sock.emit("leave")');
+check(await until(B, 'd.NET.host', 20000), 'Bora took over when the founder left');
+await xjoin();
+check(await until(X, `d.NET.code==='${code}'`, 20000), 'founder rejoined from a new device by name');
+check(await until(B, '!d.NET.host', 40000), 'Bora handed the game back');
+check(await until(X, 'd.NET.host', 30000), 'founder is host again');
+const AH = X;
 // fresh checkpoint with known cash, then everyone leaves → the room sleeps
-await A.ev("d.S.inv.cash=777; d.NET.sock.emit('ck', d.snapshot())"); const dayA = await A.ev('return d.S.day'); await sleep(2000);
-await A.ev('d.NET.sock.emit("leave")'); await B.ev('d.NET.sock.emit("leave")'); await sleep(3000);
+await until(AH, "d.S.phase==='day'", 60000); await AH.ev("d.S.inv.cash=777; d.NET.sock.emit('ck', d.snapshot())"); const dayA = await AH.ev('return d.S.day'); await sleep(2000);
+await AH.ev('d.NET.sock.emit("leave")'); await B.ev('d.NET.sock.emit("leave")'); await sleep(3000);
 for (const b of browsers) await b.close(); browsers.length = 0;
 const C = await open('Cem', 'pCem');
 await C.click('[data-m=mp]'); await sleep(4000);
