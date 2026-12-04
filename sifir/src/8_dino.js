@@ -92,7 +92,7 @@ async function loadDinos() {
   DINO.loading = (async () => {
     const L = new GLTFLoader();
     const files = { trex: 'TRex', raptor: 'Velociraptor', trike: 'Triceratops', stego: 'Stegosaurus', apato: 'Apatosaurus', para: 'Parasaurolophus' };
-    await Promise.all(Object.entries(files).map(([k, f]) => new Promise(res => L.load('assets/dino/' + f + '.glb', g => {
+    await Promise.all(Object.entries(files).map(([k, f]) => new Promise(res => { const ok = g => {
       const sc = g.scene; sc.updateMatrixWorld(true);
       const B = {}; sc.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
       const h = B.Head.getWorldPosition(new THREE.Vector3()), t = B.Tail5.getWorldPosition(new THREE.Vector3());
@@ -101,7 +101,7 @@ async function loadDinos() {
       const clips = {}; for (const a of g.animations) clips[a.name.split('_').pop()] = a;
       DMOD[k] = { scene: sc, clips, len, minY: box.min.y, yawFix: Math.atan2(fwdv.x, fwdv.z) + Math.PI };
       res();
-    }, undefined, () => res()))));
+    }; L.load('assets/dino/' + f + '.glb', ok, undefined, () => L.load('assets/dino/' + f + '.gltf.json', ok, undefined, () => res())); })));
     DINO.ready = true;
   })();
   return DINO.loading;
