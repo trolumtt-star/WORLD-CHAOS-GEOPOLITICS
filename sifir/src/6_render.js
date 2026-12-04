@@ -204,7 +204,7 @@ function fillParticles(zone, cx, cy, cz) {
     else { if (na >= PCAP) continue; pa.set([p.x, p.y, p.z], na * 3); ca.set([p.c[0], p.c[1], p.c[2], Math.min(1, k * 2) * (p.a || 1)], na * 4); sa[na++] = p.s * (p.grow ? (1.5 - k) : (.5 + .5 * k)); }
   }
   if (zone === 'out') {
-    const nA = Math.min(ASH.length, Q().ash), dk = S.phase === 'menu' ? .75 : .2 + dayK() * .55;
+    const nA = isDino() ? 0 : Math.min(ASH.length, Q().ash), dk = S.phase === 'menu' ? .75 : .2 + dayK() * .55;
     for (let i = 0; i < nA && na < PCAP; i++) {
       const a = ASH[i]; a[1] -= DT * a[3] * .6; a[0] += DT * .5 * Math.sin(T * .3 + i); a[2] += DT * .3; if (a[1] < 0) a[1] += 14;
       const x = cx + ((a[0] - cx) % 32 + 48) % 32 - 16, z = cz + ((a[2] - cz) % 32 + 48) % 32 - 16;
@@ -287,6 +287,10 @@ function computeEnv(zone, clock) {
     const a = (h - 6) / 13 * Math.PI; sd = [-Math.cos(a) * .7, -Math.max(.3, Math.sin(a)), -.5];
     if (S.phase !== 'menu') { const rd = Math.hypot(P.x - 200, P.z - 60); if (rd < 70) { const t = 1 - rd / 70; fogC = mix3(fogC, [.22, .36, .16], t * .6); fog *= 1 + t * .4; } }
   }
+  if (zone === 'out' && isDino()) { // humid Cretaceous forest: green haze by day, near-black nights
+    const k = dayK(); sky = mix3([.05, .07, .1], [.6, .72, .64], k); gnd = mix3([.02, .03, .02], [.16, .22, .11], k);
+    fogC = mix3([.012, .02, .025], [.42, .52, .44], k); fog = lerp(.042, .016, k) * Q().fogk; hemiI = lerp(.22, .9, k); sunI = lerp(.12, 2.6, k); exp = lerp(1.1, 1, k);
+  }
   if (zone === 'out' && nevOn('fog')) { fog *= 2.6; fogC = mix3(fogC, [.12, .13, .12], .5); }
   if (nevOn('blackout') && zone === 'bunker') { hemiI *= .25; exp *= .7; }
   if (nevOn('rain') && zone === 'out') { fogC = mix3(fogC, [.08, .12, .07], .5); fog *= 1.4; }
@@ -349,7 +353,8 @@ function syncChars(zone) {
   if (zone === 'out') for (const m of MONS) {
     if (near && !near.has(m)) continue;
     const dx = m.x - P.x, dz = m.z - P.z, cd = Q().cd; if (dx * dx + dz * dz > cd * cd) continue;
-    if (m.hideCh) continue;
+    if (m.hideCh || m.gone) continue;
+    if (m.dino) { if (!DINO.ready) continue; const dc = dinoCharFor(m); dc.update(DT, { x: m.x, z: m.z, y: m.y || 0, yaw: m.yaw, spd: m.spd || 0, state: m.state, atkT: m.atkT, dead: m.alive ? null : m.dead, lod: m.state === 'attack' || m.state === 'chase' ? 0 : charLod(m.x, m.z) }); continue; }
     const ch = charFor(m, Q().lite ? (RIG[m.type + 'S'] || RIG[m.type]) : (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
     const lh = m.lastHit, st = { lod: m.state === 'attack' || m.state === 'leap' ? 0 : charLod(m.x, m.z), y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
     if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
@@ -366,6 +371,7 @@ const MARKET_NPC = [['trader', -500, -9.4, 0], ['doctor', -490, -9.4, 0], ['trad
 // hit-test points for a monster (bones when available)
 const _hp1 = new THREE.Vector3(), _hp2 = new THREE.Vector3(), _hp3 = new THREE.Vector3();
 function monParts(m) {
+  if (m.dino) return dinoParts(m);
   const c = m._ch, s = m.sc;
   if (c && c.root.visible && c.deadT < 0) {
     const h = c.bonePos('Head', _hp1), b = c.bonePos('Spine1', _hp2), p = c.bonePos('Hips', _hp3);
@@ -381,7 +387,7 @@ let jumpCh = null;
 function render() {
   resize();
   const cctv = S.cctv && P.zone === 'bunker', zone = S.phase === 'menu' || cctv ? 'out' : P.zone;
-  for (const k in G) G[k].visible = (k === zone) || (k === 'town' && zone === 'out');
+  const dz = isDino(); for (const k in G) G[k].visible = (k === zone && k !== 'out') || (k === 'town' && zone === 'out' && !dz) || (k === 'jungle' && zone === 'out' && dz);
   // camera
   let cx, cy, cz, cyaw, cp, roll = 0;
   const dc = {};

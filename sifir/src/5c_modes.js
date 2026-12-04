@@ -10,6 +10,7 @@ const DK = (a, b, c) => [a, b, c][DIFF()];
 function newGamePanel(lobby) {
   const g = SET.ng, tg = (k, n, d) => `<div class="setrow"><span>${n}<small>${d}</small></span><button data-a="ngopt" data-v="${k}">${g[k] ? 'Açık' : 'Kapalı'}</button></div>`;
   panel(`<h2>${lobby ? 'Oyun kuralları' : 'Yeni oyun'}</h2>
+  <div class="setrow"><span>Evren<small>${g.world === 'dino' ? 'Zaman makinesi bozuldu: 68 milyon yıl önce, dinozorlarla dolu bir ormanda 100 gün.' : 'Nükleer kıyamet, kör zombiler, 100 gün.'}</small></span><button data-a="ngopt" data-v="world">${g.world === 'dino' ? 'Dinozor Çağı' : 'Zombi Kıyameti'}</button></div>
   <div class="setrow"><span>Zorluk<small>${['Daha az ve zayıf zombi, kısa geceler.', 'Dengeli.', 'Zombiler %50 daha çok ve güçlü, geceler uzun. Önerilmez.'][g.diff]}</small></span><button data-a="ngopt" data-v="diff">${DIFF_N[g.diff]}</button></div>
   ${tg('hc', 'Hardcore', 'Ölürsen kayıt silinir, en baştan başlarsın. Ekipte ölen herkes zombi olarak kalır.')}
   ${tg('traitor', 'Gizli hain', 'Biri gizlice enfekte. Sabotaj yapar, sonra dönüşür. Tek kişilikte bir ekip arkadaşın enfekte olur.')}
@@ -17,9 +18,9 @@ function newGamePanel(lobby) {
   ${tg('melee', 'Sadece yakın dövüş', 'Ateşli silah kullanılamaz.')}${tg('nolight', 'Fener yok', 'El feneri ve gece görüş çalışmaz.')}${tg('halffood', 'Kıtlık', 'Her gece 1,5 kat yemek ve su gerekir.')}
   <div class="row">${lobby ? '<button data-a="rulesok">Kaydet</button>' : '<button data-a="ngstart">Başla</button><button class="ghost" data-a="close">Geri</button>'}</div>`, 'invp');
 }
-function ngOpt(k) { const g = SET.ng; if (k === 'diff') g.diff = (g.diff + 1) % 3; else g[k] = g[k] ? 0 : 1; saveSet(); newGamePanel($('panel').dataset.lobby === '1'); }
+function ngOpt(k) { const g = SET.ng; if (k === 'world') g.world = g.world === 'dino' ? 'zombie' : 'dino'; else if (k === 'diff') g.diff = (g.diff + 1) % 3; else g[k] = g[k] ? 0 : 1; saveSet(); newGamePanel($('panel').dataset.lobby === '1'); }
 function applyGameOpts() {
-  const g = SET.ng; Object.assign(S.flags, { diff: g.diff, hc: g.hc, traitor: g.traitor, r_melee: g.melee, r_nolight: g.nolight, r_half: g.halffood });
+  const g = SET.ng; Object.assign(S.flags, { dino: !isClient() && g.world === 'dino' ? 1 : 0, diff: g.diff, hc: g.hc, traitor: g.traitor, r_melee: g.melee, r_nolight: g.nolight, r_half: g.halffood });
   if (g.traitor && !isMP()) { S.flags.aiTr = Math.floor(Math.random() * Math.max(1, ALLY.length)); S.flags.aiTurn = 9 + Math.floor(Math.random() * 6); }
   if (g.traitor && isMP() && NET.host) setTimeout(pickTraitor, 4000);
 }

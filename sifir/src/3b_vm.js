@@ -61,6 +61,22 @@ function buildViewmodel() {
   ax.add(at(new THREE.Mesh(bg, M.steel), .012, .48, 0, 0, Math.PI / 2, 0));
   ax.add(arm('R', 0, 0, 0, .1, -.22, .38, 1)); VMW.axePivot = ax;
   VMW.axe = axe;
+  // --- spear (stone or bone tip, thrust)
+  const spr = new THREE.Group(), sp = new THREE.Group(); sp.position.set(.2, -.25, -.3); sp.rotation.set(-.08, .05, .06); spr.add(sp);
+  sp.add(at(CYL(.012, .014, 1.6, M.wood, 8), 0, 0, -.35));
+  const tipM = new THREE.MeshStandardMaterial({ color: 0x5a5650, roughness: .8 }); VMW.spearTip = tipM;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(.028, .16, 5), tipM); tip.rotation.x = -Math.PI / 2; tip.position.set(0, 0, -1.22); sp.add(tip);
+  sp.add(at(CYL(.017, .017, .06, M.bandage, 8), 0, 0, -1.11));
+  sp.add(arm('R', 0, -.01, .15, .12, -.25, .45, 1)); sp.add(arm('L', -.05, -.01, -.25, -.3, -.3, .1, 1));
+  VMW.spear = spr; VMW.spearPivot = sp;
+  // --- bow (left hand holds it, right hand draws)
+  const bw = new THREE.Group(), bp = new THREE.Group(); bp.position.set(-.08, -.16, -.45); bp.rotation.set(0, 0, .25); bw.add(bp);
+  const limb = new THREE.Mesh(new THREE.TorusGeometry(.42, .012, 6, 24, Math.PI * .75), M.wood); limb.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * .125); limb.position.z = .3; bp.add(limb);
+  const strM = new THREE.LineBasicMaterial({ color: 0xd8d0c0 }), strG = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, .39, .14), new THREE.Vector3(0, 0, .14), new THREE.Vector3(0, -.39, .14)]);
+  const str = new THREE.Line(strG, strM); bp.add(str); VMW.bowStr = strG;
+  const arrow = new THREE.Group(); arrow.add(at(CYL(.005, .005, .7, M.wood, 5), 0, 0, -.2)); const ah = new THREE.Mesh(new THREE.ConeGeometry(.012, .05, 4), tipM); ah.rotation.x = -Math.PI / 2; ah.position.z = -.57; arrow.add(ah); bp.add(arrow); VMW.arrow = arrow;
+  bp.add(arm('L', 0, 0, -.02, -.25, -.3, .3, 1)); const rh = arm('R', .02, 0, .16, .3, -.32, .4, .9); bp.add(rh); VMW.bowHand = rh;
+  VMW.bow = bw;
   // --- pistol
   const pis = new THREE.Group(), pg = new THREE.Group(); pg.position.set(.15, -.16, -.44); pis.add(pg);
   pg.add(at(RB(.032, .034, .19, .005, M.metal), 0, .03, -.05));
@@ -113,7 +129,7 @@ function buildViewmodel() {
   // muzzle flash sprite
   const mf = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.25, 'rgba(255,190,80,.9)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 6; i++) { g.save(); g.translate(32, 32); g.rotate(i / 6 * TAU); g.fillStyle = 'rgba(255,220,150,.8)'; g.fillRect(0, -2, 32, 4); g.restore(); } });
   vmMuzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: mf, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); vmMuzzle.scale.setScalar(.18); vmMuzzle.visible = false; vmScene.add(vmMuzzle);
-  for (const k of ['fist', 'axe', 'pistol', 'shotgun', 'rifle', 'flash', 'heal', 'reach']) { VMW[k].visible = false; vmRoot.add(VMW[k]); }
+  for (const k of ['fist', 'axe', 'spear', 'bow', 'pistol', 'shotgun', 'rifle', 'flash', 'heal', 'reach']) { VMW[k].visible = false; vmRoot.add(VMW[k]); }
 }
 const VMS = { act: null, actT: 0, actD: 1, switchT: 0, last: 'fist' };
 function vmAction(kind, dur) { VMS.act = kind; VMS.actT = 0; VMS.actD = dur; }
@@ -125,7 +141,7 @@ function updateViewmodel(dt, show) {
   if (wk !== VMS.last) { VMS.switchT = .35; VMS.last = wk; }
   VMS.switchT = Math.max(0, VMS.switchT - dt);
   if (VMS.act) { VMS.actT += dt; if (VMS.actT >= VMS.actD) VMS.act = null; }
-  for (const k of ['fist', 'axe', 'pistol', 'shotgun', 'rifle']) VMW[k].visible = k === wk;
+  for (const k of WLIST) VMW[k].visible = k === wk;
   const sp = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0) / 3);
   let x = Math.sin(P.bob) * .012 * sp, y = -Math.abs(Math.cos(P.bob)) * .012 * sp + Math.sin(T * 1.6) * .002, z = P.recoil * .06;
   let rx = P.recoil * .12, ry = 0, rz = 0;
@@ -149,6 +165,8 @@ function updateViewmodel(dt, show) {
   if (wk === 'shotgun') { const k = P.cd > 0 && P.cd < .6 ? Math.sin(clamp((.6 - P.cd) / .45, 0, 1) * Math.PI) : 0; VMW.pump.position.z = -.33 + k * .09; VMW.pumpArm.position.z += k * .09; if (k > .95 && !VMS.pumped) { VMS.pumped = 1; AU.click(); ejectShell('s'); } if (k < .1) VMS.pumped = 0; }
   // melee
   if (wk === 'axe') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.axePivot.rotation.set(.35 - k * 1.6, k * .3, .12 + k * .4); VMW.axePivot.position.set(.22 - k * .08, -.27 + k * .08, -.42 - k * .12); }
+  if (wk === 'spear') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.spearPivot.position.set(.2 - k * .1, -.25 + k * .06, -.3 - k * .45); VMW.spearTip.color.setHex(S.flags.t_spear ? 0xd8ccb0 : 0x5a5650); }
+  if (wk === 'bow') { const W = WEAP.bow, loaded = S.inv.mag.bow > 0 || P.rel > 0, pull = P.cd > 0 ? 0 : loaded ? .12 : 0, p = VMW.bowStr.attributes.position; p.setZ(1, .14 + pull); p.needsUpdate = true; VMW.arrow.visible = loaded && P.cd <= 0; VMW.arrow.position.z = pull; VMW.bowHand.position.z = pull; }
   if (wk === 'fist') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.fist.children[0].position.set(-k * .08, k * .05, -k * .28); }
   // actions: pickup / heal
   VMW.reach.visible = false; VMW.heal.visible = false;

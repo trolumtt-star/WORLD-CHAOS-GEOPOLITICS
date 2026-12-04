@@ -14,6 +14,8 @@ function hostAct2(a, o, pid) {
   if (a === 'tturn') { btoast((o.n || 'Biri') + ' HAİNMİŞ! Gözlerinin önünde dönüştü!', 6); return true; }
   if (a === 'sab') { sabotageHost(o.k); return true; }
   if (a === 'vote') { voteHost(pid || NET.pid, o.v); return true; }
+  if (a === 'dsleep') { dinoSleep(); return true; }
+  if (a === 'dhome') { const r = RP.get(pid); if (r) { r.zone = 'house'; } S.flags.home = (S.flags.home || 0) + 1; if (humansOut().length === 0) dinoEnd(); else btoast((r ? r.name : 'Biri') + ' portaldan geçti!', 3); return true; }
   if (a === 'order') { teamOrder(o.o, pid); return true; }
   if (a === 'exitcine') { if (!S.flags.exitCine && !CS.on) cineStart('exit'); return true; }
   if (a === 'dogtame') { if (DOG) { DOG.st = 'follow'; DOG.owner = o.pid || pid || NET.pid; S.flags.dogTame = 1; S.flags.dogOwner = DOG.owner; NET.dirty = true; } return true; }
@@ -309,6 +311,7 @@ function dynInteract(f, bd) {
   }
   if (DOG && DOG.zone === P.zone) { tryIt(DOGINT, DOG.x, DOG.z, 2.8);
   }
+  const dn = dinoInteract(f, bd); if (dn) return dn;
   return best ? { it: best, sc: bd } : null;
 }
 

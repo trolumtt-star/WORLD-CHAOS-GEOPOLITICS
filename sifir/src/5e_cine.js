@@ -465,6 +465,7 @@ const MEET = {
   butcher: { who: 'Kasap. Onu gören bir daha bir şey görmüyor.', dur: 11.5 },
 };
 function meetCheck(dt) {
+  if (isDino()) return;
   if (isClient() || CS.on || S.phase !== 'day' || !S.flags.exitCine) return;
   S.meetT = (S.meetT || 0) - dt; if (S.meetT > 0) return; S.meetT = 1;
   if (MONS.some(m => m.alive && (m.state === 'chase' || m.state === 'attack'))) return;

@@ -5,6 +5,7 @@ function noise(x, z, r, src, loud) {
   if (isClient()) { if (src === P && P.zone === 'out') csend({ t: 'n', x: r2(x), z: r2(z), r: Math.round(r), l: loud ? 1 : 0 }); return; }
   for (const m of MONS) {
     if (!m.alive || m.flee) continue;
+    if (m.dino) { const dd = Math.hypot(x - m.x, z - m.z), R2 = r * DINOS[m.sp].A.hear; if (dd < R2 && src !== m) dinoHear(m, x, z, r, src, loud || dd < R2 * .5); continue; }
     const d = Math.sqrt(dist2(x, z, m.x, m.z)), R_ = r * MDEF[m.type].hear * (nevOn('rain') ? .6 : 1);
     if (d > R_) continue;
     hearM(m, x, z, src, loud || d < R_ * .55);
@@ -90,7 +91,7 @@ function updateWeapon(dt) {
 
 /* ---------- aim lock (mostly for phones): manual = a button locks on, auto = locks and shoots by itself ---------- */
 const AIM = { t: null, auto: false, err: 9, mv: 0, cool: 0 };
-function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
+function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; if (t.dino) return dinoParts(t).chest; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
 function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
 function aimValid(t, cone, range) {
   if (!t || !t.alive || (t.isRemote && !t.zmb)) return null;
@@ -148,7 +149,7 @@ function fire(W) {
       if (d < bd && (dx * f[0] + dz * f[1]) / Math.max(.01, dl) > .5) { best = m; bd = d; }
     }
     if (best) { setTimeout(() => { if (best.alive) { hitMon(best, W.dmg, P.x, P.z, P); AU.chop(); } }, 120); return; }
-    if (P.w === 'axe') for (const t of TREES) if (!S.cut[t.id]) {
+    if (P.w === 'axe') for (const t of (isDino() ? JTREES : TREES)) if (!S.cut[t.id] && t.kind !== 'giant') {
       const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz);
       if (d < 2.4 && (dx * f[0] + dz * f[1]) / d > .4) { setTimeout(() => chopTree(t), 150); break; }
     }
@@ -272,7 +273,7 @@ function updateChase(dt) {
 }
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
-  if (!isClient()) { spawnDrop(m); questKill(m); }
+  if (!isClient() && !m.dino) { spawnDrop(m); questKill(m); }
   onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
@@ -290,7 +291,7 @@ function chopTree(t) {
   if (S.cut[t.id]) return;
   t.hp--; AU.chop(); noise(t.x, t.z, 14, P); S.inv.wood += 1;
   for (let i = 0; i < 8; i++) part(t.x, 1.2, t.z, rr(-2, 2), rr(1, 3), rr(-2, 2), rr(.5, 1), [.35, .25, .15], 4);
-  if (t.hp <= 0) { S.cut[t.id] = 1; if (t.col) t.col.dead = true; S.inv.wood += 2; AU.noise(1.2, .6, 0, 500, 60, 1, 'lowpass', .5, .05); noise(t.x, t.z, 22, P); toast('Ağaç devrildi · Odun: ' + S.inv.wood, 2); }
+  if (t.hp <= 0) { S.cut[t.id] = 1; if (t.col) t.col.dead = true; if (t.jungle) hideJTree(t); S.inv.wood += 2; AU.noise(1.2, .6, 0, 500, 60, 1, 'lowpass', .5, .05); noise(t.x, t.z, 22, P); toast('Ağaç devrildi · Odun: ' + S.inv.wood, 2); }
   else toast('+1 odun (' + S.inv.wood + ')', 1.2);
 }
 function selectWeapon(w) {
@@ -299,7 +300,7 @@ function selectWeapon(w) {
   if (!S.inv.w[w]) { toast(WEAP[w].name + ' yok', 1.2); return; }
   if (P.w !== w) { P.w = w; P.rel = 0; AU.click(); P.swing = 0; }
 }
-function cycleWeapon(d) { const L = ['fist', 'axe', 'pistol', 'shotgun', 'rifle'].filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
+function cycleWeapon(d) { const L = WLIST.filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
 function useMed() { if (P.down) { if (S.inv.med > 0) { if (!(P.selfRev > 0)) { P.selfRev = 5; toast('Yaranı sarıyorsun... 5 saniye kımıldama', 2); vmAction('heal', 5); } } else toast('İlk yardım çantan yok! Arkadaşını bekle.', 2); return; } if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
 function toggleFlash() { if (S.flags.r_nolight) { toast('Kural: fener yok', 1.5); return; } if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
@@ -408,7 +409,7 @@ const BT = [
   { n: 'Metal duvar', m: 'wallMetal', cost: { metal: 4 }, hp: 420, w: 2, d: .3, h: 2.4 },
   { n: 'Dikenli barikat', m: 'barricade', cost: { metal: 2, wood: 1 }, hp: 260, w: 2, d: .5, h: 1.2 },
   { n: 'Ateş kazanı (ışık)', m: 'lamp', cost: { wood: 2 }, hp: 80, w: .5, d: .5, h: .7 }];
-const costTxt = c => Object.entries(c).map(([k, v]) => v + ' ' + (k === 'wood' ? 'odun' : 'metal')).join(' + ');
+const costTxt = c => Object.entries(c).map(([k, v]) => v + ' ' + (RES_N[k] || k)).join(' + ');
 const afford = c => Object.entries(c).every(([k, v]) => S.inv[k] >= v);
 function toggleBuild() {
   if (BUILD.on) { BUILD.on = false; return; }
@@ -557,6 +558,7 @@ let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
   if (P.zmb || CS.on || performance.now() < (CS.grace || 0)) return;
+  if (isDino() && S.flags.armor) dmg *= S.flags.armor === 2 ? .55 : .75;
   if (P.hidden) unhide(true);
   if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
@@ -573,6 +575,7 @@ function monTargets(m) {
   return L;
 }
 function updateMon(m, dt) {
+  if (m.dino) { updateDino(m, dt); return; }
   const d = MDEF[m.type];
   if (!m.alive) { m.dead += dt; return; }
   m.stun -= dt; m.atkCd -= dt; m.voice -= dt; if (m.leapCd != null) m.leapCd -= dt;

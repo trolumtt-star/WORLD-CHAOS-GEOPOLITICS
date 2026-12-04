@@ -17,17 +17,17 @@ function hud(dt) {
   if (S.phase === 'menu' || S.phase === 'ending') return;
   $('dayl').textContent = S.phase === 'scramble' || S.phase === 'intro' ? 'SON DAKİKA' : `GÜN ${S.day} · ${fmtClock(S.clock)}`;
   const lm = P.zone === 'out' ? LANDMARKS.find(l => dist2(P.x, P.z, l.x, l.z) < l.r * l.r && (l.id !== 'metro' || S.flags.market)) : null;
-  $('loc').textContent = P.zone === 'bunker' ? 'Sığınak' : P.zone === 'market' ? 'Laboratuvar Pazarı' : P.zone === 'house' ? 'Ev' : lm ? lm.name : (S.phase === 'menu' ? '' : 'Harabe şehir');
+  $('loc').textContent = P.zone === 'bunker' ? 'Sığınak' : P.zone === 'market' ? 'Laboratuvar Pazarı' : P.zone === 'house' ? 'Ev' : isDino() && P.zone === 'out' ? (Math.hypot(P.x - CAMP.x, P.z - CAMP.z) < 30 ? 'Portal kampı' : Math.hypot(P.x - OLDCAMP.x, P.z - OLDCAMP.z) < 25 ? 'Ekip 0 kampı' : Math.hypot(P.x - REXNEST.x, P.z - REXNEST.z) < 45 ? 'Büyük yuva' : inWater(P.x, P.z) ? 'Nehir' : 'Kretase ormanı') : lm ? lm.name : (S.phase === 'menu' ? '' : 'Harabe şehir');
   $('hpB').style.width = clamp(P.hp, 0, 100) + '%'; $('stB').style.width = P.st + '%';
   const st = [];
   if (S.inv.mask) st.push(`<i class="${P.maskOn ? 'on' : ''}">Maske ${P.maskOn ? (P.filterT > 0 ? Math.ceil(P.filterT) + 's' : 'filtresiz') : 'kapalı'} · ${S.inv.filters} filtre</i>`);
   if (S.inv.flash) st.push(`<i class="${P.flOn ? 'on' : ''}">Fener %${Math.ceil(P.batt)}${S.inv.batt ? ' +' + S.inv.batt : ''}</i>`);
-  if (P.zone === 'out') st.push(`<i class="${P.rad > 50 ? 'bad' : P.radLvl > .3 ? 'warn' : ''}">Radyasyon ${Math.round(P.rad)}${P.radLvl > .3 ? ' ▲' : ''}</i>`);
+  if (P.zone === 'out' && !isDino()) st.push(`<i class="${P.rad > 50 ? 'bad' : P.radLvl > .3 ? 'warn' : ''}">Radyasyon ${Math.round(P.rad)}${P.radLvl > .3 ? ' ▲' : ''}</i>`);
   $('stat').innerHTML = st.join('');
   const W = WEAP[P.w];
   $('wname').textContent = BUILD.on ? 'İNŞA MODU' : W.name;
   $('ammo').textContent = BUILD.on ? '' : W.melee ? '' : `${S.inv.mag[P.w]} / ${S.inv.ammo[W.ammo]}`;
-  $('res').textContent = `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Metal ${S.inv.metal} · ${S.inv.cash}₺`;
+  $('res').textContent = isDino() ? `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Taş ${S.inv.metal} · Lif ${S.inv.cloth} · Deri ${S.inv.hide || 0} · Kemik ${S.inv.bone || 0} · Ok ${S.inv.ammo.a || 0}` : `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Metal ${S.inv.metal} · ${S.inv.cash}₺`;
   $('obj').textContent = objective();
   $('team').innerHTML = [...RP.values()].map(r => `<div class="${r.alive ? '' : 'dead'}"><span style="color:var(--haz)">${escH(r.name)}${r.talk ? ' ◉' : ''}</span><i><b style="width:${clamp(r.hp, 0, 100)}%"></b></i>${r.zone !== P.zone ? `<em>${r.zone === 'bunker' ? 'sığınakta' : r.zone === 'market' ? 'pazarda' : r.zone === 'house' ? 'evde' : 'dışarıda'}</em>` : ''}</div>`).join('') + ALLY.filter(Boolean).map(a => `<div class="${a.alive ? '' : 'dead'}"><span>${a.name}</span>${S.phase === 'scramble' ? `<em>${a.inside ? 'sığınakta' : a.alive ? 'evde' : ''}</em>` : a.alive ? `<i><b style="width:${a.hp / a.maxhp * 100}%"></b></i>${a.mode === 'hold' ? '<em>bekliyor</em>' : a.mode === 'loot' ? '<em>' + (a.lt ? 'arıyor' : 'topluyor') + '</em>' : ''}` : '<em>öldü</em>'}</div>`).join('');
   const nl = clamp(Math.max(P.noise, MIC.lvl * 140) / 40, 0, 1);
@@ -201,7 +201,7 @@ function update(dt) {
   if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
   butcherSounds(dt);
   S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
-  updateAllies(dt); updateMonsters(dt); if (!CS.on) { director(dt); bossCheck(); } meetCheck(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
+  updateAllies(dt); updateMonsters(dt); if (!CS.on) { if (isDino()) dinoDirector(dt); else { director(dt); bossCheck(); } } meetCheck(dt); dinoTick(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt); RTC.tick(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }

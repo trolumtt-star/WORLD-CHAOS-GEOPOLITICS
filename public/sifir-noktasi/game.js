@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -1319,6 +1320,8 @@ function buildGuns() {
   GUN3.pistol = mergeGeos([[BX(.03, .035, .18), MX(0, .02, -.06), dk], [BX(.028, .1, .04), MX(0, -.03, .01, .25), dk]]);
   GUN3.rifle = mergeGeos([[BX(.045, .07, .32), MX(0, 0, -.12), dk], [CY(.011, .4), MX(0, .015, -.45), dk], [BX(.05, .055, .2), MX(0, 0, -.32), wd], [BX(.035, .14, .05), MX(0, -.09, -.1, -.3), [.35, .16, .06]], [BX(.04, .08, .25), MX(0, -.02, .14), wd]]);
   GUN3.shotgun = mergeGeos([[BX(.05, .065, .22), MX(0, 0, -.08), dk], [CY(.012, .6), MX(0, .015, -.45), dk], [CY(.022, .18), MX(0, -.015, -.38), wd], [BX(.045, .09, .3), MX(0, -.03, .16), wd]]);
+  GUN3.spear = mergeGeos([[CY(.014, 1.6), MX(0, 0, -.3), wd], [BX(.03, .03, .14), MX(0, 0, -1.15), [.4, .38, .35]]]);
+  GUN3.bow = mergeGeos([[BX(.02, .9, .03), MX(0, 0, 0), wd]]);
   GUN3.axe = mergeGeos([[CY(.016, .7), MX(0, 0, -.2), wd], [BX(.02, .14, .1), MX(0, .04, -.55), [.6, .62, .64]]]);
 }
 
@@ -1386,6 +1389,22 @@ function buildViewmodel() {
   ax.add(at(new THREE.Mesh(bg, M.steel), .012, .48, 0, 0, Math.PI / 2, 0));
   ax.add(arm('R', 0, 0, 0, .1, -.22, .38, 1)); VMW.axePivot = ax;
   VMW.axe = axe;
+  // --- spear (stone or bone tip, thrust)
+  const spr = new THREE.Group(), sp = new THREE.Group(); sp.position.set(.2, -.25, -.3); sp.rotation.set(-.08, .05, .06); spr.add(sp);
+  sp.add(at(CYL(.012, .014, 1.6, M.wood, 8), 0, 0, -.35));
+  const tipM = new THREE.MeshStandardMaterial({ color: 0x5a5650, roughness: .8 }); VMW.spearTip = tipM;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(.028, .16, 5), tipM); tip.rotation.x = -Math.PI / 2; tip.position.set(0, 0, -1.22); sp.add(tip);
+  sp.add(at(CYL(.017, .017, .06, M.bandage, 8), 0, 0, -1.11));
+  sp.add(arm('R', 0, -.01, .15, .12, -.25, .45, 1)); sp.add(arm('L', -.05, -.01, -.25, -.3, -.3, .1, 1));
+  VMW.spear = spr; VMW.spearPivot = sp;
+  // --- bow (left hand holds it, right hand draws)
+  const bw = new THREE.Group(), bp = new THREE.Group(); bp.position.set(-.08, -.16, -.45); bp.rotation.set(0, 0, .25); bw.add(bp);
+  const limb = new THREE.Mesh(new THREE.TorusGeometry(.42, .012, 6, 24, Math.PI * .75), M.wood); limb.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * .125); limb.position.z = .3; bp.add(limb);
+  const strM = new THREE.LineBasicMaterial({ color: 0xd8d0c0 }), strG = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, .39, .14), new THREE.Vector3(0, 0, .14), new THREE.Vector3(0, -.39, .14)]);
+  const str = new THREE.Line(strG, strM); bp.add(str); VMW.bowStr = strG;
+  const arrow = new THREE.Group(); arrow.add(at(CYL(.005, .005, .7, M.wood, 5), 0, 0, -.2)); const ah = new THREE.Mesh(new THREE.ConeGeometry(.012, .05, 4), tipM); ah.rotation.x = -Math.PI / 2; ah.position.z = -.57; arrow.add(ah); bp.add(arrow); VMW.arrow = arrow;
+  bp.add(arm('L', 0, 0, -.02, -.25, -.3, .3, 1)); const rh = arm('R', .02, 0, .16, .3, -.32, .4, .9); bp.add(rh); VMW.bowHand = rh;
+  VMW.bow = bw;
   // --- pistol
   const pis = new THREE.Group(), pg = new THREE.Group(); pg.position.set(.15, -.16, -.44); pis.add(pg);
   pg.add(at(RB(.032, .034, .19, .005, M.metal), 0, .03, -.05));
@@ -1438,7 +1457,7 @@ function buildViewmodel() {
   // muzzle flash sprite
   const mf = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.25, 'rgba(255,190,80,.9)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 6; i++) { g.save(); g.translate(32, 32); g.rotate(i / 6 * TAU); g.fillStyle = 'rgba(255,220,150,.8)'; g.fillRect(0, -2, 32, 4); g.restore(); } });
   vmMuzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: mf, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); vmMuzzle.scale.setScalar(.18); vmMuzzle.visible = false; vmScene.add(vmMuzzle);
-  for (const k of ['fist', 'axe', 'pistol', 'shotgun', 'rifle', 'flash', 'heal', 'reach']) { VMW[k].visible = false; vmRoot.add(VMW[k]); }
+  for (const k of ['fist', 'axe', 'spear', 'bow', 'pistol', 'shotgun', 'rifle', 'flash', 'heal', 'reach']) { VMW[k].visible = false; vmRoot.add(VMW[k]); }
 }
 const VMS = { act: null, actT: 0, actD: 1, switchT: 0, last: 'fist' };
 function vmAction(kind, dur) { VMS.act = kind; VMS.actT = 0; VMS.actD = dur; }
@@ -1450,7 +1469,7 @@ function updateViewmodel(dt, show) {
   if (wk !== VMS.last) { VMS.switchT = .35; VMS.last = wk; }
   VMS.switchT = Math.max(0, VMS.switchT - dt);
   if (VMS.act) { VMS.actT += dt; if (VMS.actT >= VMS.actD) VMS.act = null; }
-  for (const k of ['fist', 'axe', 'pistol', 'shotgun', 'rifle']) VMW[k].visible = k === wk;
+  for (const k of WLIST) VMW[k].visible = k === wk;
   const sp = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0) / 3);
   let x = Math.sin(P.bob) * .012 * sp, y = -Math.abs(Math.cos(P.bob)) * .012 * sp + Math.sin(T * 1.6) * .002, z = P.recoil * .06;
   let rx = P.recoil * .12, ry = 0, rz = 0;
@@ -1474,6 +1493,8 @@ function updateViewmodel(dt, show) {
   if (wk === 'shotgun') { const k = P.cd > 0 && P.cd < .6 ? Math.sin(clamp((.6 - P.cd) / .45, 0, 1) * Math.PI) : 0; VMW.pump.position.z = -.33 + k * .09; VMW.pumpArm.position.z += k * .09; if (k > .95 && !VMS.pumped) { VMS.pumped = 1; AU.click(); ejectShell('s'); } if (k < .1) VMS.pumped = 0; }
   // melee
   if (wk === 'axe') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.axePivot.rotation.set(.35 - k * 1.6, k * .3, .12 + k * .4); VMW.axePivot.position.set(.22 - k * .08, -.27 + k * .08, -.42 - k * .12); }
+  if (wk === 'spear') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.spearPivot.position.set(.2 - k * .1, -.25 + k * .06, -.3 - k * .45); VMW.spearTip.color.setHex(S.flags.t_spear ? 0xd8ccb0 : 0x5a5650); }
+  if (wk === 'bow') { const W = WEAP.bow, loaded = S.inv.mag.bow > 0 || P.rel > 0, pull = P.cd > 0 ? 0 : loaded ? .12 : 0, p = VMW.bowStr.attributes.position; p.setZ(1, .14 + pull); p.needsUpdate = true; VMW.arrow.visible = loaded && P.cd <= 0; VMW.arrow.position.z = pull; VMW.bowHand.position.z = pull; }
   if (wk === 'fist') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.fist.children[0].position.set(-k * .08, k * .05, -k * .28); }
   // actions: pickup / heal
   VMW.reach.visible = false; VMW.heal.visible = false;
@@ -1645,7 +1666,7 @@ function resetPlayer() {
 function newState() {
   return {
     phase: 'menu', ui: null, day: 1, clock: 7, morale: 70, kills: 0,
-    inv: { w: { fist: 1, axe: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0 }, ammo: { p: 0, s: 0, r: 0 }, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
+    inv: { w: { fist: 1, axe: 0, spear: 0, bow: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0, bow: 0 }, ammo: { p: 0, s: 0, r: 0, a: 0 }, hide: 0, bone: 0, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
     team: [], structs: [], looted: {}, cut: {}, scrap: {}, flags: {}, heard: {}, cars: null, taken: {}
   };
 }
@@ -1654,10 +1675,13 @@ function newState() {
 const WEAP = {
   fist: { name: 'Yumruk', melee: 1, dmg: 14, range: 1.9, rate: .45, noise: 3 },
   axe: { name: 'Balta', melee: 1, dmg: 48, range: 2.4, rate: .7, noise: 5 },
+  spear: { name: 'Taş mızrak', melee: 1, dmg: 55, range: 3.4, rate: .85, noise: 4 },
+  bow: { name: 'Yay', dmg: 50, range: 70, rate: 1.05, mag: 1, ammo: 'a', noise: 4, spread: .006, rel: .55, kick: .01 },
   pistol: { name: 'Tabanca', dmg: 34, range: 70, rate: .2, mag: 12, ammo: 'p', noise: 32, spread: .012, rel: 1.3, kick: .025 },
   shotgun: { name: 'Av Tüfeği', dmg: 15, pellets: 8, range: 28, rate: .85, mag: 6, ammo: 's', noise: 44, spread: .065, rel: 2.2, kick: .07 },
   rifle: { name: 'Piyade Tüfeği', dmg: 30, range: 90, rate: .1, auto: 1, mag: 30, ammo: 'r', noise: 46, spread: .018, rel: 2, kick: .018 }
 };
+const WLIST = ['fist', 'axe', 'spear', 'bow', 'pistol', 'shotgun', 'rifle'];
 const MDEF = {
   stalker: { hp: 160, walk: 1.1, run: 5.0, dmg: 22, reach: 1.9, hear: 1, sc: 1 },
   crawler: { hp: 75, walk: 1.5, run: 6.4, dmg: 14, reach: 1.5, hear: 1.2, sc: 1 },
@@ -1722,6 +1746,11 @@ const NOTES = {
   3: { t: 'Laboratuvar dosyası: TEMİZLİK PROTOKOLÜ', b: 'Bomba bir saldırı değildi. Salgını gömmek için atılan bir "temizlik" operasyonuydu. Tahliye edilen sağ kalanlar güvenli bölgeye değil, aşı denemeleri için kuzey laboratuvarına götürülecek. Pilotlara gerçeği söylemeyin.' }
 };
 const ENDINGS = {
+  d_eaten: { t: 'AV', d: 1, x: 'Kretase seni yuttu. 68 milyon yıl sonra bir jeolog, garip bir fosil bulacak.' },
+  d_starve: { t: 'KITLIK', d: 1, x: 'Ormanda her şey yenebilirdi. Sen de.' },
+  d_stay: { t: 'GEÇMİŞTE KALANLAR', d: 1, x: 'Portal kapandı. Dr. Elif bir daha açmayı denedi, tekrar tekrar. Sinyal hiç gelmedi.' },
+  d_home: { t: 'EVE DÖNÜŞ', x: 'Portaldan düştüğünüzde laboratuvarın beyaz ışığı gözlerinizi yaktı. Elif ağlıyordu. Kaan sizi saydı: herkes buradaydı. 68 milyon yıl ötede, bir T-rex boş kampı kokluyor.' },
+  d_alone: { t: 'TEK DÖNEN', x: 'Laboratuvarın soğuk zemininde tek başına uyandın. Kaan arkandaki portala baktı, sonra sana. Kimse bir şey sormadı.' },
   kul: { t: 'KÜL', d: 1, x: 'Sığınağa yetişemedin. Gökyüzü beyaza döndü, sonra hiçbir şey kalmadı.' },
   aclik: { t: 'AÇLIK', d: 1, x: 'Konserveler bitti, su bitti. Sığınağın kapısı bir daha hiç açılmadı.' },
   olum: { t: 'SESSİZLİK', d: 1, x: 'Karanlıkta bir nefes. Sonra çığlık. Onlar seni duydu.' },
@@ -1943,6 +1972,9 @@ function startNewGame() {
   if (!isMP()) { P.x = SEATS[0][0]; P.z = SEATS[0][1]; } P.yaw = Math.PI / 2 + .15;
   $('fade').style.opacity = 0;
   HAKAN.on = false; if (CURTAINS) setCurtains(0);
+  setModeNames(isDino());
+  if (isDino()) { if (!isClient()) dinoNewGame(); return; }
+  zombieWeapons();
   if (!isClient()) cineStart('intro');
 }
 function mkAlly(i, sold, x, z) {
@@ -2042,6 +2074,7 @@ function startDay(first) {
 }
 function objective() {
   if (!S) return '';
+  if (isDino()) { if (PORTAL.on) return 'PORTAL AÇIK! KAMPA KOŞ, PORTALA GİR!'; const o = []; if (!S.inv.w.axe) o.push('Taş balta yap (Üretim: odun + taş + lif)'); else if (!S.inv.w.spear && !S.inv.w.bow) o.push('Mızrak ya da yay yap'); if (S.clock >= 18) o.push('Kampa dön: ateşi yak, çadırda uyu'); if (S.inv.food < 3) o.push('Yiyecek bul: meyve, yumurta, av'); if (S.inv.water < 3) o.push('Nehirden su al, kaynat'); return (o[0] || 'Hayatta kal. Portala ' + (100 - S.day) + ' gün') + ''; }
   if (S.phase === 'scramble') return P.zone === 'house' ? 'Yemek, su ve malzeme topla. Koridor sonundaki sığınağa in!' : 'Ekibini bekle... ya da kapıyı kapat.';
   if (S.phase === 'siege') return 'Sürüye karşı dayan: ' + Math.ceil(S.siege.t) + ' sn';
   if (S.phase !== 'day') return '';
@@ -2207,13 +2240,14 @@ function finalChoice(v) {
   else ending(STRUCTS.length >= 8 && aliveAllies().length ? 'sehir' : 'isik');
 }
 function ending(k) {
+  if (isDino()) k = ({ olum: 'd_eaten', aclik: 'd_starve', terk: 'd_stay' })[k] || k;
   const e = ENDINGS[k]; if (S.phase !== 'ending') { try { recordRun(k); } catch (er) { } if (k === 'tahliye' || k === 'yalniz') unlock('tahliye'); if (e.d && S.flags.hc) hardcoreWipe(); }
   S.phase = 'ending'; if (!isClient()) hev('end', { end: k }); FOUND[k] = 1; try { localStorage.setItem('sn_end', JSON.stringify(FOUND)); } catch (er) { }
   stopEngine(); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
   const nf = Object.keys(FOUND).length;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (er) { }
   panel(`<div class="end ${e.d ? 'death' : ''}"><p class="kick">${e.d ? 'ÖLDÜN' : 'SON'}</p><h1>${e.t}</h1><p class="lead">${e.x}</p>
-  ${e.d && S.flags.hc ? '<p class="creepy">HARDCORE: kayıt silindi. Her şey en baştan.</p>' : ''}<p class="dim">Gün ${S.day} · Öldürülen mutant: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
+  ${e.d && S.flags.hc ? '<p class="creepy">HARDCORE: kayıt silindi. Her şey en baştan.</p>' : ''}<p class="dim">Gün ${S.day} · ${isDino() ? "Avlanan dinozor" : "Öldürülen mutant"}: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
   <div class="row">${isMP() ? (NET.host ? (e.d ? '<button data-a="load">Son günden devam (herkes)</button>' : '') + '<button data-a="lobby">Lobiye dön</button>' : '<button data-a="lobby">Lobiye dön</button>') : (k === 'kul' ? '<button data-a="new">Tekrar dene</button>' : e.d ? '<button data-a="load">Son günden devam</button>' : '') + `<button class="${e.d ? 'ghost' : ''}" data-a="new">Yeni oyun</button>`}<button class="ghost" data-a="menu">Ana menü</button></div></div>`, 'endp');
 }
 
@@ -2286,6 +2320,7 @@ function buy(i) {
   openShop(shopWho);
 }
 const ACT = {
+  dsleep: () => dinoSleep(), ddex: () => dexPanel(),
   order: v => teamOrder(v),
   close: closePanel, sleep: v => sleep(v), wake, siege: startSiege, end: v => finalChoice(v), buy: v => buy(+v),
   new: () => { closePanel(); startNewGame(); }, menu: () => { closePanel(); if (isMP() || NET.code) mpLeave(); toMenu(); },
@@ -2304,7 +2339,7 @@ function invPanel() {
   const i = S.inv, W = (k, extra) => { const w = WEAP[k], own = i.w[k]; return `<div class="ic ${own ? '' : 'off'} ${P.w === k ? 'sel' : ''}"><b>${w.name}</b><span>${own ? (w.melee ? (k === 'axe' ? 'Ağaç keser' : 'Her zaman') : `${i.mag[k]} / ${i.ammo[w.ammo]} mermi`) : 'Yok'}</span>${own && P.w !== k ? `<button data-a="equip" data-v="${k}">Kuşan</button>` : own ? '<em>Elinde</em>' : ''}</div>`; };
   const C = (name, n, sub, act, lab) => `<div class="ic ${n ? '' : 'off'}"><b>${name}</b><span>${typeof n === 'number' ? '×' + n : n}${sub ? ' · ' + sub : ''}</span>${act && n ? `<button data-a="iuse" data-v="${act}">${lab}</button>` : ''}</div>`;
   panel(`<h2>Envanter <small class="dim">· ${i.cash}₺</small></h2>
-  <h3>Silahlar</h3><div class="igrid">${['fist', 'axe', 'pistol', 'shotgun', 'rifle'].map(k => W(k)).join('')}</div>
+  <h3>Silahlar</h3><div class="igrid">${WLIST.filter(k => k !== 'spear' && k !== 'bow' || isDino()).map(k => W(k)).join('')}</div>
   <h3>Hayatta kalma <small class="dim">(yiyecek ve su ekibin ortak deposu)</small></h3><div class="igrid">
   ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
@@ -2327,7 +2362,12 @@ function invUse(k) {
   invPanel();
 }
 /* ---------- crafting ---------- */
-const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺' };
+const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺', hide: 'deri', bone: 'kemik' };
+// the same resources go by other names in the Cretaceous: metal is stone, cloth is plant fibre
+function setModeNames(dino) {
+  Object.assign(RES_N, dino ? { metal: 'taş', cloth: 'lif', chem: 'reçine' } : { metal: 'metal', cloth: 'kumaş', chem: 'kimyasal' });
+  BT[0].n = dino ? 'Kütük duvar' : 'Ahşap duvar'; BT[1].n = dino ? 'Taş duvar' : 'Metal duvar'; BT[2].n = dino ? 'Kazıklı barikat' : 'Dikenli barikat'; BT[3].n = dino ? 'Meşale direği (ışık)' : 'Ateş kazanı (ışık)';
+}
 const CRAFT = [
   { g: 'Yiyecek ve su', ic: 'campfire', l: [
     { id: 'cook', n: 'Et pişir', ic: 'meat', c: { meat: 2, wood: 1 }, d: '+2 yiyecek', f: i => i.food += 2 },
@@ -2359,20 +2399,21 @@ const CRAFT = [
     { id: 'carmor', n: 'Zırh kaplama', ic: 'shield', c: { metal: 15, chem: 2 }, d: 'Yakındaki araç: hasar yarıya iner', f: () => carUpgrade(1), ok: () => { const c = nearestCar(); return c && !(c.up & 1); } },
     { id: 'cram', n: 'Ezici tampon', ic: 'barrier-block', c: { metal: 12, wood: 4 }, d: 'Yakındaki araç: zombileri biçer, yavaşlamaz', f: () => carUpgrade(2), ok: () => { const c = nearestCar(); return c && !(c.up & 2); } },
     { id: 'cgun', n: 'Tavan makinelisi', ic: 'target', c: { metal: 18, chem: 4, cash: 200 }, d: 'Sürerken ateş et (tüfek mermisi)', f: () => carUpgrade(4), ok: () => { const c = nearestCar(); return c && !(c.up & 4); } }] }];
+const craftList = () => isDino() ? DCRAFT : CRAFT;
 const crafty = (k, v) => k === 'cash' ? S.inv.cash >= v : (S.inv[k] || 0) >= v;
 const ccost = r => S.flags && S.flags.up_shop ? Object.fromEntries(Object.entries(r.c).map(([k, v]) => [k, k === 'cash' ? v : Math.max(1, Math.ceil(v * .75))])) : r.c;
 function craftPanel() {
   if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
   const i = S.inv;
-  const res = ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt'].map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
-  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + CRAFT.map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
+  const res = (isDino() ? ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'dirty'] : ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt']).map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
+  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + craftList().map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
     const can = Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) && (!r.ok || r.ok(i));
     const cost = Object.entries(ccost(r)).map(([k, v]) => `<em class="${crafty(k, v) ? '' : 'no'}">${v} ${RES_N[k]}</em>`).join(' ');
     return `<div class="ic cr ${can ? '' : 'off'}"><b>${ic(r.ic)}${r.n}</b><span>${r.d}</span><span class="cost">${cost}</span><button data-a="craft" data-v="${r.id}" ${can ? '' : 'disabled'}>Üret</button></div>`;
   }).join('') + '</div>').join('') + `<div class="row"><button data-a="close">Kapat (K)</button></div>`, 'invp craftp');
 }
 function craftDo(id) {
-  let r = null; for (const g of CRAFT) for (const x of g.l) if (x.id === id) r = x;
+  let r = null; for (const g of craftList()) for (const x of g.l) if (x.id === id) r = x;
   if (!r) return; const i = S.inv;
   if (!Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) || (r.ok && !r.ok(i))) { toast('Malzeme yetersiz', 1.5); return; }
   for (const [k, v] of Object.entries(ccost(r))) i[k] -= v;
@@ -2454,6 +2495,7 @@ function helpHtml() {
 function drawMap() {
   const c = $('map'), W = c.width = Math.min(innerWidth, innerHeight * 1.2) * devicePixelRatio, H = c.height = W * .9, g = c.getContext('2d');
   c.style.width = W / devicePixelRatio + 'px'; c.style.height = H / devicePixelRatio + 'px';
+  if (isDino()) { dinoMapDraw(g, W, H); return; }
   const x0 = WX0, x1 = WX1, z0 = WX0, z1 = WX1, sx = W / (x1 - x0), sz = H / (z1 - z0);
   const X = x => (x - x0) * sx, Z = z => (z - z0) * sz;
   g.fillStyle = '#2b2925'; g.fillRect(0, 0, W, H);
@@ -2491,6 +2533,7 @@ function noise(x, z, r, src, loud) {
   if (isClient()) { if (src === P && P.zone === 'out') csend({ t: 'n', x: r2(x), z: r2(z), r: Math.round(r), l: loud ? 1 : 0 }); return; }
   for (const m of MONS) {
     if (!m.alive || m.flee) continue;
+    if (m.dino) { const dd = Math.hypot(x - m.x, z - m.z), R2 = r * DINOS[m.sp].A.hear; if (dd < R2 && src !== m) dinoHear(m, x, z, r, src, loud || dd < R2 * .5); continue; }
     const d = Math.sqrt(dist2(x, z, m.x, m.z)), R_ = r * MDEF[m.type].hear * (nevOn('rain') ? .6 : 1);
     if (d > R_) continue;
     hearM(m, x, z, src, loud || d < R_ * .55);
@@ -2576,7 +2619,7 @@ function updateWeapon(dt) {
 
 /* ---------- aim lock (mostly for phones): manual = a button locks on, auto = locks and shoots by itself ---------- */
 const AIM = { t: null, auto: false, err: 9, mv: 0, cool: 0 };
-function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
+function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; if (t.dino) return dinoParts(t).chest; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
 function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
 function aimValid(t, cone, range) {
   if (!t || !t.alive || (t.isRemote && !t.zmb)) return null;
@@ -2634,7 +2677,7 @@ function fire(W) {
       if (d < bd && (dx * f[0] + dz * f[1]) / Math.max(.01, dl) > .5) { best = m; bd = d; }
     }
     if (best) { setTimeout(() => { if (best.alive) { hitMon(best, W.dmg, P.x, P.z, P); AU.chop(); } }, 120); return; }
-    if (P.w === 'axe') for (const t of TREES) if (!S.cut[t.id]) {
+    if (P.w === 'axe') for (const t of (isDino() ? JTREES : TREES)) if (!S.cut[t.id] && t.kind !== 'giant') {
       const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz);
       if (d < 2.4 && (dx * f[0] + dz * f[1]) / d > .4) { setTimeout(() => chopTree(t), 150); break; }
     }
@@ -2758,7 +2801,7 @@ function updateChase(dt) {
 }
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
-  if (!isClient()) { spawnDrop(m); questKill(m); }
+  if (!isClient() && !m.dino) { spawnDrop(m); questKill(m); }
   onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
@@ -2776,7 +2819,7 @@ function chopTree(t) {
   if (S.cut[t.id]) return;
   t.hp--; AU.chop(); noise(t.x, t.z, 14, P); S.inv.wood += 1;
   for (let i = 0; i < 8; i++) part(t.x, 1.2, t.z, rr(-2, 2), rr(1, 3), rr(-2, 2), rr(.5, 1), [.35, .25, .15], 4);
-  if (t.hp <= 0) { S.cut[t.id] = 1; if (t.col) t.col.dead = true; S.inv.wood += 2; AU.noise(1.2, .6, 0, 500, 60, 1, 'lowpass', .5, .05); noise(t.x, t.z, 22, P); toast('Ağaç devrildi · Odun: ' + S.inv.wood, 2); }
+  if (t.hp <= 0) { S.cut[t.id] = 1; if (t.col) t.col.dead = true; if (t.jungle) hideJTree(t); S.inv.wood += 2; AU.noise(1.2, .6, 0, 500, 60, 1, 'lowpass', .5, .05); noise(t.x, t.z, 22, P); toast('Ağaç devrildi · Odun: ' + S.inv.wood, 2); }
   else toast('+1 odun (' + S.inv.wood + ')', 1.2);
 }
 function selectWeapon(w) {
@@ -2785,7 +2828,7 @@ function selectWeapon(w) {
   if (!S.inv.w[w]) { toast(WEAP[w].name + ' yok', 1.2); return; }
   if (P.w !== w) { P.w = w; P.rel = 0; AU.click(); P.swing = 0; }
 }
-function cycleWeapon(d) { const L = ['fist', 'axe', 'pistol', 'shotgun', 'rifle'].filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
+function cycleWeapon(d) { const L = WLIST.filter(w => S.inv.w[w]); let i = L.indexOf(P.w); i = (i + d + L.length) % L.length; selectWeapon(L[i]); }
 function useMed() { if (P.down) { if (S.inv.med > 0) { if (!(P.selfRev > 0)) { P.selfRev = 5; toast('Yaranı sarıyorsun... 5 saniye kımıldama', 2); vmAction('heal', 5); } } else toast('İlk yardım çantan yok! Arkadaşını bekle.', 2); return; } if (S.inv.med > 0 && P.hp < 100) { S.inv.med--; P.hp = Math.min(100, P.hp + 50); AU.pickup(); vmAction('heal', 1.1); toast('İlk yardım: +50 can', 2); } else toast(S.inv.med ? 'Canın dolu' : 'İlk yardım çantan yok', 1.5); }
 function toggleMask() { if (!S.inv.mask) { toast('Gaz maskesi yok', 1.5); return; } P.maskOn = !P.maskOn; AU.noise(.3, .2, 0, 800, 300, 1, 'lowpass', .1); toast(P.maskOn ? 'Maske takıldı' : 'Maske çıkarıldı', 1.2); }
 function toggleFlash() { if (S.flags.r_nolight) { toast('Kural: fener yok', 1.5); return; } if (!S.inv.flash) { toast('El fenerin yok', 1.5); return; } if (P.batt <= 0 && S.inv.batt > 0) { S.inv.batt--; P.batt = 100; } P.flOn = !P.flOn && P.batt > 0; AU.click(); }
@@ -2894,7 +2937,7 @@ const BT = [
   { n: 'Metal duvar', m: 'wallMetal', cost: { metal: 4 }, hp: 420, w: 2, d: .3, h: 2.4 },
   { n: 'Dikenli barikat', m: 'barricade', cost: { metal: 2, wood: 1 }, hp: 260, w: 2, d: .5, h: 1.2 },
   { n: 'Ateş kazanı (ışık)', m: 'lamp', cost: { wood: 2 }, hp: 80, w: .5, d: .5, h: .7 }];
-const costTxt = c => Object.entries(c).map(([k, v]) => v + ' ' + (k === 'wood' ? 'odun' : 'metal')).join(' + ');
+const costTxt = c => Object.entries(c).map(([k, v]) => v + ' ' + (RES_N[k] || k)).join(' + ');
 const afford = c => Object.entries(c).every(([k, v]) => S.inv[k] >= v);
 function toggleBuild() {
   if (BUILD.on) { BUILD.on = false; return; }
@@ -3043,6 +3086,7 @@ let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
   if (P.zmb || CS.on || performance.now() < (CS.grace || 0)) return;
+  if (isDino() && S.flags.armor) dmg *= S.flags.armor === 2 ? .55 : .75;
   if (P.hidden) unhide(true);
   if (m && m.x != null) { const dx = P.x - m.x, dz = P.z - m.z, l = Math.hypot(dx, dz) || 1; P.lastImp = [dx / l * 4, 1, dz / l * 4]; }
   if (P.car) { const c = P.car; c.hp -= dmg * (c.type === 'armored' ? .15 : .6); AU.bang(.7); shake(.5); return; }
@@ -3059,6 +3103,7 @@ function monTargets(m) {
   return L;
 }
 function updateMon(m, dt) {
+  if (m.dino) { updateDino(m, dt); return; }
   const d = MDEF[m.type];
   if (!m.alive) { m.dead += dt; return; }
   m.stun -= dt; m.atkCd -= dt; m.voice -= dt; if (m.leapCd != null) m.leapCd -= dt;
@@ -3274,6 +3319,8 @@ function hostAct2(a, o, pid) {
   if (a === 'tturn') { btoast((o.n || 'Biri') + ' HAİNMİŞ! Gözlerinin önünde dönüştü!', 6); return true; }
   if (a === 'sab') { sabotageHost(o.k); return true; }
   if (a === 'vote') { voteHost(pid || NET.pid, o.v); return true; }
+  if (a === 'dsleep') { dinoSleep(); return true; }
+  if (a === 'dhome') { const r = RP.get(pid); if (r) { r.zone = 'house'; } S.flags.home = (S.flags.home || 0) + 1; if (humansOut().length === 0) dinoEnd(); else btoast((r ? r.name : 'Biri') + ' portaldan geçti!', 3); return true; }
   if (a === 'order') { teamOrder(o.o, pid); return true; }
   if (a === 'exitcine') { if (!S.flags.exitCine && !CS.on) cineStart('exit'); return true; }
   if (a === 'dogtame') { if (DOG) { DOG.st = 'follow'; DOG.owner = o.pid || pid || NET.pid; S.flags.dogTame = 1; S.flags.dogOwner = DOG.owner; NET.dirty = true; } return true; }
@@ -3569,6 +3616,7 @@ function dynInteract(f, bd) {
   }
   if (DOG && DOG.zone === P.zone) { tryIt(DOGINT, DOG.x, DOG.z, 2.8);
   }
+  const dn = dinoInteract(f, bd); if (dn) return dn;
   return best ? { it: best, sc: bd } : null;
 }
 
@@ -3622,6 +3670,7 @@ const DK = (a, b, c) => [a, b, c][DIFF()];
 function newGamePanel(lobby) {
   const g = SET.ng, tg = (k, n, d) => `<div class="setrow"><span>${n}<small>${d}</small></span><button data-a="ngopt" data-v="${k}">${g[k] ? 'Açık' : 'Kapalı'}</button></div>`;
   panel(`<h2>${lobby ? 'Oyun kuralları' : 'Yeni oyun'}</h2>
+  <div class="setrow"><span>Evren<small>${g.world === 'dino' ? 'Zaman makinesi bozuldu: 68 milyon yıl önce, dinozorlarla dolu bir ormanda 100 gün.' : 'Nükleer kıyamet, kör zombiler, 100 gün.'}</small></span><button data-a="ngopt" data-v="world">${g.world === 'dino' ? 'Dinozor Çağı' : 'Zombi Kıyameti'}</button></div>
   <div class="setrow"><span>Zorluk<small>${['Daha az ve zayıf zombi, kısa geceler.', 'Dengeli.', 'Zombiler %50 daha çok ve güçlü, geceler uzun. Önerilmez.'][g.diff]}</small></span><button data-a="ngopt" data-v="diff">${DIFF_N[g.diff]}</button></div>
   ${tg('hc', 'Hardcore', 'Ölürsen kayıt silinir, en baştan başlarsın. Ekipte ölen herkes zombi olarak kalır.')}
   ${tg('traitor', 'Gizli hain', 'Biri gizlice enfekte. Sabotaj yapar, sonra dönüşür. Tek kişilikte bir ekip arkadaşın enfekte olur.')}
@@ -3629,9 +3678,9 @@ function newGamePanel(lobby) {
   ${tg('melee', 'Sadece yakın dövüş', 'Ateşli silah kullanılamaz.')}${tg('nolight', 'Fener yok', 'El feneri ve gece görüş çalışmaz.')}${tg('halffood', 'Kıtlık', 'Her gece 1,5 kat yemek ve su gerekir.')}
   <div class="row">${lobby ? '<button data-a="rulesok">Kaydet</button>' : '<button data-a="ngstart">Başla</button><button class="ghost" data-a="close">Geri</button>'}</div>`, 'invp');
 }
-function ngOpt(k) { const g = SET.ng; if (k === 'diff') g.diff = (g.diff + 1) % 3; else g[k] = g[k] ? 0 : 1; saveSet(); newGamePanel($('panel').dataset.lobby === '1'); }
+function ngOpt(k) { const g = SET.ng; if (k === 'world') g.world = g.world === 'dino' ? 'zombie' : 'dino'; else if (k === 'diff') g.diff = (g.diff + 1) % 3; else g[k] = g[k] ? 0 : 1; saveSet(); newGamePanel($('panel').dataset.lobby === '1'); }
 function applyGameOpts() {
-  const g = SET.ng; Object.assign(S.flags, { diff: g.diff, hc: g.hc, traitor: g.traitor, r_melee: g.melee, r_nolight: g.nolight, r_half: g.halffood });
+  const g = SET.ng; Object.assign(S.flags, { dino: !isClient() && g.world === 'dino' ? 1 : 0, diff: g.diff, hc: g.hc, traitor: g.traitor, r_melee: g.melee, r_nolight: g.nolight, r_half: g.halffood });
   if (g.traitor && !isMP()) { S.flags.aiTr = Math.floor(Math.random() * Math.max(1, ALLY.length)); S.flags.aiTurn = 9 + Math.floor(Math.random() * 6); }
   if (g.traitor && isMP() && NET.host) setTimeout(pickTraitor, 4000);
 }
@@ -4499,6 +4548,7 @@ const MEET = {
   butcher: { who: 'Kasap. Onu gören bir daha bir şey görmüyor.', dur: 11.5 },
 };
 function meetCheck(dt) {
+  if (isDino()) return;
   if (isClient() || CS.on || S.phase !== 'day' || !S.flags.exitCine) return;
   S.meetT = (S.meetT || 0) - dt; if (S.meetT > 0) return; S.meetT = 1;
   if (MONS.some(m => m.alive && (m.state === 'chase' || m.state === 'attack'))) return;
@@ -4693,17 +4743,17 @@ function hud(dt) {
   if (S.phase === 'menu' || S.phase === 'ending') return;
   $('dayl').textContent = S.phase === 'scramble' || S.phase === 'intro' ? 'SON DAKİKA' : `GÜN ${S.day} · ${fmtClock(S.clock)}`;
   const lm = P.zone === 'out' ? LANDMARKS.find(l => dist2(P.x, P.z, l.x, l.z) < l.r * l.r && (l.id !== 'metro' || S.flags.market)) : null;
-  $('loc').textContent = P.zone === 'bunker' ? 'Sığınak' : P.zone === 'market' ? 'Laboratuvar Pazarı' : P.zone === 'house' ? 'Ev' : lm ? lm.name : (S.phase === 'menu' ? '' : 'Harabe şehir');
+  $('loc').textContent = P.zone === 'bunker' ? 'Sığınak' : P.zone === 'market' ? 'Laboratuvar Pazarı' : P.zone === 'house' ? 'Ev' : isDino() && P.zone === 'out' ? (Math.hypot(P.x - CAMP.x, P.z - CAMP.z) < 30 ? 'Portal kampı' : Math.hypot(P.x - OLDCAMP.x, P.z - OLDCAMP.z) < 25 ? 'Ekip 0 kampı' : Math.hypot(P.x - REXNEST.x, P.z - REXNEST.z) < 45 ? 'Büyük yuva' : inWater(P.x, P.z) ? 'Nehir' : 'Kretase ormanı') : lm ? lm.name : (S.phase === 'menu' ? '' : 'Harabe şehir');
   $('hpB').style.width = clamp(P.hp, 0, 100) + '%'; $('stB').style.width = P.st + '%';
   const st = [];
   if (S.inv.mask) st.push(`<i class="${P.maskOn ? 'on' : ''}">Maske ${P.maskOn ? (P.filterT > 0 ? Math.ceil(P.filterT) + 's' : 'filtresiz') : 'kapalı'} · ${S.inv.filters} filtre</i>`);
   if (S.inv.flash) st.push(`<i class="${P.flOn ? 'on' : ''}">Fener %${Math.ceil(P.batt)}${S.inv.batt ? ' +' + S.inv.batt : ''}</i>`);
-  if (P.zone === 'out') st.push(`<i class="${P.rad > 50 ? 'bad' : P.radLvl > .3 ? 'warn' : ''}">Radyasyon ${Math.round(P.rad)}${P.radLvl > .3 ? ' ▲' : ''}</i>`);
+  if (P.zone === 'out' && !isDino()) st.push(`<i class="${P.rad > 50 ? 'bad' : P.radLvl > .3 ? 'warn' : ''}">Radyasyon ${Math.round(P.rad)}${P.radLvl > .3 ? ' ▲' : ''}</i>`);
   $('stat').innerHTML = st.join('');
   const W = WEAP[P.w];
   $('wname').textContent = BUILD.on ? 'İNŞA MODU' : W.name;
   $('ammo').textContent = BUILD.on ? '' : W.melee ? '' : `${S.inv.mag[P.w]} / ${S.inv.ammo[W.ammo]}`;
-  $('res').textContent = `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Metal ${S.inv.metal} · ${S.inv.cash}₺`;
+  $('res').textContent = isDino() ? `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Taş ${S.inv.metal} · Lif ${S.inv.cloth} · Deri ${S.inv.hide || 0} · Kemik ${S.inv.bone || 0} · Ok ${S.inv.ammo.a || 0}` : `Yiyecek ${S.inv.food} · Su ${S.inv.water} · İlaç ${S.inv.med} · Odun ${S.inv.wood} · Metal ${S.inv.metal} · ${S.inv.cash}₺`;
   $('obj').textContent = objective();
   $('team').innerHTML = [...RP.values()].map(r => `<div class="${r.alive ? '' : 'dead'}"><span style="color:var(--haz)">${escH(r.name)}${r.talk ? ' ◉' : ''}</span><i><b style="width:${clamp(r.hp, 0, 100)}%"></b></i>${r.zone !== P.zone ? `<em>${r.zone === 'bunker' ? 'sığınakta' : r.zone === 'market' ? 'pazarda' : r.zone === 'house' ? 'evde' : 'dışarıda'}</em>` : ''}</div>`).join('') + ALLY.filter(Boolean).map(a => `<div class="${a.alive ? '' : 'dead'}"><span>${a.name}</span>${S.phase === 'scramble' ? `<em>${a.inside ? 'sığınakta' : a.alive ? 'evde' : ''}</em>` : a.alive ? `<i><b style="width:${a.hp / a.maxhp * 100}%"></b></i>${a.mode === 'hold' ? '<em>bekliyor</em>' : a.mode === 'loot' ? '<em>' + (a.lt ? 'arıyor' : 'topluyor') + '</em>' : ''}` : '<em>öldü</em>'}</div>`).join('');
   const nl = clamp(Math.max(P.noise, MIC.lvl * 140) / 40, 0, 1);
@@ -4877,7 +4927,7 @@ function update(dt) {
   if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
   butcherSounds(dt);
   S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
-  updateAllies(dt); updateMonsters(dt); if (!CS.on) { director(dt); bossCheck(); } meetCheck(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
+  updateAllies(dt); updateMonsters(dt); if (!CS.on) { if (isDino()) dinoDirector(dt); else { director(dt); bossCheck(); } } meetCheck(dt); dinoTick(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt); RTC.tick(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }
@@ -5130,7 +5180,7 @@ function fillParticles(zone, cx, cy, cz) {
     else { if (na >= PCAP) continue; pa.set([p.x, p.y, p.z], na * 3); ca.set([p.c[0], p.c[1], p.c[2], Math.min(1, k * 2) * (p.a || 1)], na * 4); sa[na++] = p.s * (p.grow ? (1.5 - k) : (.5 + .5 * k)); }
   }
   if (zone === 'out') {
-    const nA = Math.min(ASH.length, Q().ash), dk = S.phase === 'menu' ? .75 : .2 + dayK() * .55;
+    const nA = isDino() ? 0 : Math.min(ASH.length, Q().ash), dk = S.phase === 'menu' ? .75 : .2 + dayK() * .55;
     for (let i = 0; i < nA && na < PCAP; i++) {
       const a = ASH[i]; a[1] -= DT * a[3] * .6; a[0] += DT * .5 * Math.sin(T * .3 + i); a[2] += DT * .3; if (a[1] < 0) a[1] += 14;
       const x = cx + ((a[0] - cx) % 32 + 48) % 32 - 16, z = cz + ((a[2] - cz) % 32 + 48) % 32 - 16;
@@ -5213,6 +5263,10 @@ function computeEnv(zone, clock) {
     const a = (h - 6) / 13 * Math.PI; sd = [-Math.cos(a) * .7, -Math.max(.3, Math.sin(a)), -.5];
     if (S.phase !== 'menu') { const rd = Math.hypot(P.x - 200, P.z - 60); if (rd < 70) { const t = 1 - rd / 70; fogC = mix3(fogC, [.22, .36, .16], t * .6); fog *= 1 + t * .4; } }
   }
+  if (zone === 'out' && isDino()) { // humid Cretaceous forest: green haze by day, near-black nights
+    const k = dayK(); sky = mix3([.05, .07, .1], [.6, .72, .64], k); gnd = mix3([.02, .03, .02], [.16, .22, .11], k);
+    fogC = mix3([.012, .02, .025], [.42, .52, .44], k); fog = lerp(.042, .016, k) * Q().fogk; hemiI = lerp(.22, .9, k); sunI = lerp(.12, 2.6, k); exp = lerp(1.1, 1, k);
+  }
   if (zone === 'out' && nevOn('fog')) { fog *= 2.6; fogC = mix3(fogC, [.12, .13, .12], .5); }
   if (nevOn('blackout') && zone === 'bunker') { hemiI *= .25; exp *= .7; }
   if (nevOn('rain') && zone === 'out') { fogC = mix3(fogC, [.08, .12, .07], .5); fog *= 1.4; }
@@ -5275,7 +5329,8 @@ function syncChars(zone) {
   if (zone === 'out') for (const m of MONS) {
     if (near && !near.has(m)) continue;
     const dx = m.x - P.x, dz = m.z - P.z, cd = Q().cd; if (dx * dx + dz * dz > cd * cd) continue;
-    if (m.hideCh) continue;
+    if (m.hideCh || m.gone) continue;
+    if (m.dino) { if (!DINO.ready) continue; const dc = dinoCharFor(m); dc.update(DT, { x: m.x, z: m.z, y: m.y || 0, yaw: m.yaw, spd: m.spd || 0, state: m.state, atkT: m.atkT, dead: m.alive ? null : m.dead, lod: m.state === 'attack' || m.state === 'chase' ? 0 : charLod(m.x, m.z) }); continue; }
     const ch = charFor(m, Q().lite ? (RIG[m.type + 'S'] || RIG[m.type]) : (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
     const lh = m.lastHit, st = { lod: m.state === 'attack' || m.state === 'leap' ? 0 : charLod(m.x, m.z), y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
     if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
@@ -5292,6 +5347,7 @@ const MARKET_NPC = [['trader', -500, -9.4, 0], ['doctor', -490, -9.4, 0], ['trad
 // hit-test points for a monster (bones when available)
 const _hp1 = new THREE.Vector3(), _hp2 = new THREE.Vector3(), _hp3 = new THREE.Vector3();
 function monParts(m) {
+  if (m.dino) return dinoParts(m);
   const c = m._ch, s = m.sc;
   if (c && c.root.visible && c.deadT < 0) {
     const h = c.bonePos('Head', _hp1), b = c.bonePos('Spine1', _hp2), p = c.bonePos('Hips', _hp3);
@@ -5307,7 +5363,7 @@ let jumpCh = null;
 function render() {
   resize();
   const cctv = S.cctv && P.zone === 'bunker', zone = S.phase === 'menu' || cctv ? 'out' : P.zone;
-  for (const k in G) G[k].visible = (k === zone) || (k === 'town' && zone === 'out');
+  const dz = isDino(); for (const k in G) G[k].visible = (k === zone && k !== 'out') || (k === 'town' && zone === 'out' && !dz) || (k === 'jungle' && zone === 'out' && dz);
   // camera
   let cx, cy, cz, cyaw, cp, roll = 0;
   const dc = {};
@@ -5598,14 +5654,14 @@ function applyDiff(d) {
 }
 
 /* ---------- host: snapshots ---------- */
-const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper', 'butcher', 'jumper'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee', 'leap'];
+const MTYPES = ['stalker', 'crawler', 'screamer', 'boss', 'brute', 'helper', 'butcher', 'jumper', 'dino'], MSTATES = ['idle', 'invest', 'sniff', 'chase', 'attack', 'slam', 'flee', 'leap', 'wander', 'graze', 'alert', 'roar', 'stalk', 'hunt', 'eat', 'sleep'];
 function myState() { const c = P.car; return [NET.pid, r2(c ? c.x : P.x), r2(c ? c.z : P.z), r2(c ? c.yaw + P.lookYaw : P.yaw), r2(P.pitch), P.zone, P.crouch ? 1 : 0, P.w, P.flOn ? 1 : 0, P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, Math.round(P.hp), c ? CARS.indexOf(c) : -1, MIC.talk ? 1 : 0, P.hidden ? 1 : 0, P.zmb === 2 ? 1 : 0]; }
 function hostSnap() {
   const pl = [myState()];
   for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.zmb ? 3 : r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0, r.hd ? 1 : 0, r.trz ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
-    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0)]),
+    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0), m.dino ? m.sp : -1]),
     a: ALLY.map((a, i) => [i, a.sold ? -1 : RIG.friends.indexOf(a.rig), r2(a.x), r2(a.z), r2(a.yaw), a.alive ? 1 : 0, Math.round(a.hp), a.zone, r2(a.spd || 0), a.shots || 0, a.inCar ? 1 : 0, a.inside ? 1 : 0, a.name, a.maxhp]),
     c: CARS.map(c => [c.type, r2(c.x), r2(c.z), r2(c.yaw), c.dead ? 1 : 0, Math.round(c.hp), r2(c.spd), c.driver || ''])
   };
@@ -5690,9 +5746,9 @@ function onHostMsg(m) {
     for (const a of m.m) {
       let x = byId.get(a[0]);
       const type = MTYPES[a[1]];
-      if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type].sc, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
+      if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type] ? MDEF[type].sc : 1, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
-      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0;
+      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0; if (a[12] >= 0 && type === 'dino') { x.dino = 1; x.sp = a[12]; x.sc = DINOS[x.sp].sc; }
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
       if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.die(s[0] * 1.1, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
@@ -5742,7 +5798,8 @@ function onEvent(m) {
     case 'say': say(m.who, m.txt, m.d, m.cls); break;
     case 'toast': toast(m.txt, m.d); break;
     case 'loc': locBig(m.txt); break;
-    case 'cine': if (S.phase !== 'menu') cinePlay(m.id, m.d || {}); break;
+    case 'cine': if (S.phase !== 'menu') { if (/^d/.test(m.id)) { S.flags.dino = 1; setModeNames(true); ensureDino().then(() => cinePlay(m.id, m.d || {})); } else cinePlay(m.id, m.d || {}); } break;
+    case 'dday': S.day = m.day; S.clock = 7; S.phase = 'day'; locBig('GÜN ' + S.day + ' / 100'); setTimeout(() => scientistMsg(S.day), 4200); break;
     case 'cineskip': cineEnd(true); break;
     case 'scr': if (CS.on && CS.id === 'intro') cineEnd(true); if (S.phase === 'intro') { SUBQ.length = 0; subCur = null; startScramble(); } break;
     case 'blast': if (S.phase === 'scramble') blast(); break;
@@ -6160,5 +6217,914 @@ const RTC = {
   },
   closeAll() { for (const pid of [...this.peers.keys()]) this.close(pid); }
 };
+
+// ---- 8_dino.js
+/* ================= DİNOZOR ÇAĞI: species, models, skins, rendering =================
+   Six animated CC0 dinosaurs by Quaternius are the base bodies; every species is a base body
+   with its own size, proportions, skin pattern, colours and extra parts (sails, horns, crests, clubs). */
+const isDino = () => !!(S && S.flags && S.flags.dino);
+const JX = 2600, JZ = 0, JH = 330; // jungle centre and half size (far away from the city)
+const DMOD = {}; // base models
+const DINO = { ready: false, loading: null, world: false };
+
+// archetypes: how a species behaves
+const ARCH = {
+  apex: { sight: 55, hear: 1.6, diet: 'c', roar: 1, pack: [1, 1] },
+  hunter: { sight: 40, hear: 1.3, diet: 'c', pack: [1, 2] },
+  raptor: { sight: 38, hear: 1.5, diet: 'c', pack: [3, 5] },
+  swarm: { sight: 20, hear: 1.2, diet: 'c', pack: [5, 9] },
+  flyer: { sight: 60, hear: .8, diet: 'c', pack: [1, 3], fly: 1 },
+  tank: { sight: 22, hear: 1, diet: 'h', pack: [2, 4] },
+  herd: { sight: 34, hear: 1.3, diet: 'h', pack: [4, 8] },
+  giant: { sight: 18, hear: .7, diet: 'h', pack: [2, 4] },
+  skittish: { sight: 30, hear: 1.4, diet: 'h', pack: [2, 4] }
+};
+/* [key, name, base, length m, archetype, hp, run m/s, bite dmg, main colour, pattern colour, belly, pattern, extras]
+   pattern: 0 plain, 1 stripes, 2 spots, 3 dorsal band, 4 mottled */
+const DLIST = [
+  ['trex', 'Tyrannosaurus rex', 'trex', 12.3, 'apex', 2600, 8.2, 85, 0x5d5444, 0x3a3226, 0xa89a80, 1, { head: 1.15, armF: .7, period: 'Geç Kretase, 68–66 milyon yıl önce', fact: 'Bilinen en güçlü ısırık: 3,5 ton. Koku alma beyninin yarısı kadar büyük. Kurbanını kilometrelerce öteden koklar.' }],
+  ['giga', 'Giganotosaurus', 'trex', 12.8, 'apex', 2700, 8.6, 88, 0x6b5a48, 0x4a3a2c, 0xb4a48a, 3, { head: 1.05, neck: 1.1, period: 'Geç Kretase, 98 milyon yıl önce', fact: 'T-rex kadar uzun ama daha ince yapılı. Dev otçulları yaralayıp kan kaybından ölmelerini bekler.' }],
+  ['tarbo', 'Tarbosaurus', 'trex', 10, 'apex', 2000, 8.6, 75, 0x6a604c, 0x46402f, 0xb0a48a, 1, { period: 'Geç Kretase, 70 milyon yıl önce', fact: 'T-rex\'in Asyalı kuzeni. Daha dar bir kafası ve çok güçlü boyun kasları var.' }],
+  ['alberto', 'Albertosaurus', 'trex', 9, 'hunter', 1500, 9.5, 60, 0x7a6a52, 0x524634, 0xc0b296, 2, { leg: 1.1, period: 'Geç Kretase, 71 milyon yıl önce', fact: 'Sürü hâlinde avlandığına dair fosil kanıtları var. Gençleri inanılmaz hızlı.' }],
+  ['allo', 'Allosaurus', 'trex', 9, 'hunter', 1400, 8.8, 60, 0x8a6a4a, 0x5a3e2a, 0xc4ae8c, 1, { head: .95, armF: 1.2, period: 'Geç Jura, 150 milyon yıl önce', fact: 'Çenesini balta gibi kullanırdı: ağzını açıp kafasıyla aşağı vurur, et koparırdı.' }],
+  ['carno', 'Carnotaurus', 'trex', 8, 'hunter', 1100, 10.5, 55, 0x8a4a34, 0x4e2a1e, 0xc29a80, 2, { armF: .4, head: .85, leg: 1.12, acc: ['brow'], period: 'Geç Kretase, 71 milyon yıl önce', fact: 'Kaşlarının üstünde boğa gibi iki boynuz. Kolları neredeyse yok ama bacakları sprint için yapılmış.' }],
+  ['cerato', 'Ceratosaurus', 'trex', 6, 'hunter', 800, 8, 45, 0x6a5e46, 0x2e2a22, 0xb8aa8e, 1, { acc: ['nose', 'dorsal'], tail: 1.15, period: 'Geç Jura, 153 milyon yıl önce', fact: 'Burnunda bıçak gibi bir boynuz ve sırtında kemik pulları vardı. Su kenarında balık da avlardı.' }],
+  ['dilo', 'Dilophosaurus', 'raptor', 6, 'hunter', 520, 8.6, 35, 0x6e7a4a, 0x2f3a22, 0xc8c49a, 1, { acc: ['crest2'], neck: 1.2, period: 'Erken Jura, 193 milyon yıl önce', fact: 'Kafasında iki ince tepe. Gerçekte zehir tükürmezdi; çevik ve uzun bacaklı bir avcıydı.' }],
+  ['spino', 'Spinosaurus', 'trex', 15, 'apex', 3000, 6.8, 85, 0x5a5048, 0x7a3a2a, 0xa8988a, 3, { head: 1.1, armF: 1.4, leg: .85, acc: ['sail'], period: 'Kretase, 99 milyon yıl önce', fact: 'Sırtında 1,6 metrelik yelken. Yarı suda yaşardı; nehir kenarında pusuya yatar.' }],
+  ['bary', 'Baryonyx', 'trex', 9, 'hunter', 1200, 7.6, 55, 0x6a6650, 0x3e3c2c, 0xb4b096, 4, { head: .9, armF: 1.6, acc: ['ridge'], period: 'Erken Kretase, 125 milyon yıl önce', fact: 'Başparmağında 30 cm\'lik kanca pençe. Timsah gibi uzun burnu balık avına göreydi.' }],
+  ['megalo', 'Megalosaurus', 'trex', 8, 'hunter', 1100, 8, 55, 0x7a5e44, 0x4a3828, 0xbca486, 2, { period: 'Orta Jura, 166 milyon yıl önce', fact: 'Bilime adı verilen ilk dinozor (1824). Güçlü kolları vardı.' }],
+  ['torvo', 'Torvosaurus', 'trex', 10, 'apex', 1800, 8, 70, 0x705040, 0x3e2a20, 0xb89a84, 1, { head: 1.1, period: 'Geç Jura, 150 milyon yıl önce', fact: 'Jura döneminin en büyük yırtıcılarından. Adı "vahşi kertenkele" demek.' }],
+  ['sucho', 'Suchomimus', 'trex', 10, 'hunter', 1300, 7.4, 55, 0x6e6a58, 0x8a5a3a, 0xb8b4a0, 3, { head: .9, armF: 1.5, acc: ['ridge'], period: 'Erken Kretase, 112 milyon yıl önce', fact: 'Timsah yüzlü yırtıcı. Sırtında alçak bir yelken vardı.' }],
+  ['velo', 'Velociraptor', 'raptor', 2, 'raptor', 95, 11, 14, 0x8a6a48, 0x4a3420, 0xd0bc98, 1, { acc: ['feathers'], period: 'Geç Kretase, 75 milyon yıl önce', fact: 'Gerçekte hindi boyunda ve tüylüydü. Ayağındaki orak pençeyle kurbanını yere sabitlerdi.' }],
+  ['deino', 'Deinonychus', 'raptor', 3.4, 'raptor', 170, 11, 20, 0x5e5446, 0x2a2420, 0xb4a690, 1, { acc: ['feathers'], period: 'Erken Kretase, 115 milyon yıl önce', fact: 'Filmlerdeki "raptor"ların asıl modeli. Sürü hâlinde kendinden büyükleri avlardı.' }],
+  ['utah', 'Utahraptor', 'raptor', 6, 'raptor', 430, 10.4, 32, 0x7a5638, 0x3a2618, 0xc8ac88, 2, { acc: ['feathers'], head: 1.05, period: 'Erken Kretase, 126 milyon yıl önce', fact: 'En büyük raptor: 500 kilo. Ayak pençesi 24 santim.' }],
+  ['troodon', 'Troodon', 'raptor', 2.4, 'raptor', 80, 10.5, 12, 0x4a4a44, 0x22221e, 0x9a9a8c, 2, { night: 1, head: 1.1, acc: ['feathers'], period: 'Geç Kretase, 76 milyon yıl önce', fact: 'Büyük gözleri gece görüşüne göre. Vücuduna oranla en büyük beyinli dinozorlardan. GECE avlanır.' }],
+  ['compy', 'Compsognathus', 'raptor', 1, 'swarm', 18, 8.5, 5, 0x7a7a52, 0x3a3a22, 0xd0cca4, 1, { neck: 1.15, period: 'Geç Jura, 150 milyon yıl önce', fact: 'Tavuk boyunda. Tek başına zararsız, sürüsü yaralı birini parçalar.' }],
+  ['coelo', 'Coelophysis', 'raptor', 3, 'raptor', 110, 10, 14, 0x8a7a56, 0x4e3e2a, 0xd8c8a4, 1, { neck: 1.3, tail: 1.2, head: .85, period: 'Geç Triyas, 203 milyon yıl önce', fact: 'İnce, hafif ve hızlı. Binlercesi aynı yerde fosilleşmiş bulundu.' }],
+  ['ovi', 'Oviraptor', 'raptor', 1.8, 'skittish', 60, 9, 8, 0x6a5a6a, 0x2e2630, 0xc4b4c0, 3, { acc: ['casque', 'feathers'], head: 1.15, period: 'Geç Kretase, 75 milyon yıl önce', fact: 'Adı "yumurta hırsızı" ama aslında kendi yumurtalarının başında kuluçkaya yatarken bulundu.' }],
+  ['galli', 'Gallimimus', 'raptor', 6, 'herd', 260, 13, 0, 0x8a7e66, 0x5a4e3e, 0xd8ccb4, 0, { neck: 1.5, head: .7, leg: 1.25, period: 'Geç Kretase, 70 milyon yıl önce', fact: 'Devekuşu gibi koşar: saatte 50 km. Tehlikede sürü hâlinde kaçar.' }],
+  ['struthio', 'Struthiomimus', 'raptor', 4.3, 'herd', 160, 12, 0, 0x7a7058, 0x4a4234, 0xd0c4aa, 3, { neck: 1.4, head: .7, leg: 1.2, period: 'Geç Kretase, 76 milyon yıl önce', fact: '"Devekuşu taklitçisi". Dişsiz gagasıyla bitki ve böcek yerdi.' }],
+  ['trike', 'Triceratops', 'trike', 9, 'tank', 2200, 6.4, 60, 0x6a6048, 0x8a4a2a, 0xb4a88c, 3, { period: 'Geç Kretase, 68 milyon yıl önce', fact: 'Bir metrelik boynuzlar ve kemik yaka. T-rex\'e bile karşı koyardı. Yaklaşma, eğil, geri çekil.' }],
+  ['styraco', 'Styracosaurus', 'trike', 5.5, 'tank', 1100, 6.6, 40, 0x7a6a4a, 0x9a5a2a, 0xc0b090, 1, { acc: ['frillspikes'], period: 'Geç Kretase, 75 milyon yıl önce', fact: 'Yakasında altı uzun diken. Burnundaki tek boynuz 60 santim.' }],
+  ['centro', 'Centrosaurus', 'trike', 6, 'tank', 1100, 6.2, 40, 0x6a5a40, 0x3a2e20, 0xb4a488, 2, { period: 'Geç Kretase, 76 milyon yıl önce', fact: 'Binlerce kişilik sürülerin fosilleri bulundu. Sel baskınlarında topluca ölmüşler.' }],
+  ['pachyrhino', 'Pachyrhinosaurus', 'trike', 6, 'tank', 1000, 6, 38, 0x6e6450, 0x4a3e2e, 0xbab09a, 4, { head: 1.05, period: 'Geç Kretase, 73 milyon yıl önce', fact: 'Boynuz yerine burnunda kalın bir kemik yumru. Kutup bölgelerinde bile yaşadı.' }],
+  ['proto', 'Protoceratops', 'trike', 2, 'skittish', 90, 6, 6, 0x9a8a62, 0x6a5a3e, 0xd8ccac, 2, { head: 1.1, period: 'Geç Kretase, 75 milyon yıl önce', fact: 'Koyun boyunda. Bir Velociraptor\'la boğuşurken birlikte fosilleşmiş hâlde bulundu.' }],
+  ['chasmo', 'Chasmosaurus', 'trike', 5, 'tank', 900, 6.2, 35, 0x6a6a50, 0xa04a3a, 0xbcb89c, 3, { period: 'Geç Kretase, 76 milyon yıl önce', fact: 'Devasa ama ince yakası muhtemelen rakiplerine ve eşlerine gösteriş içindi.' }],
+  ['toro', 'Torosaurus', 'trike', 8.5, 'tank', 1900, 6, 55, 0x5e5848, 0x6a3a2a, 0xaca490, 1, { head: 1.2, period: 'Geç Kretase, 67 milyon yıl önce', fact: 'Bilinen en büyük kafatası: 2,7 metre.' }],
+  ['stego', 'Stegosaurus', 'stego', 9, 'tank', 2000, 5, 55, 0x6a6a4a, 0x8a4a2a, 0xb8b498, 2, { period: 'Geç Jura, 155 milyon yıl önce', fact: 'Kuyruğundaki dört diken bir Allosaurus omurunu delebilirdi. Beyni ceviz kadardı.' }],
+  ['kentro', 'Kentrosaurus', 'stego', 4.5, 'tank', 600, 5.6, 30, 0x7a6a44, 0x4a3e28, 0xc4b494, 1, { acc: ['tailspikes'], period: 'Geç Jura, 152 milyon yıl önce', fact: 'Sırtındaki plakalar kuyruğa doğru uzun dikenlere dönüşür. Kuyruğunu kamçı gibi savururdu.' }],
+  ['ankylo', 'Ankylosaurus', 'stego', 7, 'tank', 2400, 4, 60, 0x6a6048, 0x3e3628, 0xa89c84, 4, { leg: .75, neck: .7, acc: ['club', 'armor'], period: 'Geç Kretase, 68 milyon yıl önce', fact: 'Canlı bir tank: göz kapakları bile zırhlı. Kuyruk topuzu kemik kırabilir.' }],
+  ['euoplo', 'Euoplocephalus', 'stego', 6, 'tank', 2000, 4.2, 50, 0x7a6e52, 0x4a4030, 0xb8ac90, 4, { leg: .8, neck: .7, acc: ['club', 'armor'], period: 'Geç Kretase, 76 milyon yıl önce', fact: 'Zırhlı dinozorların en iyi bilineni. Koku alma duyusu çok gelişmişti.' }],
+  ['huayang', 'Huayangosaurus', 'stego', 4, 'tank', 450, 5.6, 22, 0x6e7050, 0x3e4030, 0xc0c09c, 1, { period: 'Orta Jura, 165 milyon yıl önce', fact: 'İlk stegozorlardan. Küçük ama dikenli.' }],
+  ['apato', 'Apatosaurus', 'apato', 22, 'giant', 6000, 4, 45, 0x7a7060, 0x5a5040, 0xb0a898, 0, { period: 'Geç Jura, 152 milyon yıl önce', fact: '20 tonluk dev. Kuyruğunu kırbaç gibi şaklatıp ses duvarını aşabildiği düşünülüyor.' }],
+  ['brachio', 'Brachiosaurus', 'apato', 25, 'giant', 7000, 4, 45, 0x6a6e5e, 0x4a4e40, 0xaab0a0, 3, { neck: 1.55, armF: 1.3, tail: .8, period: 'Geç Jura, 154 milyon yıl önce', fact: 'Başı 13 metre yükseğe ulaşır. Günde 200 kilo bitki yerdi.' }],
+  ['diplo', 'Diplodocus', 'apato', 26, 'giant', 5500, 4.6, 40, 0x8a7e66, 0x5e543e, 0xc0b8a0, 1, { neck: 1.15, tail: 1.45, period: 'Geç Jura, 154 milyon yıl önce', fact: 'Bilinen en uzun dinozorlardan. Kuyruğu boyunun neredeyse iki katı.' }],
+  ['bronto', 'Brontosaurus', 'apato', 21, 'giant', 5800, 4, 45, 0x6e665a, 0x4e4636, 0xaca492, 2, { period: 'Geç Jura, 155 milyon yıl önce', fact: '"Gök gürültüsü kertenkelesi". Adımları yeri titretir.' }],
+  ['mamenchi', 'Mamenchisaurus', 'apato', 24, 'giant', 6000, 4, 45, 0x7a6e56, 0x4e4434, 0xb8ae96, 3, { neck: 1.8, tail: .85, period: 'Geç Jura, 160 milyon yıl önce', fact: 'Boynu 15 metre: vücudunun yarısı. Bilinen en uzun boyun.' }],
+  ['cama', 'Camarasaurus', 'apato', 18, 'giant', 4500, 4, 40, 0x7e705a, 0x5a4c3a, 0xb8ac96, 2, { neck: .9, head: 1.2, period: 'Geç Jura, 150 milyon yıl önce', fact: 'Jura döneminin en yaygın dev otçulu. Kısa, kutu gibi bir kafası vardı.' }],
+  ['argentino', 'Argentinosaurus', 'apato', 32, 'giant', 9000, 3.4, 60, 0x6a645a, 0x4a463e, 0xa49e94, 4, { period: 'Geç Kretase, 94 milyon yıl önce', fact: 'Belki de yeryüzünde yürümüş en ağır hayvan: 70 ton.' }],
+  ['para', 'Parasaurolophus', 'para', 9.5, 'herd', 900, 8, 0, 0x6a7a4a, 0xa06a3a, 0xc8c8a0, 1, { period: 'Geç Kretase, 76 milyon yıl önce', fact: 'Başındaki boru gibi tepe ses çıkarmaya yarardı: sürü, tehlikeyi trompet sesiyle haber verirdi.' }],
+  ['edmonto', 'Edmontosaurus', 'para', 11, 'herd', 1200, 7.6, 0, 0x6e6a52, 0x4a4634, 0xbab49a, 2, { acc: ['nocrest'], head: 1.1, period: 'Geç Kretase, 67 milyon yıl önce', fact: 'T-rex\'in en sevdiği av. Kuyruğunda iyileşmiş T-rex ısırığı olan fosil bulundu: kaçmayı başarmış.' }],
+  ['corytho', 'Corythosaurus', 'para', 9, 'herd', 850, 8, 0, 0x5e6a4e, 0x8a5a3a, 0xc0c4a4, 3, { acc: ['nocrest', 'roundcrest'], period: 'Geç Kretase, 77 milyon yıl önce', fact: 'Miğfer gibi yuvarlak tepesi içi boş bir ses odasıydı.' }],
+  ['lambeo', 'Lambeosaurus', 'para', 9, 'herd', 850, 8, 0, 0x6e5e4a, 0x3e3428, 0xc4b8a0, 1, { acc: ['nocrest', 'hatchet'], period: 'Geç Kretase, 75 milyon yıl önce', fact: 'Kafasında balta biçimli bir tepe vardı.' }],
+  ['iguano', 'Iguanodon', 'para', 9, 'tank', 1000, 6.8, 30, 0x5e6a50, 0x3e4434, 0xb4bc9c, 2, { acc: ['nocrest'], armF: 1.2, period: 'Erken Kretase, 125 milyon yıl önce', fact: 'Başparmağında hançer gibi bir diken. İkinci bulunan dinozor.' }],
+  ['maia', 'Maiasaura', 'para', 8, 'herd', 800, 7.4, 0, 0x7a6e52, 0x5a4a34, 0xc8bca0, 2, { acc: ['nocrest'], period: 'Geç Kretase, 77 milyon yıl önce', fact: '"İyi anne kertenkele": yavrularını yuvada besler. YUVASINA yaklaşanı ezer.' }],
+  ['pachy', 'Pachycephalosaurus', 'para', 4.5, 'tank', 400, 8.4, 28, 0x7a6a56, 0x9a5e3e, 0xccbca4, 2, { acc: ['nocrest', 'dome'], neck: .8, period: 'Geç Kretase, 67 milyon yıl önce', fact: '25 cm kalınlığında kemik bir kubbe. Rakiplerine kafa atardı.' }],
+  ['thescelo', 'Thescelosaurus', 'para', 3.5, 'herd', 120, 9.5, 0, 0x6a6650, 0x3e3c2e, 0xc0bca0, 4, { acc: ['nocrest'], leg: 1.1, period: 'Geç Kretase, 66 milyon yıl önce', fact: 'Küçük, çevik bir otçul. Çalılıkta saklanır.' }],
+  ['hypsi', 'Hypsilophodon', 'para', 2, 'herd', 50, 11, 0, 0x7a7a5a, 0x4a4a34, 0xd0d0b0, 1, { acc: ['nocrest'], leg: 1.2, period: 'Erken Kretase, 125 milyon yıl önce', fact: 'Ceylan gibi hızlı küçük otçul. Hızı tek savunması.' }],
+  ['ptera', 'Pteranodon', 'ptero', 6.5, 'flyer', 140, 12, 15, 0x7a6a5e, 0x9a3a2a, 0xd8d0c0, 0, { period: 'Geç Kretase, 86 milyon yıl önce', fact: 'Dinozor değil, uçan sürüngen. 6 metre kanat açıklığı, dişsiz gaga. Balıkla beslenir ama yaralıya dalar.' }],
+  ['quetzal', 'Quetzalcoatlus', 'ptero', 10, 'flyer', 600, 10, 40, 0x8a7e6a, 0xb04a2a, 0xe0d8c8, 3, { period: 'Geç Kretase, 68 milyon yıl önce', fact: 'Zürafa boyunda uçan dev. Yerde yürüyerek küçük hayvanları avlardı.' }],
+  ['dimorpho', 'Dimorphodon', 'ptero', 1.4, 'flyer', 30, 12, 6, 0x4a4a3a, 0xc0a030, 0xb8b4a0, 1, { period: 'Erken Jura, 195 milyon yıl önce', fact: 'İri kafalı küçük uçan sürüngen. Sürüler hâlinde gelir.' }]
+];
+const DINOS = DLIST.map(([k, n, b, L, a, hp, run, dmg, c1, c2, c3, pat, x], i) => Object.assign({ k, n, b, L, a, hp, run, dmg, c1, c2, c3, pat, i, A: ARCH[a] }, x || {}));
+const DKEY = Object.fromEntries(DINOS.map(d => [d.k, d]));
+// body radius (for hits and collisions) and eye height, from length and body plan
+for (const d of DINOS) {
+  const tall = { apato: .5, trex: .42, raptor: .38, trike: .33, stego: .38, para: .4, ptero: .25 }[d.b];
+  d.rad = Math.max(.25, d.L * ({ apato: .08, trex: .11, raptor: .1, trike: .16, stego: .14, para: .11, ptero: .06 }[d.b]));
+  d.eye = d.L * tall * (d.neck ? Math.min(1.6, d.neck) : 1) * (d.b === 'apato' ? (d.k === 'brachio' || d.k === 'mamenchi' ? 1.3 : .9) : 1);
+  d.sc = d.rad / .45; // melee reach uses .45 * sc
+  d.walk = d.run * .32;
+}
+
+/* ---------- loading the base bodies ---------- */
+async function loadDinos() {
+  if (DINO.ready) return; if (DINO.loading) return DINO.loading;
+  DINO.loading = (async () => {
+    const L = new GLTFLoader();
+    const files = { trex: 'TRex', raptor: 'Velociraptor', trike: 'Triceratops', stego: 'Stegosaurus', apato: 'Apatosaurus', para: 'Parasaurolophus' };
+    await Promise.all(Object.entries(files).map(([k, f]) => new Promise(res => L.load('assets/dino/' + f + '.glb', g => {
+      const sc = g.scene; sc.updateMatrixWorld(true);
+      const B = {}; sc.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      const h = B.Head.getWorldPosition(new THREE.Vector3()), t = B.Tail5.getWorldPosition(new THREE.Vector3());
+      const box = new THREE.Box3().setFromObject(sc), fwdv = new THREE.Vector3(h.x - t.x, 0, h.z - t.z).normalize();
+      const len = Math.abs(fwdv.x) > Math.abs(fwdv.z) ? box.max.x - box.min.x : box.max.z - box.min.z;
+      const clips = {}; for (const a of g.animations) clips[a.name.split('_').pop()] = a;
+      DMOD[k] = { scene: sc, clips, len, minY: box.min.y, yawFix: Math.atan2(fwdv.x, fwdv.z) + Math.PI };
+      res();
+    }, undefined, () => res()))));
+    DINO.ready = true;
+  })();
+  return DINO.loading;
+}
+
+/* ---------- skin: scales, stripes, spots, countershading ---------- */
+const DSKIN_GLSL = `
+varying vec3 vOP; varying vec3 vON;
+uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform float uPat; uniform float uK; uniform float uSeed;
+float dh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float dn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(dh(i + vec3(0,0,1)), dh(i + vec3(1,0,1)), f.x), mix(dh(i + vec3(0,1,1)), dh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+// cheap cellular scales: distance to the nearest jittered point
+float dcell(vec3 p){ vec3 i = floor(p); float m = 9.; for (int x=-1;x<=1;x++) for (int y=-1;y<=1;y++) for (int z=-1;z<=1;z++){ vec3 c = i + vec3(x,y,z); vec3 o = c + vec3(dh(c), dh(c+7.1), dh(c+3.3)); m = min(m, length(p - o)); } return m; }
+`;
+function dinoSkinMat(d, part) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: part === 'mouth' ? .35 : part === 'eye' ? .15 : .82, metalness: 0 });
+  if (part === 'mouth') { m.color.setHex(0x5a1c1c); return m; }
+  if (part === 'eye') { m.color.setHex(0x0a0806); if (d.night || d.A.diet === 'c') { m.emissive = new THREE.Color(d.night ? 0x7a5a10 : 0x2a1a04); } return m; }
+  const U = { uC1: { value: new THREE.Color(part === 'belly' ? d.c3 : part === 'accent' ? d.c2 : d.c1) }, uC2: { value: new THREE.Color(d.c2) }, uC3: { value: new THREE.Color(d.c3) }, uPat: { value: part === 'belly' ? -1 : d.pat }, uK: { value: 1 }, uSeed: { value: d.i * 3.7 } };
+  m.userData.dskin = U;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + DSKIN_GLSL).replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 p = vOP * uK + uSeed; float n = dn(p * 3.), n2 = dn(p * 9.);
+        float sc = smoothstep(.05, .5, dcell(p * 22.)); // scale edges darker
+        vec3 c = uC1 * (.82 + .3 * n) * (.86 + .14 * sc);
+        float pat = 0.;
+        if (uPat > .5 && uPat < 1.5) pat = smoothstep(.55, .7, sin(p.z * 9. + n * 4.) * .5 + .5) * smoothstep(-.2, .5, vON.y);
+        else if (uPat > 1.5 && uPat < 2.5) pat = smoothstep(.62, .72, dn(p * 7.));
+        else if (uPat > 2.5 && uPat < 3.5) pat = smoothstep(.35, .8, vON.y) * (.7 + .3 * n);
+        else if (uPat > 3.5) pat = smoothstep(.45, .75, n2) * .7;
+        if (uPat > 0.) c = mix(c, uC2 * (.85 + .3 * n2), pat * .85);
+        if (uPat > -.5) c = mix(c, uC3 * (.9 + .15 * n), smoothstep(-.15, -.6, vON.y)); // lighter belly
+        diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= .85 + .25 * dn(vOP * uK * 30. + 2.);');
+  };
+  m.customProgramCacheKey = () => 'dskin';
+  return m;
+}
+
+/* ---------- one dinosaur on screen ---------- */
+const _dv = new THREE.Vector3(), _dv2 = new THREE.Vector3();
+class DinoChar {
+  constructor(sp) {
+    const d = this.D = DINOS[sp]; this.sp = sp; this.root = new THREE.Group(); this.t = R() * 9; this.state = null; this.deadT = -1;
+    if (d.b === 'ptero') { this.buildPtero(d); scene.add(this.root); return; }
+    const M = DMOD[d.b]; this.M = M;
+    this.model = SkeletonUtils.clone(M.scene); this.root.add(this.model);
+    const k = d.L / M.len; this.k = k; this.model.scale.setScalar(k); this.model.position.y = -M.minY * k; this.model.rotation.y = M.yawFix;
+    this.B = {}; this.model.traverse(o => { if (o.isBone) this.B[o.name] = o; });
+    const mats = {};
+    this.model.traverse(o => {
+      if (!o.isMesh) return;
+      const set = mm => { const n = mm.name || ''; const part = /Red/.test(n) ? 'mouth' : /Black/.test(n) ? 'eye' : /Light|Yellow/.test(n) ? 'belly' : /Dark|Purple/.test(n) ? 'accent' : 'skin'; return mats[part] || (mats[part] = dinoSkinMat(d, part)); };
+      o.material = Array.isArray(o.material) ? o.material.map(set) : set(o.material);
+    });
+    for (const m of Object.values(mats)) if (m.userData.dskin) m.userData.dskin.uK.value = 2.2 / M.len;
+    // proportions: scale the first bone of each chain along its length
+    const B = this.B, ys = (n, v) => { if (B[n] && v && v !== 1) B[n].scale.y *= v; };
+    ys('Neck', d.neck); ys('Tail1', d.tail); if (d.head && B.Head) B.Head.scale.multiplyScalar(d.head);
+    for (const s of ['L', 'R']) { ys('FrontUpLeg.' + s, d.armF); ys('BackUpLeg.' + s, d.leg); }
+    this.addParts(d);
+    this.mixer = new THREE.AnimationMixer(this.model); this.A = {};
+    for (const [n, c] of Object.entries(M.clips)) this.A[n] = this.mixer.clipAction(c);
+    for (const n of ['Death', 'Attack', 'Jump']) if (this.A[n]) { this.A[n].setLoop(THREE.LoopOnce); this.A[n].clampWhenFinished = true; }
+    this.play('Idle', 0);
+    scene.add(this.root);
+  }
+  // extra body parts, placed in the rest pose and attached to the bone that moves them
+  addParts(d) {
+    if (!d.acc) return;
+    const B = this.B, mat = dinoSkinMat(d, 'accent'), bone = new THREE.MeshStandardMaterial({ color: 0xd8ccb0, roughness: .6 }), Lm = d.L;
+    this.model.updateMatrixWorld(true);
+    const wp = n => B[n] ? B[n].getWorldPosition(new THREE.Vector3()) : null;
+    const head = wp('Head'), hips = wp('Hips'), sh = wp('Shoulders') || wp('Torso'), tail = wp('Tail5'), t3 = wp('Tail3');
+    const f = new THREE.Vector3().subVectors(head, tail).setY(0).normalize(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(up, f);
+    const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+    // place in model space (rest pose), then hand it to the bone so it moves with the body
+    const put = (mesh, pos, boneName, look, quat) => { this.root.add(mesh); mesh.position.copy(pos); if (quat) mesh.quaternion.copy(quat); else if (look) mesh.lookAt(look); mesh.castShadow = true; this.root.updateMatrixWorld(true); (B[boneName] || this.model).attach(mesh); };
+    const cone = (r, h, m) => new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m);
+    for (const a of d.acc) {
+      if (a === 'sail' || a === 'ridge') { // a skin sail along the back
+        const len = hips.distanceTo(sh) * 1.5, H = Lm * (a === 'sail' ? .13 : .04), s = new THREE.Shape(); s.moveTo(-len / 2, 0); for (let i = 0; i <= 10; i++) { const x = -len / 2 + len * i / 10; s.lineTo(x, H * Math.sin(Math.PI * i / 10) * (1 + .15 * Math.sin(i * 2.7))); } s.lineTo(len / 2, 0);
+        const g = new THREE.ShapeGeometry(s); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: d.c2, roughness: .8, side: THREE.DoubleSide }));
+        const mid = hips.clone().lerp(sh, .5); mid.y += Lm * .06; put(m, mid, 'Back', null, new THREE.Quaternion().setFromUnitVectors(X, f));
+      } else if (a === 'brow') { for (const s of [-1, 1]) { const c = cone(Lm * .02, Lm * .06, bone); const p = head.clone().addScaledVector(side, s * Lm * .03); p.y += Lm * .04; c.rotation.z = -s * .6; put(c, p, 'Head'); } }
+      else if (a === 'nose') { const c = cone(Lm * .012, Lm * .05, bone); const p = head.clone().addScaledVector(f, Lm * .07); p.y += Lm * .035; put(c, p, 'Head'); }
+      else if (a === 'crest2') { for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(Lm * .05, 12, 0, Math.PI); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xb04a2a, roughness: .7, side: THREE.DoubleSide })); const p = head.clone().addScaledVector(side, s * Lm * .012); p.y += Lm * .02; put(m, p, 'Head', null, new THREE.Quaternion().setFromUnitVectors(Z, side)); } }
+      else if (a === 'roundcrest' || a === 'hatchet' || a === 'casque') { const g = new THREE.CircleGeometry(Lm * (a === 'casque' ? .04 : .07), 14, 0, a === 'hatchet' ? Math.PI * .7 : Math.PI); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: d.c2, roughness: .7, side: THREE.DoubleSide })); const p = head.clone(); p.y += Lm * .03; put(m, p, 'Head', null, new THREE.Quaternion().setFromUnitVectors(Z, side)); }
+      else if (a === 'dome') { const m = new THREE.Mesh(new THREE.SphereGeometry(Lm * .045, 12, 8), bone); const p = head.clone(); p.y += Lm * .04; put(m, p, 'Head'); }
+      else if (a === 'frillspikes') { for (let i = 0; i < 6; i++) { const c = cone(Lm * .015, Lm * .11, bone); const ang = -1.1 + i * .44; const p = head.clone().addScaledVector(f, -Lm * .05).addScaledVector(side, Math.sin(ang) * Lm * .08); p.y += Lm * .07 + Math.cos(ang) * Lm * .05; c.rotation.set(-.6, 0, -ang * .8); put(c, p, 'Head'); } }
+      else if (a === 'club') { const m = new THREE.Mesh(new THREE.SphereGeometry(Lm * .05, 10, 8), mat); m.scale.set(1.5, .7, 1); put(m, tail, 'Tail5'); }
+      else if (a === 'tailspikes') { for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, c = cone(Lm * .012, Lm * .1, bone); const p = t3.clone().lerp(tail, i / 6).addScaledVector(side, s * Lm * .03); p.y += Lm * .03; c.rotation.z = -s * 1.1; put(c, p, i < 3 ? 'Tail3' : 'Tail4'); } }
+      else if (a === 'armor' || a === 'dorsal') { for (let i = 0; i < (a === 'armor' ? 14 : 8); i++) { const c = cone(Lm * (a === 'armor' ? .02 : .012), Lm * (a === 'armor' ? .03 : .02), bone); const p = hips.clone().lerp(sh, (i % 7) / 7).addScaledVector(side, a === 'armor' ? (i < 7 ? -1 : 1) * Lm * .06 : 0); p.y += Lm * (a === 'armor' ? .1 : .09); put(c, p, 'Back'); } }
+      else if (a === 'feathers') { // a fluffy dark ridge down the neck and back, and arm feathers
+        for (let i = 0; i < 10; i++) { const c = cone(Lm * .02, Lm * .07, new THREE.MeshStandardMaterial({ color: d.c2, roughness: .95 })); const p = sh.clone().lerp(hips, i / 10); p.y += Lm * .05; c.rotation.x = -1.2; put(c, p, i < 5 ? 'Torso' : 'Back', p.clone().addScaledVector(f, -1).add(new THREE.Vector3(0, .3, 0))); }
+      }
+    }
+  }
+  buildPtero(d) { // a simple pterosaur: body, long beak and crest, two membrane wings that flap
+    const g = this.root, L = d.L, sk = dinoSkinMat(d, 'skin'), mem = new THREE.MeshStandardMaterial({ color: d.c1, roughness: .9, side: THREE.DoubleSide, transparent: true, opacity: .96 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(L * .05, 10, 8), sk); body.scale.set(1, .8, 2.2); g.add(body);
+    const head = new THREE.Group(); head.position.set(0, L * .03, -L * .14); g.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(L * .02, L * .16, 6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc8b890, roughness: .6 })); beak.position.z = -L * .08; head.add(beak);
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(L * .015, L * .12, 5).rotateX(Math.PI / 2 + .5), new THREE.MeshStandardMaterial({ color: d.c2, roughness: .7 })); crest.position.set(0, L * .02, L * .04); head.add(crest);
+    this.wings = [];
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * L * .03, L * .01, -L * .02); g.add(w); const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * L * .5, -L * .05); sh.lineTo(s * L * .42, -L * .1); sh.lineTo(s * L * .1, -L * .14); sh.lineTo(0, -L * .08); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), mem); m.castShadow = true; w.add(m); this.wings.push(w); }
+    this.headG = head; g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  }
+  play(n, fade) {
+    if (!this.A || !this.A[n] || this.cur === n) return;
+    const a = this.A[n]; a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.play();
+    if (this.cur && this.A[this.cur]) this.A[this.cur].crossFadeTo(a, fade == null ? .25 : fade, false);
+    this.cur = n;
+  }
+  update(dt, s) {
+    const d = this.D; this.t += dt; const r = this.root; r.visible = true; this.lastUse = T;
+    r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0);
+    if (s.lod) { this.lodA = (this.lodA || 0) + dt; if (this.lodA < s.lod) return; dt = this.lodA; this.lodA = 0; }
+    if (d.b === 'ptero') { // flap or glide
+      const fly = (s.y || 0) > .5, f = fly ? (s.state === 'attack' ? 14 : 5) : 0, a = fly ? Math.sin(this.t * f) * .55 : -1.2;
+      this.wings[0].rotation.z = a; this.wings[1].rotation.z = -a; r.rotation.x = fly ? (s.state === 'attack' ? .5 : -.05) : 0;
+      if (s.dead != null) { r.rotation.z = 1.4; r.position.y = .2; }
+      return;
+    }
+    let want = 'Idle', ts = 1;
+    if (s.dead != null) want = 'Death';
+    else if ((s.state === 'attack' || s.state === 'roar') && s.atkT > 0) want = 'Attack';
+    else if (s.state === 'leap') want = 'Jump';
+    else if (s.spd > d.walk * 1.3) { want = 'Run'; ts = clamp(s.spd / (d.L * 1.25), .55, 2.4); }
+    else if (s.spd > .15) { want = 'Walk'; ts = clamp(s.spd / (d.L * .42), .45, 2.2); }
+    this.play(want, want === 'Death' ? .3 : .25);
+    if (this.A[want]) this.A[want].timeScale = want === 'Idle' ? .8 : want === 'Attack' ? 1.3 : ts;
+    this.mixer.update(dt);
+    // look toward what it's hunting / sniff the air while idle
+    if (this.B.Head && s.dead == null && want === 'Idle') this.B.Head.rotation.z += Math.sin(this.t * 1.3) * .004;
+  }
+  bonePos(n, out) { out = out || new THREE.Vector3(); const b = this.B && (this.B[n] || (n === 'Spine1' ? this.B.Torso : n === 'Hips' ? this.B.Hips : null)); if (b) return b.getWorldPosition(out); return out.set(this.root.position.x, this.root.position.y + this.D.eye * .7, this.root.position.z); }
+  dispose() { scene.remove(this.root); }
+}
+function dinoCharFor(m) { let c = m._ch; if (!c || c.sp !== m.sp || !(c instanceof DinoChar)) { if (c) c.dispose(); c = new DinoChar(m.sp); m._ch = c; CHARS.set(m, c); } return c; }
+// where to hit / aim on a dinosaur
+function dinoParts(m) {
+  const d = DINOS[m.sp], f = fwd(m.yaw), y0 = m.y || 0, L = d.L;
+  const nk = d.b === 'apato' ? .3 : d.b === 'raptor' || d.b === 'trex' ? .38 : .42;
+  return { head: [m.x + f[0] * L * nk, y0 + d.eye, m.z + f[1] * L * nk], chest: [m.x + f[0] * L * .1, y0 + d.eye * .62, m.z + f[1] * L * .1], hips: [m.x - f[0] * L * .08, y0 + d.eye * .55, m.z - f[1] * L * .08], sacs: null, r: d.rad };
+}
+
+// ---- 8b_jungle.js
+/* ================= DİNOZOR ÇAĞI: the jungle =================
+   A 660 m square of Cretaceous forest far from the city: a winding river, a lake, ferns, giant trees,
+   cliffs all around, the broken portal camp, an older expedition's wreck, nests and bones. */
+const CAMP = { x: JX, z: JZ + 215 }, OLDCAMP = { x: JX - 215, z: JZ + 105 }, REXNEST = { x: JX + 195, z: JZ - 205 }, LAKE = { x: JX - 170, z: JZ - 165, r: 40 };
+const JTREES = [], JBUSH = [], JROCKS = [], JNOTES = [], JNESTS = [], JCHUNKS = [];
+const riverZ = x => JZ - 35 + 38 * Math.sin((x - JX) / 80) + 12 * Math.sin((x - JX) / 23);
+const riverW = x => 10 + 3 * Math.sin(x / 41);
+function inRiver(x, z) { return Math.abs(z - riverZ(x)) < riverW(x) / 2 && Math.abs(x - JX) < JH + 40; }
+function inLake(x, z) { return Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r; }
+function inWater(x, z) { return inRiver(x, z) || inLake(x, z); }
+function inJungle(x, z) { return Math.abs(x - JX) < JH + 60 && Math.abs(z - JZ) < JH + 60; }
+let JMAT = null;
+function buildJungle() {
+  if (DINO.world) return; DINO.world = true;
+  const g = G.jungle = new THREE.Group(); scene.add(g); g.visible = false;
+  const rnd = mulberry(4242), rr2 = (a, b) => a + (b - a) * rnd(), pk = a => a[Math.floor(rnd() * a.length)];
+  const VC = (geo, col, jit) => { const n = geo.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const j = 1 + (rnd() - .5) * (jit || 0); c[i * 3] = col[0] * j; c[i * 3 + 1] = col[1] * j; c[i * 3 + 2] = col[2] * j; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
+  const NI = geo => geo.index ? geo.toNonIndexed() : geo;
+  const merge = list => BufferGeometryUtils.mergeGeometries(list.map(x => { const q = NI(x); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k); return q; }));
+  JMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 });
+  const leafM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
+  // ground: moss, mud near water, dirt clearings
+  const GS_ = 2 * JH + 140, gg = new THREE.PlaneGeometry(GS_, GS_, 150, 150).rotateX(-Math.PI / 2); gg.translate(JX, 0, JZ);
+  { const p = gg.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), n = (Math.sin(x * .07) * Math.sin(z * .06) + Math.sin(x * .23 + z * .17) * .5) * .5 + .5, nr = rnd();
+      let col = [.16 + n * .08, .24 + n * .12, .08 + n * .04];
+      const dw = Math.abs(z - riverZ(x)) - riverW(x) / 2; if (dw < 6) { const k = 1 - Math.max(0, dw) / 6; col = [col[0] * (1 - k) + .2 * k, col[1] * (1 - k) + .17 * k, col[2] * (1 - k) + .11 * k]; }
+      const dc = Math.hypot(x - CAMP.x, z - CAMP.z); if (dc < 26) { const k = 1 - dc / 26; col = [col[0] * (1 - k) + .3 * k, col[1] * (1 - k) + .25 * k, col[2] * (1 - k) + .16 * k]; }
+      c[i * 3] = col[0] * (.9 + nr * .2); c[i * 3 + 1] = col[1] * (.9 + nr * .2); c[i * 3 + 2] = col[2] * (.9 + nr * .2);
+      if (!inWater(x, z)) p.setY(i, (Math.sin(x * .05) * Math.cos(z * .04)) * .08); }
+    gg.setAttribute('color', new THREE.BufferAttribute(c, 3)); gg.computeVertexNormals(); }
+  const ground = new THREE.Mesh(gg, JMAT); ground.receiveShadow = true; g.add(ground);
+  // water: river strip + lake
+  const wm = new THREE.MeshStandardMaterial({ color: 0x24423a, roughness: .08, metalness: .3, transparent: true, opacity: .88 });
+  { const pts = [], idx = []; let n = 0; for (let x = JX - JH - 70; x <= JX + JH + 70; x += 5) { const z = riverZ(x), w = riverW(x) / 2 + .8; pts.push(x, .07, z - w, x, .07, z + w); if (n) idx.push(n * 2 - 2, n * 2 - 1, n * 2, n * 2 - 1, n * 2 + 1, n * 2); n++; }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); rg.setIndex(idx); rg.computeVertexNormals(); const rv = new THREE.Mesh(rg, wm); rv.receiveShadow = true; g.add(rv); }
+  { const lk = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r + 1, 40).rotateX(-Math.PI / 2), wm); lk.position.set(LAKE.x, .07, LAKE.z); g.add(lk); }
+  // excluded spots for trees
+  const clear = (x, z, pad) => inWater(x, z) || Math.abs(z - riverZ(x)) < riverW(x) / 2 + (pad || 2) || Math.hypot(x - CAMP.x, z - CAMP.z) < 26 || Math.hypot(x - OLDCAMP.x, z - OLDCAMP.z) < 14 || Math.hypot(x - REXNEST.x, z - REXNEST.z) < 20 || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4;
+  // --- tree shapes (one merged geometry each, vertex coloured)
+  const brown = [.27, .2, .14], dark = [.2, .15, .1];
+  const T_BROAD = merge([VC(new THREE.CylinderGeometry(.32, .55, 9, 7).translate(0, 4.5, 0), brown, .15),
+    ...[[0, 9.5, 0, 3.6], [1.8, 8.6, .9, 2.8], [-1.6, 8.8, -1.1, 3], [.4, 11, -.6, 2.6], [-.6, 10.4, 1.7, 2.6]].map(([x, y, z, r]) => VC(new THREE.IcosahedronGeometry(r, 1).scale(1, .72, 1).translate(x, y, z), [.12 + rnd() * .05, .24 + rnd() * .08, .08], .3))]);
+  const T_CONI = merge([VC(new THREE.CylinderGeometry(.28, .5, 15, 7).translate(0, 7.5, 0), dark, .1),
+    ...[[13.5, 3.2], [15, 2.6], [16.2, 1.8], [11.8, 3.6]].map(([y, r]) => VC(new THREE.ConeGeometry(r, 1.6, 9).translate(0, y, 0), [.09, .19, .1], .25))]);
+  const frond = (a, l) => { const p = new THREE.PlaneGeometry(.9, l, 1, 3); const ps = p.attributes.position; for (let i = 0; i < ps.count; i++) { const y = ps.getY(i) + l / 2; ps.setZ(i, -y * y * .06); ps.setY(i, y); } p.computeVertexNormals(); return VC(p.rotateX(-1.1).rotateY(a).translate(0, 0, 0), [.16, .32, .1], .3); };
+  const T_PALM = merge([VC(new THREE.CylinderGeometry(.2, .32, 6, 6).translate(0, 3, 0), [.32, .26, .17], .2), ...Array.from({ length: 9 }, (_, i) => frond(i * TAU / 9, 3.4).translate(0, 6, 0))]);
+  const T_GIANT = merge([VC(new THREE.CylinderGeometry(1.1, 2, 24, 9).translate(0, 12, 0), [.24, .18, .12], .15), ...Array.from({ length: 4 }, (_, i) => VC(new THREE.CylinderGeometry(.25, .7, 6, 5).rotateZ(1).rotateY(i * TAU / 4).translate(Math.cos(i * TAU / 4) * 1.6, 1.2, -Math.sin(i * TAU / 4) * 1.6), [.24, .18, .12], .1)),
+    ...[[0, 24, 0, 7], [4, 21.5, 2, 5], [-4, 22, -2, 5.5], [1, 26.5, -3, 4.5], [-2, 25, 3.5, 4.5]].map(([x, y, z, r]) => VC(new THREE.IcosahedronGeometry(r, 1).scale(1, .65, 1).translate(x, y, z), [.1, .22, .08], .3))]);
+  const FERN = merge(Array.from({ length: 7 }, (_, i) => frond(i * TAU / 7 + .3, 1.3)));
+  const BUSH = VC(new THREE.IcosahedronGeometry(1, 1).scale(1.2, .75, 1.2).translate(0, .55, 0), [.12, .25, .09], .35);
+  const BERRY = merge([VC(new THREE.IcosahedronGeometry(1, 1).scale(1.1, .7, 1.1).translate(0, .5, 0), [.11, .23, .1], .3), ...Array.from({ length: 10 }, () => VC(new THREE.IcosahedronGeometry(.09, 0).translate(rr2(-.8, .8), rr2(.6, 1.05), rr2(-.8, .8)), [.6, .08, .1], .2))]);
+  const ROCK = (() => { const r = new THREE.DodecahedronGeometry(1, 1); const p = r.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .3), p.getY(i) * .7 * (1 + (rnd() - .5) * .3), p.getZ(i) * (1 + (rnd() - .5) * .3)); r.computeVertexNormals(); return VC(r, [.34, .33, .3], .2); })();
+  // instanced, in 64 m chunks so whole chunks get culled
+  const CH = 64, buckets = new Map();
+  const place = (kind, geo, mat, x, z, s, rot, extra) => { const key = kind + '|' + Math.floor((x - JX + 400) / CH) + ',' + Math.floor((z - JZ + 400) / CH); let b = buckets.get(key); if (!b) { b = { kind, geo, mat, list: [] }; buckets.set(key, b); } b.list.push([x, z, s, rot, extra]); return { b, i: b.list.length - 1 }; };
+  for (let i = 0; i < 2300; i++) {
+    const x = JX + rr2(-JH + 10, JH - 10), z = JZ + rr2(-JH + 10, JH - 10); if (clear(x, z)) continue;
+    const nearW = Math.abs(z - riverZ(x)) < riverW(x) / 2 + 14 || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 18, north = z < JZ - 120;
+    const kind = rnd() < .012 ? 'giant' : nearW ? (rnd() < .65 ? 'palm' : 'broad') : north ? (rnd() < .6 ? 'coni' : 'broad') : (rnd() < .78 ? 'broad' : rnd() < .5 ? 'palm' : 'coni');
+    const s = kind === 'giant' ? rr2(.9, 1.2) : rr2(.7, 1.35), rot = rnd() * TAU;
+    const geo = { broad: T_BROAD, coni: T_CONI, palm: T_PALM, giant: T_GIANT }[kind];
+    const ref = place('tree:' + kind, geo, JMAT, x, z, s, rot);
+    const r = (kind === 'giant' ? 1.6 : kind === 'palm' ? .3 : .45) * s;
+    const t = { id: 'jt' + JTREES.length, x, z, hp: kind === 'giant' ? 99 : 4, r, kind, ref, jungle: 1 }; t.col = colAdd(x - r, z - r, x + r, z + r, 12); JTREES.push(t);
+  }
+  for (let i = 0, nF = Q().lite ? 2800 : 6500; i < nF; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (inWater(x, z) || Math.hypot(x - CAMP.x, z - CAMP.z) < 12) continue; place('fern', FERN, leafM, x, z, rr2(.7, 1.6), rnd() * TAU); }
+  for (let i = 0; i < 1300; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (clear(x, z, 1)) continue; const berry = rnd() < .1; const s = rr2(.8, 1.8); place(berry ? 'berry' : 'bush', berry ? BERRY : BUSH, JMAT, x, z, s, rnd() * TAU); JBUSH.push({ x, z, r: s * 1.1, berry, id: 'jb' + i }); }
+  for (let i = 0; i < 320; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (clear(x, z, 1)) continue; const s = rnd() < .75 ? rr2(.35, .9) : rr2(1.4, 3.4); place('rock', ROCK, JMAT, x, z, s, rnd() * TAU); const rk = { x, z, s, id: 'jr' + i }; if (s > 1.1) rk.col = colAdd(x - s * .8, z - s * .8, x + s * .8, z + s * .8, s * 1.2); JROCKS.push(rk); }
+  // cliffs all around (and the colliders that keep everyone in)
+  for (let k = 0; k < 4; k++) for (let t = -JH - 40; t <= JH + 40; t += 14) {
+    const s = rr2(9, 16), off = JH + 14 + rr2(0, 10); const x = k < 2 ? JX + t : JX + (k === 2 ? -off : off), z = k < 2 ? JZ + (k === 0 ? -off : off) : JZ + t;
+    place('cliff', ROCK, JMAT, x, z, s, rnd() * TAU, [1, 1.9, 1]);
+  }
+  colAdd(JX - JH - 20, JZ - JH - 30, JX + JH + 20, JZ - JH - 12, 30); colAdd(JX - JH - 20, JZ + JH + 12, JX + JH + 20, JZ + JH + 30, 30);
+  colAdd(JX - JH - 30, JZ - JH - 20, JX - JH - 12, JZ + JH + 20, 30); colAdd(JX + JH + 12, JZ - JH - 20, JX + JH + 30, JZ + JH + 20, 30);
+  // build the chunk meshes
+  const M4_ = new THREE.Matrix4(), Q_ = new THREE.Quaternion(), YV = new THREE.Vector3(0, 1, 0), SV = new THREE.Vector3(), PV = new THREE.Vector3();
+  for (const b of buckets.values()) {
+    const im = new THREE.InstancedMesh(b.geo, b.mat, b.list.length);
+    b.list.forEach(([x, z, s, rot, ex], i) => { PV.set(x, b.kind === 'cliff' ? s * .4 : 0, z); Q_.setFromAxisAngle(YV, rot); SV.set(s * (ex ? ex[0] : 1), s * (ex ? ex[1] : 1), s * (ex ? ex[2] : 1)); M4_.compose(PV, Q_, SV); im.setMatrixAt(i, M4_); });
+    im.castShadow = /tree|rock|cliff/.test(b.kind); im.receiveShadow = true; im.computeBoundingSphere(); g.add(im);
+    b.im = im; JCHUNKS.push({ im, kind: b.kind, x: b.list[0][0], z: b.list[0][1], near: b.kind === 'fern' || b.kind === 'bush' || b.kind === 'berry' ? 110 : 0 });
+  }
+  for (const t of JTREES) { t.im = t.ref.b.im; t.ii = t.ref.i; }
+  // volcano on the northern horizon
+  { const v = new THREE.Mesh(new THREE.ConeGeometry(150, 170, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 1 })); v.position.set(JX + 60, 70, JZ - JH - 120); g.add(v);
+    const lava = new THREE.Mesh(new THREE.CircleGeometry(24, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a1a })); lava.position.set(JX + 60, 150, JZ - JH - 120); g.add(lava); DINO.lava = lava; }
+  buildCamp(g); buildOldCamp(g); buildNests(g);
+}
+function jChunkVis() { // hide small plants far away; trees use the far plane
+  const lite = Q().lite, nr = lite ? 55 : 110;
+  for (const c of JCHUNKS) if (c.near) c.im.visible = Math.abs(c.x - P.x) < nr + 64 && Math.abs(c.z - P.z) < nr + 64;
+}
+function hideJTree(t) { if (!t.im) return; const m = new THREE.Matrix4(); t.im.getMatrixAt(t.ii, m); m.scale(new THREE.Vector3(.0001, .0001, .0001)); t.im.setMatrixAt(t.ii, m); t.im.instanceMatrix.needsUpdate = true; t.hidden = 1; }
+
+/* ---------- the portal camp ---------- */
+const PORTAL = { x: CAMP.x, z: CAMP.z - 9, on: 0, disc: null, ring: null, light: null };
+const TENT = { x: CAMP.x + 8, z: CAMP.z + 4 }, CFIRE = { x: CAMP.x + 2, z: CAMP.z + 2, lit: 0 };
+function portalMat() {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uOn: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform float uT; uniform float uOn; varying vec2 vU;
+      void main(){ vec2 p = vU - .5; float r = length(p) * 2., a = atan(p.y, p.x);
+        float sw = sin(a * 5. + r * 14. - uT * 5.) * .5 + .5, sw2 = sin(a * 3. - r * 9. + uT * 3.) * .5 + .5;
+        vec3 c = mix(vec3(.2,.55,1.), vec3(.8,.95,1.), sw * sw2) * (1.4 - r) + vec3(1.) * smoothstep(.25, 0., r);
+        float al = smoothstep(1., .85, r) * uOn; gl_FragColor = vec4(c * (1. + uOn), al); }` });
+}
+function buildCamp(g) {
+  const metal = new THREE.MeshStandardMaterial({ color: 0x5a5e64, roughness: .35, metalness: .8 }), dark = new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: .5, metalness: .6 });
+  const glow = new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0x3aa0ff, emissiveIntensity: .6, roughness: .3 });
+  const P0 = PORTAL; const grp = new THREE.Group(); grp.position.set(P0.x, 0, P0.z); g.add(grp);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, .38, 12, 40), metal); ring.position.y = 3.6; ring.castShadow = true; grp.add(ring); P0.ring = ring;
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, l = new THREE.Mesh(new THREE.BoxGeometry(.25, .25, .25), glow); l.position.set(Math.cos(a) * 3.2, 3.6 + Math.sin(a) * 3.2, .35); grp.add(l); }
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, .5, 24), dark); base.position.y = .25; base.receiveShadow = true; grp.add(base);
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.4, 1.2), dark); leg.position.set(s * 3.2, .9, 0); grp.add(leg); }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3, 48), portalMat()); disc.position.y = 3.6; grp.add(disc); P0.disc = disc; disc.visible = false;
+  // broken consoles, cables, crates
+  for (const [x, z, r] of [[-5.5, 2, .4], [5.4, 1.6, -.5]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, .8), dark); c.position.set(x, .55, z); c.rotation.y = r; c.castShadow = true; grp.add(c); const s = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .6), new THREE.MeshStandardMaterial({ color: 0x112233, emissive: 0x2288ff, emissiveIntensity: .4 })); s.position.set(x, 1.12, z); s.rotation.set(-1.1, r, 0); grp.add(s); colAdd(P0.x + x - .9, P0.z + z - .6, P0.x + x + .9, P0.z + z + .6, 1.2); }
+  for (let i = 0; i < 8; i++) { const cab = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, rr(3, 6), 5), dark); cab.rotation.z = Math.PI / 2; cab.rotation.y = R() * TAU; cab.position.set(rr(-5, 5), .06, rr(-2, 4)); grp.add(cab); }
+  colAdd(P0.x - 3.6, P0.z - .7, P0.x - 2.8, P0.z + .7, 7); colAdd(P0.x + 2.8, P0.z - .7, P0.x + 3.6, P0.z + .7, 7);
+  const crateM = new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: .7 });
+  for (const [x, z] of [[-6, 7], [-4.6, 8.4], [6.8, 9.5]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.1, .8, .8), crateM); c.position.set(CAMP.x + x, .4, CAMP.z + z); c.rotation.y = x; c.castShadow = true; g.add(c); colAdd(CAMP.x + x - .6, CAMP.z + z - .5, CAMP.x + x + .6, CAMP.z + z + .5, .9); }
+  // tent (sleep) and fire ring
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(2.4, 2.3, 4, 1, true), new THREE.MeshStandardMaterial({ color: 0x5e6a46, roughness: .9, side: THREE.DoubleSide })); tent.position.set(TENT.x, 1.15, TENT.z); tent.rotation.y = Math.PI / 4; tent.castShadow = true; g.add(tent);
+  const stoneM = new THREE.MeshStandardMaterial({ color: 0x4a4744, roughness: .95 });
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, st = new THREE.Mesh(new THREE.DodecahedronGeometry(.22, 0), stoneM); st.position.set(CFIRE.x + Math.cos(a) * .7, .12, CFIRE.z + Math.sin(a) * .7); g.add(st); }
+  const logs = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1, 5).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a1c12 })); logs.position.set(CFIRE.x, .1, CFIRE.z); g.add(logs);
+  CFIRE.L = { x: CFIRE.x, y: .8, z: CFIRE.z, on: false, fl: .4, c: [1.8, .8, .3], zone: 'out' }; LIGHTS.push(CFIRE.L);
+  P0.light = { x: P0.x, y: 3.6, z: P0.z + .5, on: false, fl: .1, c: [.6, 1.2, 2.4], zone: 'out' }; LIGHTS.push(P0.light);
+}
+function buildOldCamp(g) {
+  const cl = new THREE.MeshStandardMaterial({ color: 0x6a5a40, roughness: 1, side: THREE.DoubleSide }), bone = new THREE.MeshStandardMaterial({ color: 0xd0c4a8, roughness: .7 }), met = new THREE.MeshStandardMaterial({ color: 0x6a6e72, roughness: .4, metalness: .7 });
+  const t = new THREE.Mesh(new THREE.ConeGeometry(2, 1.4, 4, 1, true), cl); t.position.set(OLDCAMP.x, .5, OLDCAMP.z); t.rotation.set(.4, .5, .2); g.add(t);
+  const probe = new THREE.Group(); probe.position.set(OLDCAMP.x + 5, .6, OLDCAMP.z - 3); probe.rotation.set(.3, 1, .5); g.add(probe);
+  probe.add(new THREE.Mesh(new THREE.CylinderGeometry(.6, .8, 2.2, 10), met)); const ant = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.6, 4), met); ant.position.y = 1.6; probe.add(ant);
+  colAdd(OLDCAMP.x + 4, OLDCAMP.z - 4, OLDCAMP.x + 6, OLDCAMP.z - 2, 1.2);
+  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 5), bone); b.position.set(OLDCAMP.x + rr(-3, 3), .05, OLDCAMP.z + rr(-3, 3)); b.rotation.set(Math.PI / 2, R() * 3, 0); g.add(b); }
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), bone); skull.position.set(OLDCAMP.x - 1, .1, OLDCAMP.z + 1.5); g.add(skull);
+}
+function buildNests(g) {
+  const egg = new THREE.MeshStandardMaterial({ color: 0xd8d0b8, roughness: .5 }), nest = new THREE.MeshStandardMaterial({ color: 0x3a2e1e, roughness: 1 }), bone = new THREE.MeshStandardMaterial({ color: 0xd4c8aa, roughness: .7 });
+  const mk = (x, z, sp, n, big) => { const r = new THREE.Mesh(new THREE.TorusGeometry(big ? 2.2 : 1.1, big ? .5 : .28, 6, 14).rotateX(Math.PI / 2), nest); r.position.set(x, .2, z); g.add(r); const eggs = []; for (let i = 0; i < n; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(big ? .3 : .16, 8, 6), egg); e.scale.y = 1.3; e.position.set(x + rr(-.6, .6) * (big ? 2 : 1), big ? .35 : .2, z + rr(-.6, .6) * (big ? 2 : 1)); g.add(e); eggs.push(e); } JNESTS.push({ x, z, sp, eggs, id: 'nest' + JNESTS.length }); };
+  mk(REXNEST.x, REXNEST.z, DKEY.trex.i, 4, 1);
+  mk(JX - 60, riverZ(JX - 60) - 22, DKEY.maia.i, 6); mk(JX + 80, riverZ(JX + 80) + 26, DKEY.para.i, 5); mk(JX - 120, JZ + 160, DKEY.ovi.i, 6);
+  // a long dead giant's rib cage by the T-rex nest
+  for (let i = 0; i < 9; i++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(2.6 - Math.abs(i - 4) * .2, .14, 5, 12, Math.PI), bone); rib.position.set(REXNEST.x - 10 + i * 1.6, 0, REXNEST.z + 9); rib.rotation.y = Math.PI / 2; g.add(rib); }
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 16, 6).rotateZ(Math.PI / 2), bone); spine.position.set(REXNEST.x - 3.6, 2.5, REXNEST.z + 9); g.add(spine);
+  // notes from the first expedition
+  const paper = new THREE.MeshStandardMaterial({ color: 0xe8e0c8, roughness: .9 });
+  for (const [x, z] of [[OLDCAMP.x + 1, OLDCAMP.z - 1], [OLDCAMP.x + 5.5, OLDCAMP.z - 1.5], [LAKE.x + LAKE.r + 4, LAKE.z], [REXNEST.x - 14, REXNEST.z + 14], [JX + 40, riverZ(JX + 40) - 9], [JX - 250, JZ - 240]]) {
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(.28, .38).rotateX(-Math.PI / 2), paper); n.position.set(x, .03, z); n.rotation.y = R() * 3; g.add(n); JNOTES.push({ x, z, id: 'dn' + JNOTES.length, mesh: n });
+  }
+}
+
+// ---- 8c_dino_game.js
+/* ================= DİNOZOR ÇAĞI: behaviour, ecosystem, survival ================= */
+const DRES_N = { wood: 'odun', metal: 'taş', cloth: 'lif', hide: 'deri', bone: 'kemik', meat: 'çiğ et', dirty: 'kirli su', food: 'yiyecek', water: 'su', chem: 'reçine' };
+const dinoTargets = () => { const L = humansOut(); for (const a of ALLY) if (a.alive && a.zone === 'out') L.push(a); return L; };
+const isPredator = d => d.A.diet === 'c';
+const nearFire = (x, z, r) => (CFIRE.lit && Math.hypot(x - CFIRE.x, z - CFIRE.z) < r) || CAMPF.some(f => Math.hypot(x - f.x, z - f.z) < r) || FLARES.some(f => Math.hypot(x - f.x, z - f.z) < r * .8);
+
+function spawnDino(sp, x, z, o) {
+  if (isClient()) return null;
+  const d = DINOS[sp]; if (blocked(x, z, Math.min(1.2, d.rad))) return null; if (inWater(x, z) && !d.A.fly) return null;
+  const k = (1 + Math.max(0, S.day - 3) * .006) * DK(.75, 1, 1.35);
+  const m = Object.assign({ type: 'dino', dino: 1, sp, x, z, y: d.A.fly ? rr(14, 26) : 0, yaw: R() * TAU, hp: d.hp * k, maxhp: d.hp * k, alive: true, state: 'wander', tx: x, tz: z, t: rr(1, 5), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc, spd: 0, voice: rr(2, 9), dead: 0, stuck: 0, src: null, heardT: -9, atkCd: 0, hunger: R(), alertT: 0, home: { x, z }, k }, o || {});
+  m.id = ++MID; MONS.push(m); return m;
+}
+function dinoHear(m, x, z, r, src, loud) {
+  const d = DINOS[m.sp]; if (m.state === 'eat' && !loud) return;
+  const asleep = m.state === 'sleep'; if (asleep && !loud) return;
+  if (d.A.diet === 'h') { // herbivores: big or close noise = run
+    if (d.a === 'giant') return;
+    if (d.a === 'tank') { if (Math.hypot(x - m.x, z - m.z) < 14) { m.state = 'alert'; m.t = 3; m.src = src; m.tx = x; m.tz = z; } return; }
+    m.state = 'flee'; m.t = rr(4, 8); m.fx = x; m.fz = z; return;
+  }
+  // predators: come and look (or come straight in when it was loud)
+  if (m.state === 'chase' || m.state === 'attack') return;
+  if (src && src !== m && (src === P || src.isRemote || ALLY.includes(src)) && loud && d.a !== 'swarm') { m.target = src; m.state = d.A.roar && !m.roared ? 'roar' : 'chase'; m.t = d.A.roar ? 1.6 : 0; return; }
+  m.state = 'invest'; m.tx = x + rr(-3, 3); m.tz = z + rr(-3, 3); m.t = rr(6, 12); m.heardT = T;
+}
+// can it see this target? (daylight, crouching, bushes, trees in the way)
+function dinoSees(m, h) {
+  const d = DINOS[m.sp], dx = h.x - m.x, dz = h.z - m.z, dist = Math.hypot(dx, dz);
+  let R_ = d.A.sight * (dayK() < .35 ? (d.night ? 1.3 : .45) : 1); if (h === P && P.crouch) R_ *= .6; if ((h === P ? P.flOn : h.fl) && dayK() < .35) R_ *= 1.6;
+  if (h === P && P.crouch && JBUSH.some(b => Math.abs(b.x - P.x) < b.r && Math.abs(b.z - P.z) < b.r)) R_ *= .35;
+  if (dist > R_) return false;
+  const f = fwd(m.yaw); if ((dx * f[0] + dz * f[1]) / Math.max(.01, dist) < -.2 && dist > 6) return false;
+  const ey = (m.y || 0) + d.eye, hit = rayCol(m.x, Math.min(ey, 3), m.z, dx / dist, 0, dz / dist, dist); return !(hit != null && isFinite(hit) && hit < dist - 1);
+}
+function dinoVoice(m, kind) {
+  const d = DINOS[m.sp], s = spat(m.x, m.z), big = clamp(d.L / 12, .15, 2.4), v = Math.min(1.5, s[0] * (.6 + big * .5));
+  if (v < .02) return;
+  const rate = clamp(1.4 - big * .45, .45, 2.2);
+  if (kind === 'roar') { if (big > 1) { AU.roar(Math.min(1.6, v * 1.2)); shake(Math.min(1.2, v)); } else AU.play('growl', v, s[1], rate); }
+  else if (kind === 'call') { if (d.A.diet === 'h') AU.play(R() < .5 ? 'groan' : 'moans', v * .7, s[1], rate * 1.3); else AU.play('growl', v * .8, s[1], rate); }
+  else if (kind === 'hiss') AU.play('alert', v, s[1], rate * 1.2);
+  else if (kind === 'step' && big > .9) { AU.thud(Math.min(1.2, v * .8), s[1]); if (s[0] > .35) shake(Math.min(.5, (s[0] - .3) * big * .5)); }
+}
+function updateDino(m, dt) {
+  const d = DINOS[m.sp], A = d.A;
+  if (!m.alive) { m.dead += dt; return; }
+  m.t -= dt; m.atkCd -= dt; m.voice -= dt; m.hunger = Math.min(1, m.hunger + dt / 300);
+  if (m.atkT > 0) m.atkT -= dt;
+  const night = dayK() < .35, H = dinoTargets();
+  let sp = 0, tx = m.tx, tz = m.tz;
+  // the nearest person it can see
+  let seen = null, sd = 1e9; for (const h of H) { const dd = Math.hypot(h.x - m.x, h.z - m.z); if (dd < sd && dd < A.sight * 1.4 && dinoSees(m, h)) { seen = h; sd = dd; } }
+  // sleeping animals (day species at night)
+  if (night && !d.night && A.diet === 'h' && m.state === 'wander' && R() < dt * .1) { m.state = 'sleep'; m.t = rr(30, 90); }
+  if (m.state === 'sleep') { if (m.t <= 0 || (seen && sd < 8)) m.state = 'wander'; m.spd = 0; return; }
+  // fire keeps most of them away
+  if (A.diet === 'c' && d.a !== 'swarm' && nearFire(m.x, m.z, d.a === 'apex' ? 14 : 10) && m.state !== 'flee') { m.state = 'flee'; m.fx = CFIRE.x; m.fz = CFIRE.z; m.t = 3; }
+  switch (m.state) {
+    case 'wander': case 'graze': {
+      if (A.diet === 'h') {
+        if (seen && (d.a === 'herd' || d.a === 'skittish') && sd < A.sight * .6) { m.state = 'flee'; m.fx = seen.x; m.fz = seen.z; m.t = rr(5, 9); alertHerd(m, seen.x, seen.z); break; }
+        if (seen && d.a === 'tank' && sd < 14) { m.state = 'alert'; m.target = seen; m.t = 2.5; dinoVoice(m, 'call'); break; }
+      } else if (seen && (A.diet === 'c')) {
+        const brave = d.a === 'apex' || d.a === 'hunter' || d.a === 'raptor' || d.a === 'swarm' || d.a === 'flyer';
+        if (brave && (m.hunger > .25 || d.a === 'apex' || sd < 14)) { m.target = seen; m.state = d.a === 'raptor' ? 'stalk' : A.roar && !m.roared ? 'roar' : 'chase'; m.t = A.roar ? 1.8 : rr(4, 7); if (d.a === 'raptor') packCall(m, seen); break; }
+      }
+      // carnivores also hunt animals
+      if (A.diet === 'c' && m.hunger > .55 && d.a !== 'flyer' && R() < dt * .2) { const prey = MONS.find(o => o.alive && o.dino && o !== m && DINOS[o.sp].A.diet === 'h' && DINOS[o.sp].L < d.L * 1.3 && Math.hypot(o.x - m.x, o.z - m.z) < 60); if (prey) { m.prey = prey; m.state = 'hunt'; m.t = 25; break; } }
+      if (m.t <= 0) { // pick a new spot nearby
+        const a = R() * TAU, r = d.a === 'giant' ? rr(10, 30) : rr(6, 22); m.tx = m.home.x + Math.cos(a) * r + rr(-10, 10); m.tz = m.home.z + Math.sin(a) * r + rr(-10, 10); m.t = rr(6, 16); m.state = R() < .5 && A.diet === 'h' ? 'graze' : 'wander';
+        if (m.voice <= 0) { m.voice = rr(8, 25); dinoVoice(m, 'call'); }
+      }
+      sp = m.state === 'graze' ? (Math.hypot(m.tx - m.x, m.tz - m.z) > 2 ? d.walk * .7 : 0) : d.walk; tx = m.tx; tz = m.tz;
+      break;
+    }
+    case 'alert': { // tanks: stare, stomp, then charge if you stay close
+      const t = m.target; if (!t || !t.alive || Math.hypot(t.x - m.x, t.z - m.z) > 22) { m.state = 'wander'; break; }
+      m.yaw = lerpA(m.yaw, Math.atan2(-(t.x - m.x), -(t.z - m.z)), dt * 4);
+      const dd = Math.hypot(t.x - m.x, t.z - m.z), calm = t === P && P.crouch && P.spd < 1.5;
+      if (m.t <= 0) { if (dd < 9 && !calm) { m.state = 'chase'; m.t = 4; dinoVoice(m, 'roar'); } else if (calm || dd > 13) { m.state = 'wander'; m.t = 2; } else m.t = 1.5; }
+      break;
+    }
+    case 'roar': { // big carnivores announce themselves
+      const t = m.target; if (t) m.yaw = lerpA(m.yaw, Math.atan2(-(t.x - m.x), -(t.z - m.z)), dt * 5);
+      if (!m.roared) { m.roared = 1; dinoVoice(m, 'roar'); noise(m.x, m.z, 60, m); m.atkT = 1.2; }
+      if (m.t <= 0) { m.state = 'chase'; m.t = rr(14, 22); }
+      break;
+    }
+    case 'stalk': { // raptors: come in slowly around the target, then all rush together
+      const t = m.target; if (!t || !t.alive) { m.state = 'wander'; break; }
+      const dd = Math.hypot(t.x - m.x, t.z - m.z), ang = Math.atan2(m.z - t.z, m.x - t.x) + (m.flank || 0) * dt * .4;
+      tx = t.x + Math.cos(ang) * 13; tz = t.z + Math.sin(ang) * 13; sp = d.walk * 1.4;
+      if (m.voice <= 0) { m.voice = rr(2, 4); dinoVoice(m, 'hiss'); }
+      if (m.t <= 0 || dd < 9 || (seen === t && sd < 11)) { m.state = 'chase'; m.t = rr(8, 14); for (const o of MONS) if (o.pack === m.pack && o.alive && o.state === 'stalk') { o.state = 'chase'; o.t = rr(8, 14); } }
+      break;
+    }
+    case 'chase': {
+      const t = m.target; if (!t || !t.alive || (t === P && P.zone !== 'out')) { m.state = 'wander'; m.t = 2; break; }
+      const dd = Math.hypot(t.x - m.x, t.z - m.z);
+      if (seen === t) m.lost = 0; else m.lost = (m.lost || 0) + dt;
+      if (m.lost > (d.a === 'apex' ? 9 : 6) || m.t <= -20) { m.state = 'invest'; m.tx = t.x; m.tz = t.z; m.t = 8; m.roared = 0; break; }
+      tx = t.x; tz = t.z; sp = d.run * m.k * (m.hp < m.maxhp * .25 ? .7 : 1) * (inWater(m.x, m.z) ? .6 : 1);
+      if (d.a === 'raptor' && dd < 9 && dd > 4 && m.atkCd <= 0 && R() < dt * 2) { m.state = 'leap'; m.lp = { t: 0, d: .5, x0: m.x, z0: m.z, x1: t.x, z1: t.z, h: 1.6, tg: t }; break; }
+      if (dd < d.rad + 1.4 + (d.a === 'flyer' ? 2 : 0)) { m.state = 'attack'; m.atkT = .55; m.atkCd = rr(.9, 1.6) * (d.a === 'apex' ? 1.3 : 1); }
+      if (m.voice <= 0) { m.voice = rr(3, 6); dinoVoice(m, d.a === 'raptor' ? 'hiss' : 'roar'); }
+      // big ones break walls
+      if ((d.a === 'apex' || d.a === 'tank') && m.stuck > .6) for (const st of [...STRUCTS]) if (Math.hypot(st.x - m.x, st.z - m.z) < d.rad + 2.5) { damageStruct(st, 400 * dt); }
+      // retreat when badly hurt (not the apex)
+      if (m.hp < m.maxhp * .2 && d.a !== 'apex') { m.state = 'flee'; m.fx = t.x; m.fz = t.z; m.t = 10; }
+      break;
+    }
+    case 'attack': {
+      const t = m.target; if (!t) { m.state = 'wander'; break; }
+      m.yaw = lerpA(m.yaw, Math.atan2(-(t.x - m.x), -(t.z - m.z)), dt * 8);
+      if (m.atkT > 0 && m.atkT - dt <= .25) { const dd = Math.hypot(t.x - m.x, t.z - m.z); if (dd < d.rad + 2) { hurtAny(t, d.dmg * m.k * (d.a === 'apex' && t === P ? 1 : 1), m); if (t === P) shake(Math.min(1.5, d.dmg / 40)); const s = spat(m.x, m.z); AU.mhit(s[0], s[1]); } }
+      if (m.atkT <= 0) m.state = 'chase';
+      break;
+    }
+    case 'leap': {
+      const L = m.lp; L.t += dt; const k = Math.min(1, L.t / L.d);
+      m.x = L.x0 + (L.x1 - L.x0) * k; m.z = L.z0 + (L.z1 - L.z0) * k; m.y = 4 * L.h * k * (1 - k);
+      if (k >= 1) { m.y = 0; collide(m.x, m.z, .4); m.x = CX; m.z = CZ; m.state = 'chase'; m.atkCd = 1.4; if (L.tg && Math.hypot(L.tg.x - m.x, L.tg.z - m.z) < 2) { hurtAny(L.tg, d.dmg * 1.4 * m.k, m); if (L.tg === P) { shake(1); screenBlood(); } } }
+      m.spd = 6; return;
+    }
+    case 'invest': {
+      tx = m.tx; tz = m.tz; sp = d.walk * 1.3;
+      if (Math.hypot(tx - m.x, tz - m.z) < 2 || m.t <= 0) { m.state = 'wander'; m.t = rr(3, 8); }
+      if (m.voice <= 0) { m.voice = rr(4, 9); dinoVoice(m, 'hiss'); }
+      break;
+    }
+    case 'hunt': { // chasing another animal
+      const p = m.prey; if (!p || !p.alive) { if (p && !p.alive && Math.hypot(p.x - m.x, p.z - m.z) < 6) { m.state = 'eat'; m.t = rr(20, 40); m.food = p; } else m.state = 'wander'; break; }
+      tx = p.x; tz = p.z; sp = d.run * .9;
+      if (p.state !== 'flee') { p.state = 'flee'; p.fx = m.x; p.fz = m.z; p.t = 8; }
+      if (Math.hypot(p.x - m.x, p.z - m.z) < d.rad + DINOS[p.sp].rad + .8 && m.atkCd <= 0) { m.atkT = .55; m.atkCd = 1.2; p.hp -= d.dmg * 2.2; const s = spat(p.x, p.z); AU.splat(s[0], s[1]); blood(p.x, DINOS[p.sp].eye * .6, p.z, 10); if (p.hp <= 0) { killMon(p); dinoVoice(m, 'roar'); } }
+      if (m.t <= 0) m.state = 'wander';
+      break;
+    }
+    case 'eat': { m.spd = 0; m.hunger = Math.max(0, m.hunger - dt / 20); if (R() < dt * .5) { const s = spat(m.x, m.z); AU.splat(s[0] * .6, s[1]); } if (m.t <= 0 || (seen && sd < 9)) { m.state = seen && sd < 9 ? 'chase' : 'wander'; m.target = seen; } return; }
+    case 'flee': {
+      const ax = m.x - (m.fx != null ? m.fx : m.x), az = m.z - (m.fz != null ? m.fz : m.z), al = Math.hypot(ax, az) || 1;
+      tx = m.x + ax / al * 20; tz = m.z + az / al * 20; sp = d.run * .95; if (m.t <= 0) { m.state = 'wander'; m.t = 2; }
+      break;
+    }
+  }
+  if (d.A.fly) { // flyers circle high and dive
+    const tgt = m.state === 'chase' || m.state === 'attack' ? 1.5 : 18 + Math.sin(m.ph + T * .3) * 6; m.y += (tgt - (m.y || 0)) * Math.min(1, dt * (m.state === 'chase' ? 1.4 : .5));
+    if (m.state === 'wander') { const a = T * .25 + m.ph; tx = m.home.x + Math.cos(a) * 40; tz = m.home.z + Math.sin(a) * 40; sp = d.run * .6; }
+    if (sp > 0) { const dx = tx - m.x, dz = tz - m.z, dl = Math.hypot(dx, dz) || 1; m.x += dx / dl * Math.min(dl, sp * dt); m.z += dz / dl * Math.min(dl, sp * dt); m.yaw = lerpA(m.yaw, Math.atan2(-dx, -dz), dt * 3); }
+    m.spd = sp; return;
+  }
+  if (m.state === 'attack' || m.state === 'alert' || m.state === 'roar') { m.spd = 0; return; }
+  if (sp > 0) { moveEnt(m, tx, tz, sp, dt, Math.min(.6, d.rad * .35)); if (m.stuck > 2.5 && m.state !== 'chase') { m.t = 0; m.stuck = 0; } }
+  m.spd = sp;
+  // footsteps of the big ones
+  m.stepT = (m.stepT || 0) - dt * sp / Math.max(1, d.L * .2); if (m.stepT <= 0 && sp > .3) { m.stepT = 1; dinoVoice(m, 'step'); }
+}
+function alertHerd(m, x, z) { for (const o of MONS) if (o.alive && o.dino && o.sp === m.sp && o !== m && Math.hypot(o.x - m.x, o.z - m.z) < 40) { o.state = 'flee'; o.fx = x; o.fz = z; o.t = rr(5, 9); } if (m.sp === DKEY.para.i) dinoVoice(m, 'call'); }
+function packCall(m, t) { let i = 0; for (const o of MONS) if (o.alive && o.pack && o.pack === m.pack) { o.target = t; o.state = 'stalk'; o.flank = (i++ % 2 ? 1 : -1) * rr(.5, 1.5); o.t = rr(4, 8); } }
+
+/* ---------- who lives where, and when ---------- */
+function dinoDirector(dt) {
+  if (isClient() || S.phase !== 'day') return;
+  S.dspawnT = (S.dspawnT || 0) - dt; if (S.dspawnT > 0) return; S.dspawnT = 2;
+  const H = dinoTargets(); if (!H.length) return;
+  // forget far away ones
+  for (let i = MONS.length - 1; i >= 0; i--) { const m = MONS[i]; if (!m.dino) continue; const near = H.some(h => Math.hypot(h.x - m.x, h.z - m.z) < (m.alive ? 230 : 140)); if (!near && !m.boss && !(m.alive && m.state === 'chase')) MONS.splice(i, 1); }
+  const night = dayK() < .35, alive = MONS.filter(m => m.alive && m.dino), cap = Q().lite ? 9 : night ? 15 : 18;
+  if (alive.length >= cap) return;
+  const h = pick(H), a = R() * TAU, r = rr(75, 125), x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
+  if (!inJungle(x, z) || Math.abs(x - JX) > JH - 15 || Math.abs(z - JZ) > JH - 15 || Math.hypot(x - CAMP.x, z - CAMP.z) < 40) return;
+  // which species: herbivores most of the time, predators more at night and later on
+  const day = S.day, pool = DINOS.filter(d => {
+    if (d.a === 'apex') return day >= 3 && !alive.some(m => DINOS[m.sp].a === 'apex') && R() < (night ? .3 : .15) + day * .002;
+    if (d.night) return night; if (d.a === 'flyer') return !night && R() < .5;
+    if (d.a === 'raptor') return day >= 2 && R() < (night ? .7 : .35);
+    if (d.a === 'hunter') return day >= 2 && R() < (night ? .45 : .3);
+    if (d.a === 'giant') return Math.abs(z - riverZ(x)) < 80 || R() < .3;
+    return true; });
+  if (!pool.length) return;
+  const d = pick(pool), [n0, n1] = d.A.pack, n = Math.max(1, Math.round(rr(n0, n1 + .99) * (d.L > 15 ? .6 : 1)));
+  const pack = d.a === 'raptor' || d.a === 'swarm' ? ++MID : 0;
+  for (let i = 0; i < n && alive.length + i < cap + 3; i++) spawnDino(d.i, x + rr(-6, 6) * Math.max(1, d.L / 6), z + rr(-6, 6) * Math.max(1, d.L / 6), { pack, home: { x, z } });
+}
+
+/* ---------- survival: food, water, fire, trees, stone, butchering ---------- */
+const DCRAFT = [
+  { g: 'Ateş ve yemek', ic: 'campfire', l: [
+    { id: 'cook', n: 'Et pişir', ic: 'meat', c: { meat: 2, wood: 1 }, d: '+2 yiyecek (çiğ et hastalık yapar)', f: i => i.food += 2 },
+    { id: 'boil', n: 'Su kaynat', ic: 'droplet', c: { dirty: 2, wood: 1 }, d: '+2 temiz su', f: i => i.water += 2 },
+    { id: 'jerky', n: 'Kurutulmuş et', ic: 'flame', c: { meat: 4, wood: 2, cloth: 1 }, d: '+5 yiyecek', f: i => i.food += 5 },
+    { id: 'fire', n: 'Taşınabilir ateş', ic: 'campfire', c: { wood: 4, metal: 2 }, d: 'Envanterden yak. Yırtıcıların çoğu ateşe yaklaşmaz', f: i => i.fires = (i.fires || 0) + 1 },
+    { id: 'torch', n: 'Meşale ×2', ic: 'flame', c: { wood: 1, cloth: 2 }, d: 'X: at. Işık verir, yırtıcıları ürkütür', f: i => i.flares += 2 }] },
+  { g: 'Aletler ve silahlar', ic: 'sword', l: [
+    { id: 'saxe', n: 'Taş balta', ic: 'axe', c: { wood: 2, metal: 2, cloth: 1 }, d: 'Ağaç keser, sessiz yakın dövüş', f: i => i.w.axe = 1, ok: i => !i.w.axe },
+    { id: 'spear', n: 'Taş mızrak', ic: 'sword', c: { wood: 2, metal: 1, cloth: 1 }, d: 'Uzun menzilli yakın dövüş', f: i => i.w.spear = 1, ok: i => !i.w.spear },
+    { id: 'bow', n: 'Yay', ic: 'target', c: { wood: 3, cloth: 3 }, d: 'Sessiz uzak menzil. Ok gerekir', f: i => { i.w.bow = 1; i.mag.bow = 0; }, ok: i => !i.w.bow },
+    { id: 'arrows', n: 'Ok ×6', ic: 'target', c: { wood: 1, metal: 1, cloth: 1 }, d: 'Taş uçlu', f: i => i.ammo.a += 6 },
+    { id: 'axe2', n: 'Kemik balta (yükseltme)', ic: 'axe', c: { bone: 3, hide: 1, wood: 1 }, d: 'Balta hasarı +%50, ağaçlar daha hızlı', f: () => { S.flags.t_axe = 1; dinoWeapons(); }, ok: i => i.w.axe && !S.flags.t_axe },
+    { id: 'spear2', n: 'Kemik mızrak (yükseltme)', ic: 'sword', c: { bone: 3, hide: 1 }, d: 'Mızrak hasarı +%60', f: () => { S.flags.t_spear = 1; dinoWeapons(); }, ok: i => i.w.spear && !S.flags.t_spear },
+    { id: 'bow2', n: 'Kompozit yay (yükseltme)', ic: 'target', c: { bone: 4, hide: 2, wood: 2 }, d: 'Ok hasarı +%50, daha hızlı germe', f: () => { S.flags.t_bow = 1; dinoWeapons(); }, ok: i => i.w.bow && !S.flags.t_bow }] },
+  { g: 'Koruma ve tıp', ic: 'shield', l: [
+    { id: 'armor1', n: 'Deri zırh', ic: 'shield', c: { hide: 4, cloth: 2 }, d: 'Alınan hasar -%25', f: () => { S.flags.armor = 1; }, ok: () => !S.flags.armor },
+    { id: 'armor2', n: 'Kemik plakalı zırh', ic: 'shield', c: { hide: 3, bone: 6, cloth: 2 }, d: 'Alınan hasar -%45', f: () => { S.flags.armor = 2; }, ok: () => S.flags.armor === 1 },
+    { id: 'band', n: 'Bitkisel sargı', ic: 'first-aid-kit', c: { cloth: 3, hide: 1 }, d: '+1 ilk yardım', f: i => i.med += 1 }] }];
+function dinoWeapons() { // tool tiers
+  WEAP.axe.dmg = S.flags.t_axe ? 70 : 46; WEAP.axe.name = S.flags.t_axe ? 'Kemik balta' : 'Taş balta';
+  WEAP.spear.dmg = S.flags.t_spear ? 88 : 55; WEAP.spear.name = S.flags.t_spear ? 'Kemik mızrak' : 'Taş mızrak';
+  WEAP.bow.dmg = S.flags.t_bow ? 75 : 50; WEAP.bow.rate = S.flags.t_bow ? .8 : 1.05; WEAP.bow.name = S.flags.t_bow ? 'Kompozit yay' : 'Yay';
+}
+function zombieWeapons() { WEAP.axe.dmg = 48; WEAP.axe.name = 'Balta'; }
+// butchering a carcass
+function harvest(m) {
+  const d = DINOS[m.sp], L = d.L, i = S.inv; m.cut = (m.cut || 0) + 1;
+  const meat = Math.max(1, Math.round(L * .9)), hide = Math.max(1, Math.round(L * .35)), bone = Math.max(1, Math.round(L * .4));
+  const k = m.cut === 1 ? 1 : .5; i.meat += Math.round(meat * k); i.hide = (i.hide || 0) + Math.round(hide * k); i.bone = (i.bone || 0) + Math.round(bone * k);
+  blood(m.x, .4, m.z, 14); AU.splat(1, 0); noise(m.x, m.z, 10, P);
+  toast(`${d.n}: +${Math.round(meat * k)} et, +${Math.round(hide * k)} deri, +${Math.round(bone * k)} kemik`, 3);
+  if (m.cut >= 2) m.gone = 1; NET.dirty = true;
+  if (!S.flags['dex_' + d.k]) dexAdd(d);
+}
+const DINT = { id: 'dint', hold: 0, label: () => DINT.l, fn: () => DINT.f && DINT.f() };
+function dinoInteract(f, bd) {
+  if (!isDino() || P.zone !== 'out') return null;
+  let best = null, label = '', fn = null;
+  const tryIt = (x, z, r, l, h, fnc) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1.2) return; const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = 1; label = l; fn = fnc; DINT.hold = h; } };
+  for (const m of MONS) if (m.dino && !m.alive && !m.gone && Math.hypot(m.x - P.x, m.z - P.z) < DINOS[m.sp].rad + 3) tryIt(m.x, m.z, DINOS[m.sp].rad + 3, 'Kes: ' + DINOS[m.sp].n + ' (et, deri, kemik)', 2.2, () => harvest(m));
+  if (inWater(P.x + f[0] * 1.5, P.z + f[1] * 1.5) || inWater(P.x, P.z)) tryIt(P.x + f[0], P.z + f[1], 3, 'Su doldur (+2 kirli su)', .8, () => { S.inv.dirty += 2; AU.noise(.6, .4, 0, 800, 300, 1, 'lowpass', .05, .3); noise(P.x, P.z, 6, P); toast('+2 kirli su · kaynatmadan içme', 2); });
+  for (const b of JBUSH) if (Math.abs(b.x - P.x) < 3 && Math.abs(b.z - P.z) < 3) { if (b.berry && !S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.4, 'Meyve topla', .8, () => { S.taken[b.id] = 1; S.inv.food += 1; S.inv.cloth += 1; NET.dirty = true; toast('+1 yiyecek (meyve), +1 lif', 2); }); else if (!S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.2, 'Lif topla (sarmaşık)', 1.2, () => { S.taken[b.id] = 1; S.inv.cloth += 2; NET.dirty = true; noise(P.x, P.z, 4, P); toast('+2 lif', 1.5); }); }
+  for (const r of JROCKS) if (r.s < 1.1 && Math.abs(r.x - P.x) < 3 && Math.abs(r.z - P.z) < 3 && (S.taken[r.id] || 0) < 3) tryIt(r.x, r.z, r.s + 1.4, 'Taş topla', .7, () => { S.taken[r.id] = (S.taken[r.id] || 0) + 1; S.inv.metal += 2; NET.dirty = true; AU.click(); toast('+2 taş', 1.5); });
+  for (const n of JNOTES) if (!S.taken[n.id] && Math.abs(n.x - P.x) < 3 && Math.abs(n.z - P.z) < 3) tryIt(n.x, n.z, 2.2, 'Notu oku', .3, () => readDinoNote(n));
+  for (const c of (S.dcaps || [])) if (!c.open) tryIt(c.x, c.z, 2.6, 'Zaman kapsülünü aç', 1, () => openCapsule(c));
+  for (const ne of JNESTS) if (ne.eggs.some(e => e.visible) && Math.abs(ne.x - P.x) < 5 && Math.abs(ne.z - P.z) < 5) tryIt(ne.x, ne.z, 3.5, 'Yumurta al (+2 yiyecek) · anne yakındaysa…', 1.5, () => takeEgg(ne));
+  tryIt(TENT.x, TENT.z, 3.4, 'Uyu (günü bitir)', .5, () => dinoSleepAsk());
+  tryIt(CFIRE.x, CFIRE.z, 2.4, CFIRE.lit ? 'Ateşe odun at (1 odun)' : 'Kamp ateşini yak (2 odun)', .6, () => { const n = CFIRE.lit ? 1 : 2; if (S.inv.wood < n) { toast('Odun lazım: ağaç kes ya da yerden topla', 2); return; } S.inv.wood -= n; CFIRE.lit = Math.min(240, (CFIRE.lit || 0) + (n === 2 ? 120 : 60)); NET.dirty = true; AU.noise(.8, .5, 0, 3000, 900, 1, 'bandpass', .05, .5); toast('Ateş yanıyor. Yırtıcılar yaklaşmaz.', 2); });
+  tryIt(PORTAL.x, PORTAL.z, 4.5, PORTAL.on ? 'PORTALA GİR' : 'Portal (durum)', PORTAL.on ? .3 : .2, () => PORTAL.on ? enterPortal() : portalPanel());
+  // a tree to cut
+  if (!best || bd > 1.5) for (const t of JTREES) if (!S.cut[t.id] && t.kind !== 'giant' && Math.abs(t.x - P.x) < 2.6 && Math.abs(t.z - P.z) < 2.6) { tryIt(t.x, t.z, 2.4, S.inv.w.axe ? 'Ağacı kes (baltayla vur)' : 'Ağaç (balta lazım: Üretim → Taş balta)', 0, () => { if (S.inv.w.axe) { selectWeapon('axe'); } }); break; }
+  if (!best) return null;
+  DINT.l = label; DINT.f = fn; DINT.id = 'dint:' + label; return { it: DINT, sc: bd };
+}
+function takeEgg(ne) {
+  const e = ne.eggs.find(e => e.visible); if (!e) return; e.visible = false; S.inv.food += 2; S.taken[ne.id + ':' + ne.eggs.indexOf(e)] = 1; NET.dirty = true; toast('+2 yiyecek (yumurta)', 2);
+  // the parents come
+  if (!isClient()) { const d = DINOS[ne.sp]; let par = MONS.find(m => m.alive && m.sp === ne.sp && Math.hypot(m.x - ne.x, m.z - ne.z) < 70); if (!par) { const a = R() * TAU; par = spawnDino(ne.sp, ne.x + Math.cos(a) * 40, ne.z + Math.sin(a) * 40); } if (par) { par.target = P; par.state = DINOS[ne.sp].A.diet === 'c' ? 'roar' : 'chase'; par.t = 1.5; dinoVoice(par, 'roar'); } }
+  setTimeout(() => toast('Bir şey seni duydu. KOŞ.', 2.5), 600);
+}
+
+/* ---------- the day ---------- */
+function dinoSleepAsk() {
+  if (S.clock < 18 && S.day < 100) { panel(`<h2>Uyu</h2><p>Daha akşam olmadı (saat ${Math.floor(S.clock)}:00). Şimdi uyursan günün geri kalanı boşa gider.</p><div class="row"><button data-a="dsleep">Yine de uyu</button><button class="ghost" data-a="close">Vazgeç</button></div>`); return; }
+  dinoSleep();
+}
+function dinoSleep() {
+  closePanel(); if (isClient()) { hostDo('dsleep'); return; }
+  const n = 1 + aliveAllies().length + RP.size, i = S.inv;
+  const ate = Math.min(n, i.food), drank = Math.min(n, i.water); i.food -= ate; i.water -= drank;
+  let msg = `${n} kişi: ${ate} yiyecek, ${drank} su tüketildi.`;
+  if (ate < n || drank < n) { P.hp -= 25 * ((n - ate) + (n - drank)) / n; msg += ' Aç ve susuz uyudunuz: güçsüzsünüz.'; for (const a of ALLY) if (a.alive) a.hp -= 15; }
+  // a cold camp at night invites visitors
+  const fire = CFIRE.lit > 0 || CAMPF.length, walls = STRUCTS.filter(s => Math.hypot(s.x - CAMP.x, s.z - CAMP.z) < 30).length;
+  S.dnightRaid = !fire && walls < 4 && S.day > 2 && R() < .55;
+  $('fade').style.transition = 'opacity 1s'; $('fade').style.opacity = 1;
+  setTimeout(() => { if (P.hp <= 0) { ending('d_starve'); return; } S.day++; dinoMorning(msg); $('fade').style.opacity = 0; }, 1300);
+}
+function dinoMorning(msg) {
+  S.phase = 'day'; S.clock = 7; P.st = 100; P.hp = Math.min(100, P.hp + 20); CFIRE.lit = 0;
+  for (const m of MONS) if (m.dino && !m.alive) m.gone = 1;
+  MONS = MONS.filter(m => m.alive && Math.hypot(m.x - CAMP.x, m.z - CAMP.z) > 60);
+  if (isMP()) hev('dday', { day: S.day }); NET.dirty = true;
+  locBig('GÜN ' + S.day + ' / 100');
+  if (msg) setTimeout(() => toast(msg, 5), 1500);
+  setTimeout(() => scientistMsg(S.day), 4200);
+  if (S.day % 3 === 0 || S.day === 2) dropCapsule();
+  if (S.dnightRaid) { S.dnightRaid = 0; setTimeout(() => { if (isClient()) return; const sp = S.day < 8 ? DKEY.compy.i : DKEY.deino.i, pk = ++MID; for (let i = 0; i < (S.day < 8 ? 7 : 4); i++) { const a = R() * TAU; const m = spawnDino(sp, CAMP.x + Math.cos(a) * 30, CAMP.z + Math.sin(a) * 30, { pack: pk }); if (m) { m.target = P; m.state = 'chase'; m.t = 12; } } btoast('Gece kampta ateş yoktu. Bir şeyler kokunuzu aldı. GELİYORLAR!', 5); }, 5000); }
+  if (S.day >= 100) portalOpen();
+}
+function dinoTick(dt) {
+  if (!isDino()) return;
+  if (!DINO.world) { if (!DINO.loading) ensureDino(); return; }
+  jChunkVis();
+  // portal swirl, camp fire light
+  if (PORTAL.disc) { PORTAL.disc.material.uniforms.uT.value = T; PORTAL.disc.material.uniforms.uOn.value += ((PORTAL.on ? 1 : 0) - PORTAL.disc.material.uniforms.uOn.value) * Math.min(1, dt * 2); PORTAL.disc.visible = PORTAL.disc.material.uniforms.uOn.value > .02; PORTAL.light.on = PORTAL.disc.visible; }
+  if (CFIRE.lit > 0) { CFIRE.lit -= dt * (S.phase === 'day' ? 1 : 0) / 45 * 60; CFIRE.L.on = true; if (P.zone === 'out' && Math.hypot(P.x - CFIRE.x, P.z - CFIRE.z) < 40 && R() < .5) part(CFIRE.x + rr(-.2, .2), .3, CFIRE.z + rr(-.2, .2), rr(-.2, .2), rr(.8, 1.6), rr(-.2, .2), .6, [1, .45, .15], 6, -1, true); } else CFIRE.L.on = false;
+  // water slows you and splashes
+  if (P.zone === 'out' && inWater(P.x, P.z)) { P.vx *= .93; P.vz *= .93; if (P.spd > 1.5 && R() < dt * 6) { part(P.x, .1, P.z, rr(-.5, .5), rr(1, 2), rr(-.5, .5), .4, [.6, .7, .7], 3, 9.8); if (R() < .3) noise(P.x, P.z, 8, P); } }
+  // cut trees disappear for everyone
+  const nc = Object.keys(S.cut).length; if (nc !== DINO.nCut) { DINO.nCut = nc; for (const t of JTREES) if (S.cut[t.id] && !t.hidden) { hideJTree(t); if (t.col) t.col.dead = true; } }
+  // jungle sounds: birds by day, insects and far roars at night
+  DINO.amb = (DINO.amb || 0) - dt; if (DINO.amb <= 0 && P.zone === 'out') { DINO.amb = rr(4, 11); const night = dayK() < .35, pan = rr(-1, 1);
+    if (night) { if (R() < .35) AU.play(R() < .5 ? 'growl' : 'groan', rr(.08, .22), pan, rr(.35, .6)); else AU.noise(rr(1, 2.5), .05, pan, 4200, 3600, 8, 'bandpass', .3, .5); }
+    else AU.play('alert', rr(.05, .14), pan, rr(2.2, 3.2)); }
+  if (DINO.lava) DINO.lava.material.color.setRGB(1, .3 + Math.sin(T * 2) * .05, .08);
+  // first big meat-eater you meet gets its own scene
+  if (!isClient() && !CS.on && !S.flags.d_apex && S.phase === 'day') { const ap = MONS.find(m => m.alive && m.dino && DINOS[m.sp].a === 'apex' && dinoTargets().some(h => Math.hypot(h.x - m.x, h.z - m.z) < 60)); if (ap) { S.flags.d_apex = 1; cineStart('d_apex', { id: ap.id, x: r2(ap.x), z: r2(ap.z), sp: ap.sp }); } }
+  // field guide: a species you see for the first time
+  DINO.dexT = (DINO.dexT || 0) - dt; if (DINO.dexT <= 0) { DINO.dexT = .7; for (const m of MONS) if (m.dino && m.alive && !S.flags['dex_' + DINOS[m.sp].k] && Math.hypot(m.x - P.x, m.z - P.z) < 35) { const d = DINOS[m.sp], dx = m.x - P.x, dz = m.z - P.z, f = fwd(P.yaw), dl = Math.hypot(dx, dz); if ((dx * f[0] + dz * f[1]) / dl > .75) { dexAdd(d); break; } } }
+}
+function dexAdd(d) {
+  S.flags['dex_' + d.k] = 1; const n = DINOS.filter(x => S.flags['dex_' + x.k]).length;
+  toast(`Saha defteri (${n}/${DINOS.length}): ${d.n} · ${d.A.diet === 'c' ? 'ETÇİL' : 'otçul'} · ${d.L} m`, 4);
+  setTimeout(() => toast(d.fact, 7), 900);
+}
+function dexPanel() {
+  const L = DINOS.map(d => S.flags['dex_' + d.k] ? `<div class="ic"><b>${ic(d.A.diet === 'c' ? 'skull' : 'trees')}${d.n}</b><span>${d.L} m · ${d.A.diet === 'c' ? 'etçil' : 'otçul'} · ${d.period}</span><span class="dim">${d.fact}</span></div>` : `<div class="ic off"><b>${ic('bone')}???</b><span>Henüz görmedin</span></div>`).join('');
+  panel(`<h2>Saha defteri · ${DINOS.filter(x => S.flags['dex_' + x.k]).length}/${DINOS.length}</h2><div class="igrid">${L}</div><div class="row"><button data-a="close">Kapat</button></div>`, 'invp');
+}
+
+// ---- 8d_dino_story.js
+/* ================= DİNOZOR ÇAĞI: story =================
+   Kronos-1: a six-hour observation trip to the Late Cretaceous. The portal overloads behind the team and dies.
+   Back in 2026, Dr. Elif Arslan's team needs 100 days to recharge the core. Little things can slip through:
+   radio bursts every morning and supply capsules. An earlier probe crew (Ekip 0) left notes behind. */
+const LAB = { x: JX, z: JZ + JH + 190 };
+async function ensureDino() { await loadDinos(); buildJungle(); buildLab(); }
+function buildLab() {
+  if (DINO.lab) return; DINO.lab = true;
+  const g = G.jungle, wall = new THREE.MeshStandardMaterial({ color: 0xd8dadc, roughness: .6 }), floor = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .4, metalness: .2 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: .4, metalness: .5 });
+  const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(LAB.x + x, y, LAB.z + z); b.receiveShadow = true; g.add(b); return b; };
+  box(24, .2, 18, 0, -.05, 0, floor); box(24, 6, .3, 0, 3, -9, wall); box(24, 6, .3, 0, 3, 9, wall); box(.3, 6, 18, -12, 3, 0, wall); box(.3, 6, 18, 12, 3, 0, wall); box(24, .3, 18, 0, 6, 0, wall);
+  for (const [x, z] of [[-7, 3], [-4, 5], [4, 5], [7, 3]]) { box(1.8, 1, .8, x, .5, z, dark); const s = box(1.4, .7, .05, x, 1.4, z - .2, new THREE.MeshStandardMaterial({ color: 0x0a1a2a, emissive: 0x2a9aff, emissiveIntensity: .8 })); s.rotation.x = -.3; }
+  for (let i = -2; i <= 2; i++) { const l = box(3, .1, .6, i * 4.5, 5.9, 0, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.2 })); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, .38, 12, 40), new THREE.MeshStandardMaterial({ color: 0x5a5e64, roughness: .35, metalness: .8 })); ring.position.set(LAB.x, 3.6, LAB.z - 6); g.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3, 48), portalMat()); disc.position.set(LAB.x, 3.6, LAB.z - 6); g.add(disc); DINO.labDisc = disc; disc.visible = false;
+  DINO.labLight = { x: LAB.x, y: 3, z: LAB.z, on: false, fl: 0, c: [1.4, 1.4, 1.5], zone: 'out' }; LIGHTS.push(DINO.labLight);
+}
+// radio bursts from the lab, one for most mornings
+const DMSG = {
+  1: 'Ekip, beni duyuyor musunuz? Ben Dr. Elif Arslan. Portal çekirdeği aşırı yüklendi ve çöktü. Hepiniz geçtiniz, sonra kapı kapandı. Sizi geri alacağız. Hesaplara göre çekirdeği yeniden şarj etmek 100 gün sürecek. Lütfen hayatta kalın.',
+  2: 'Portal her sabah birkaç saniyeliğine titreşiyor. Küçük nesneler geçebiliyor. Size kapsül gönderiyoruz, kampın yakınına düşecek.',
+  3: 'Uyarı: sensörler kampın kuzeydoğusunda dev bir ısı izi gösteriyor. 8 ton civarı. Yuvası olabilir. Oraya gitmeyin.',
+  4: 'Bulunduğunuz yer Geç Kretase, 68 milyon yıl önce. Etçillerin çoğu sesle ve kokuyla avlanıyor. Çömelerek yürüyün, çalılık sizi gizler.',
+  6: 'Kamp ateşi büyük yırtıcıları uzak tutar. Gece ateşi söndürmeyin. Ateşsiz geçen gece, misafir demek.',
+  8: 'Ekip 0\'ın sondası nehrin batısına, eski kamplarına düşmüştü. Kayıtlarını bulursanız bize çok yardımı olur.',
+  10: 'Çekirdek yüzde 10. Her şey planlandığı gibi gidiyor. Annen sana selam söylüyor, Kaan da. Dayanın.',
+  13: 'Triceratops ve Stegosaurus\'lara yaklaşmayın. Otçullar ama tehdit görünce saldırıyorlar. Eğilip yavaşça geri çekilin.',
+  16: 'Raptorlar sürüyle avlanıyor ve sizi kuşatmaya çalışacaklar. Sırtınızı bir duvara, ağaca ya da ateşe verin.',
+  20: 'Çekirdek yüzde 20. Bir aksilik: soğutma hattı patladı, iki gün kaybettik. Ama yetişeceğiz. Söz.',
+  24: 'Ekip 0\'ın son kaydını çözdük: "Nehir kokumuzu siliyor." Takip ediliyorsanız suya girin.',
+  28: 'Hava değişiyor. Volkanın aktivitesi artıyor, gece ışığı oradan. Endişelenmeyin, size ulaşmaz.',
+  33: 'Üçte bir! Burada herkes tahta duvarınızı merak ediyor. Kampı güçlendirin: dev etçiller duvar yıkabiliyor ama yavaşlıyor.',
+  40: 'Çekirdek yüzde 40. Hükümet projeyi kapatmak istedi. Kapatmadılar. Sizi bırakmayacağız.',
+  47: 'Kapsüllerde ilaç var. Yaraları temiz tutun: 68 milyon yıl önce antibiyotik yok.',
+  50: 'YARI YOL. Bu gece laboratuvarda pasta kesiyoruz, sizin için de bir dilim ayırdık.',
+  57: 'Sensörler kampın etrafında çok fazla hareket gösteriyor. Bir şey sizi gözlüyor olabilir. Geceleri ateşi büyük tutun.',
+  64: 'Kronos çekirdeği kararsızlaştı, bir süre kapsül gönderemeyebiliriz. Erzak biriktirin.',
+  70: 'Çekirdek yüzde 70! Kararsızlığı çözdük. Kaan üç gündür uyumuyor.',
+  77: 'Ekip 0\'ın kayıtlarındaki "büyük olan" Spinosaurus olabilir. Nehrin derin kısımlarından uzak durun.',
+  84: 'Son düzlük. Lütfen fazla risk almayın. Yüzüncü gün portal yalnızca birkaç dakika açık kalabilecek.',
+  90: 'On gün. Portalın açılışı büyük bir enerji dalgası yapacak. Ses ve ışık... her şeyi kampa çekecek. Hazırlanın.',
+  95: 'Beş gün. Kampın etrafını temizleyin, portala giden yolu açık tutun.',
+  98: 'İki gün. Elif burada. Lütfen dayanın.',
+  99: 'Yarın sabah. Portal açılınca koşun. Arkanıza bakmayın.'
+};
+function scientistMsg(day) {
+  const t = DMSG[day]; if (!t) return;
+  AU.noise(1.2, .25, 0, 2500, 1800, 1, 'bandpass', .02, .2);
+  say('Dr. Elif Arslan (portal paraziti)', t, Math.max(6, t.length * .055), 'radio');
+  if (SET.voice !== false) AU.speak(t, { pitch: 1.1, rate: 1 });
+  (S.dlog = S.dlog || []).push([day, t]);
+}
+// notes from Ekip 0 (the probe crew that never came back)
+const DNOTES = [
+  'EKİP 0 · GÜN 3\nSonda düştü, telsiz ölü. Burası Kretase. Gece kampın etrafında bir şey dolaştı, ayak izleri insan boyu kadar.',
+  'EKİP 0 · GÜN 9\nKüçükler (tavuk boyunda olanlar) tek tek zararsız. Ama asla tek gelmiyorlar. Murat\'ın bacağını sürü hâlinde açtılar.',
+  'EKİP 0 · GÜN 14\nGölde bir şey var. Su içmeye giden boynu uzunlar bile kenarda durmuyor. Suyu nehirden alın ve KAYNATIN.',
+  'EKİP 0 · GÜN 21\nBüyük olanın yuvasını bulduk. Yumurtalardan birini aldık. Hata. İki gece boyunca peşimizi bırakmadı. Murat\'ı...',
+  'EKİP 0 · GÜN 30\nNehir kokumuzu siliyor. Peşimizdeyken suya girip karşıya geçtik, bıraktı. Ateş de işe yarıyor, ama sadece büyüklerde.',
+  'EKİP 0 · GÜN 41\nBen kaldım. Sonda pili bitiyor. Bunu bulan olursa: Kronos geri gelecek. Elif söz verdi. Yüzüncü günü bekleyin. Ben bekleyemedim.'
+];
+function readDinoNote(n) {
+  S.taken[n.id] = 1; n.mesh.visible = false; NET.dirty = true; const i = JNOTES.indexOf(n), t = DNOTES[i % DNOTES.length];
+  (S.dlog = S.dlog || []).push(['not', t]);
+  panel(`<h2>Bulunan not</h2><p style="white-space:pre-line;font-family:Georgia,serif">${escH(t)}</p><div class="row"><button data-a="close">Kapat</button></div>`);
+  if (i === 5) setTimeout(() => toast('Ekip 0\'ın bütün notlarını buldun.', 3), 500);
+}
+// supply capsules through the flickering portal
+function dropCapsule() {
+  if (isClient()) return; const a = R() * TAU, r = rr(8, 22);
+  const c = { x: CAMP.x + Math.cos(a) * r, z: CAMP.z + Math.sin(a) * r, open: 0, id: 'cap' + S.day }; (S.dcaps = S.dcaps || []).push(c);
+  if (!c.mesh) { c.mesh = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .9, 12), new THREE.MeshStandardMaterial({ color: 0xc0c4c8, metalness: .8, roughness: .3, emissive: 0x113355, emissiveIntensity: .4 })); c.mesh.position.set(c.x, .45, c.z); c.mesh.rotation.z = 1.2; G.jungle.add(c.mesh); }
+  PORTAL.flash = 1; setTimeout(() => btoast('Portal titredi ve bir ZAMAN KAPSÜLÜ düştü. Kampın yakınında.', 4), 600); NET.dirty = true;
+}
+function openCapsule(c) {
+  c.open = 1; if (c.mesh) c.mesh.visible = false; NET.dirty = true; const i = S.inv, pick_ = R();
+  const loot = pick_ < .25 ? (i.med += 2, '2 ilk yardım') : pick_ < .45 ? (i.ammo.a += 8, '8 ok') : pick_ < .6 ? (i.flares += 3, '3 işaret fişeği') : pick_ < .75 ? (i.food += 4, i.water += 4, '4 yiyecek, 4 su') : pick_ < .85 ? (i.ammo.p += 6, '6 tabanca mermisi') : (i.batt += 2, i.med += 1, '2 pil, 1 ilk yardım');
+  const notes = ['"Kaan çizdi: kampın çevresine 4 duvar, ortada ateş. Gece öyle uyuyun."', '"Elif: Sizi düşünmeden geçen bir saatim yok."', '"Laboratuvardan: Pilleri idareli kullanın, ışık sizi görünür yapar."', '"Not: Yumurtalara dokunmayın! Ekip 0 bunu çok pahalı öğrendi."', '"Çocuklar sizin için resim çizdi. Bir dinozor ve gülen bir güneş."'];
+  toast('Kapsül: ' + loot, 4); setTimeout(() => toast(pick(notes), 6), 1600);
+}
+function portalPanel() {
+  const pct = Math.min(100, S.day), log = (S.dlog || []).slice(-6).reverse().map(([d, t]) => `<p class="dim"><b>${d === 'not' ? 'Not' : 'Gün ' + d}:</b> ${escH(t).slice(0, 220)}${t.length > 220 ? '…' : ''}</p>`).join('');
+  panel(`<h2>Kronos-1 portalı</h2><p>Çekirdek şarjı: <b>%${pct}</b> · Kurtarmaya <b>${Math.max(0, 100 - S.day)} gün</b>.</p><div style="height:8px;background:#0006;border-radius:4px"><div style="height:8px;width:${pct}%;background:#3aa0ff;border-radius:4px"></div></div>
+  <h3>Son mesajlar</h3>${log || '<p class="dim">Henüz mesaj yok.</p>'}<div class="row"><button data-a="ddex">Saha defteri</button><button data-a="close">Kapat</button></div>`, 'invp');
+}
+function portalOpen() {
+  if (PORTAL.on) return; PORTAL.on = 1; S.flags.portalOpen = 1; NET.dirty = true;
+  setTimeout(() => { say('Dr. Elif Arslan', 'ÇEKİRDEK YÜZDE YÜZ! PORTAL AÇIK! KAMPA KOŞUN, DAKİKALARINIZ VAR!', 6, 'radio'); AU.speak('Çekirdek yüzde yüz. Portal açık. Kampa koşun.', { pitch: 1.1, rate: 1.1 }); }, 1500);
+  locBig('PORTAL AÇIK');
+  if (!isClient()) setTimeout(() => { const d = DKEY.trex; let m = null; for (let k = 0; k < 40 && !m; k++) { const a = R() * TAU, r = 55 + k; m = spawnDino(d.i, CAMP.x + Math.cos(a) * r, CAMP.z + Math.sin(a) * r); } if (m) m.boss = 1; if (m) { m.target = P; m.state = 'roar'; m.t = 2; } noise(CAMP.x, CAMP.z, 120, null, 1); btoast('Portalın uğultusu her şeyi uyandırdı. Bir şey geliyor!', 4); }, 9000);
+}
+function enterPortal() {
+  if (!PORTAL.on) return;
+  if (isClient()) { hostDo('dhome'); P.zone = 'house'; toast('Portaldan geçtin! Diğerlerini bekle…', 4); return; }
+  S.flags.home = (S.flags.home || 0) + 1; P.zone = 'house';
+  const left = humansOut().length; if (left === 0) dinoEnd(); else btoast('Biri portaldan geçti! Kalanlar: ' + left, 3);
+}
+function dinoEnd() { ending(aliveAllies().length + RP.size > 0 ? 'd_home' : 'd_alone'); }
+
+/* ---------- cutscenes ---------- */
+CINES.dino_intro = {
+  dur: 25, noLight: 1,
+  init() {
+    S.flags.dino = 1; CS.me = false; DINO.labLight.on = true; DINO.labDisc.visible = false; PORTAL.on = 0;
+    CS.fogD = .004; CS.fogC = [.75, .78, .8];
+    CS.eli = cAct(RIG.doctor || RIG.woman, LAB.x - 4, LAB.z + 4.4, Math.PI * .85); CS.kaan = cAct(Object.assign({}, RIG.man, { cloth: 0xe8e8e8 }), LAB.x + 4, LAB.z + 4.6, -Math.PI * .85);
+    P.zone = 'out'; P.x = LAB.x; P.z = LAB.z + 1.5; P.yaw = 0;
+    placeAllies([[LAB.x - 1.6, LAB.z], [LAB.x + 1.6, LAB.z], [LAB.x - .8, LAB.z + 1.2], [LAB.x + .8, LAB.z + 1.2], [LAB.x, LAB.z + .5]]);
+    for (const a of ALLY) { a.zone = 'out'; a.yaw = 0; }
+    $('fade').style.opacity = 0; locBig('DİNOZOR ÇAĞI');
+  },
+  cues: [
+    [.8, () => cline('Dr. Elif Arslan', 'Kronos-1 kalibrasyon tamam. Hedef: 68 milyon yıl önce. Sadece gözlem, altı saat.', 4)],
+    [4.8, () => cline('Dr. Kaan Yıldız', 'Çekirdek yüzde yüz. Portal açılıyor!', 2.4)],
+    [5.4, () => { DINO.labDisc.visible = true; AU.noise(4, .5, 0, 180, 60, 1, 'lowpass', 1, 1); }],
+    [7.6, () => cline('Dr. Elif Arslan', 'Hiçbir şeye dokunmayın. Altı saat sonra kapıyı yeniden açıyoruz. İyi yolculuklar.', 3.6)],
+    [11.6, () => { $('flash').style.transition = 'none'; $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.transition = 'opacity 1.2s'; $('flash').style.opacity = 0; }, 120); AU.boom(); }, 1],
+    [11.8, () => { P.x = PORTAL.x; P.z = PORTAL.z + 4; P.yaw = 0; placeAllies([[PORTAL.x - 2, PORTAL.z + 3], [PORTAL.x + 2, PORTAL.z + 3], [PORTAL.x - 1, PORTAL.z + 5], [PORTAL.x + 1, PORTAL.z + 5], [PORTAL.x, PORTAL.z + 6]]); for (const a of ALLY) a.yaw = Math.PI; PORTAL.on = 1; DINO.labLight.on = false; CS.fogD = null; CS.eli.hide = CS.kaan.hide = true; }, 1],
+    [13.5, () => cline(nm(0, 'Kerem'), 'İnanılmaz... Gerçekten başardık. Şu ağaçlara bakın!', 3)],
+    [15.2, () => { AU.roar(.5); }],
+    [16.4, () => cline(nm(1, 'Selin'), 'Bu ses... ne kadar uzaktaydı?', 2.4)],
+    [18.2, () => { AU.noise(.5, .7, 0, 6000, 2000, 1, 'highpass', .01, .3); shake(.4); for (let i = 0; i < 30; i++) part(PORTAL.x + rr(-3, 3), 3.6 + rr(-3, 3), PORTAL.z, rr(-4, 4), rr(0, 5), rr(-1, 4), .8, [.6, .85, 1], 4, 9.8, true); }],
+    [19.4, () => { AU.boom(); shake(1); PORTAL.on = 0; for (let i = 0; i < 40; i++) part(PORTAL.x + rr(-2, 2), 3.6 + rr(-2, 2), PORTAL.z, rr(-6, 6), rr(0, 6), rr(-2, 6), 1, [1, .7, .3], 6, 9.8, true); dust(PORTAL.x, .5, PORTAL.z, 30); }, 1],
+    [20.2, () => { say('Dr. Elif Arslan (parazit)', '...ekip... çekirdek... aşırı yük... kapan... sizi geri... yüz gün... dayanın...', 4, 'radio'); AU.noise(3, .3, 0, 2500, 1800, 1, 'bandpass', .02, .4); }],
+    [24.4, () => locBig('GÜN 1 / 100'), 1],
+  ],
+  tick(d, t, dt) { if (DINO.labDisc) { DINO.labDisc.material.uniforms.uT.value = T; DINO.labDisc.material.uniforms.uOn.value = t > 5.4 && t < 11.8 ? Math.min(1, (t - 5.4) * .8) : 0; } },
+  cam(o, t) {
+    const L = LAB, Pp = PORTAL;
+    shotCam(o, [
+      [0, 5, [L.x + 7, 2.6, L.z + 7.5], [L.x + 5.5, 2.4, L.z + 7], [L.x, 2, L.z - 3], [L.x, 2.2, L.z - 4], 55, 50],
+      [5, 9.5, [L.x + 1.5, 2.2, L.z + 3], [L.x + 1, 2.4, L.z + 1.5], [L.x, 3.4, L.z - 6], [L.x, 3.6, L.z - 6], 50, 42, .3],
+      [9.5, 11.8, [L.x, 1.7, L.z + 1.5], [L.x, 3.4, L.z - 5.6], [L.x, 3.5, L.z - 8], [L.x, 3.6, L.z - 9], 60, 80],
+      [11.8, 15, [Pp.x, 3.4, Pp.z + .6], [Pp.x, 1.8, Pp.z + 7], [Pp.x, 3, Pp.z + 30], [Pp.x + 8, 4, Pp.z + 40], 75, 62],
+      [15, 18.2, [Pp.x - 4, 1.8, Pp.z + 9], [Pp.x - 4.5, 2, Pp.z + 10], [Pp.x + 30, 8, Pp.z - 60], [Pp.x + 60, 10, Pp.z - 80], 50, 44, .3],
+      [18.2, 25, [Pp.x + 3, 2.2, Pp.z + 9], [Pp.x + 4, 2.6, Pp.z + 12], [Pp.x, 3.4, Pp.z], [Pp.x, 3.2, Pp.z], 48, 55, .8],
+    ], t);
+  },
+  end() {
+    PORTAL.on = 0; if (DINO.labDisc) DINO.labDisc.visible = false; DINO.labLight.on = false;
+    P.zone = 'out'; P.x = PORTAL.x; P.z = PORTAL.z + 5; P.yaw = Math.PI; for (const a of ALLY) { a.zone = 'out'; a.mode = 'follow'; }
+    if (S.phase === 'intro') { S.phase = 'day'; S.clock = 9; setLetterbox(false); }
+    setTimeout(() => toast('Kamp: çadırda UYU, ateşi odunla YAK. Tab: envanter, Üretim: taş balta, mızrak, yay.', 8), 1200);
+    setTimeout(() => toast('Etçiller sesi ve kokuyu takip eder. Çömel (C), çalılıkta saklan, suya gir.', 8), 9500);
+    setTimeout(() => scientistMsg(1), 17000);
+  }
+};
+CINES.d_apex = {
+  dur: 8.5, freeze: 1,
+  init(d) { CS.m = MONS.find(m => m.id === d.id) || { x: d.x, z: d.z, yaw: 0, sp: d.sp }; CS.view = { x: P.x, z: P.z }; },
+  cues: [
+    [.6, d => { const m = CS.m; m.state = 'roar'; m.atkT = 2; dinoVoice(m, 'roar'); shake(1.2); }],
+    [3.4, d => cline(nm(0, 'İç ses'), 'Kıpırdama... Bu bir ' + DINOS[d.sp].n + '.', 2.6, { pitch: .7, rate: .85, cls: 'whisper' })],
+    [6, d => cline(nm(1, 'İç ses'), 'Seni duyarsa koşmanın faydası yok. Ateşe ya da suya.', 2.6, { pitch: .7, rate: .85, cls: 'whisper' })],
+  ],
+  cam(o, t, d) {
+    const m = CS.m, D = DINOS[d.sp], hx = m.x - Math.sin(m.yaw) * D.L * .4, hz = m.z - Math.cos(m.yaw) * D.L * .4, V = CS.view;
+    shotCam(o, [
+      [0, 3.4, [V.x, 1.6, V.z], [V.x, 1.6, V.z], [hx, D.eye * .9, hz], [hx, D.eye, hz], 55, 30, .4],
+      [3.4, 8.5, () => [m.x + Math.cos(m.yaw) * D.L * .9, 1, m.z - Math.sin(m.yaw) * D.L * .9], null, () => [hx, D.eye * .95, hz], null, 50, 46, .6],
+    ], t);
+  },
+  end(d) { const m = CS.m; if (m && m.alive) { m.state = 'wander'; m.t = 4; m.roared = 1; } }
+};
+
+/* ---------- starting a Cretaceous game ---------- */
+function dinoNewGame() {
+  S.flags.dino = 1; setModeNames(true); dinoWeapons();
+  const i = S.inv; Object.assign(i, { food: 6, water: 6, med: 2, flares: 2, batt: 2, cloth: 2, wood: 0, metal: 0, hide: 0, bone: 0, meat: 0, dirty: 0 });
+  i.w.pistol = 1; i.mag.pistol = 12; i.ammo.p = 6; i.w.axe = 0;
+  S.phase = 'intro'; CARS = []; MONS = []; CAMPF.length = 0;
+  toast('Kretase yükleniyor…', 3);
+  ensureDino().then(() => { if (S.phase !== 'intro') return; cineStart('dino_intro'); });
+}
+function dinoMapDraw(g, W, H) {
+  const x0 = JX - JH - 20, z0 = JZ - JH - 20, sz = 2 * JH + 40, sx = W / sz, szz = H / sz, X = x => (x - x0) * sx, Z = z => (z - z0) * szz;
+  g.fillStyle = '#16200f'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#2b5a6a'; g.lineCap = 'round'; g.beginPath(); for (let x = x0; x <= x0 + sz; x += 5) { const z = riverZ(x); x === x0 ? g.moveTo(X(x), Z(z)) : g.lineTo(X(x), Z(z)); } g.lineWidth = 10 * sx; g.stroke();
+  g.fillStyle = '#2b5a6a'; g.beginPath(); g.arc(X(LAKE.x), Z(LAKE.z), LAKE.r * sx, 0, TAU); g.fill();
+  const pin = (x, z, c, t) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Z(z), 6 * devicePixelRatio, 0, TAU); g.fill(); g.fillStyle = '#e6e1d7'; g.font = `${12 * devicePixelRatio}px system-ui`; g.fillText(t, X(x) + 9 * devicePixelRatio, Z(z) + 4 * devicePixelRatio); };
+  pin(CAMP.x, CAMP.z, '#3aa0ff', 'Kamp · Portal'); pin(OLDCAMP.x, OLDCAMP.z, '#c9a23a', 'Ekip 0 kampı');
+  if (S.flags.dex_trex || S.day >= 3) pin(REXNEST.x, REXNEST.z, '#c0392b', 'Büyük yuva (UZAK DUR)');
+  for (const c of (S.dcaps || [])) if (!c.open) pin(c.x, c.z, '#9ad0ff', 'Kapsül');
+  const me = (x, z, yaw, c) => { g.save(); g.translate(X(x), Z(z)); g.rotate(-yaw); g.fillStyle = c; g.beginPath(); g.moveTo(0, -9 * devicePixelRatio); g.lineTo(6 * devicePixelRatio, 7 * devicePixelRatio); g.lineTo(-6 * devicePixelRatio, 7 * devicePixelRatio); g.fill(); g.restore(); };
+  for (const r of RP.values()) if (r.zone === 'out') me(r.x, r.z, r.yaw, '#7ad07a'); me(P.x, P.z, P.yaw, '#ebbe28');
+}
 
 boot();

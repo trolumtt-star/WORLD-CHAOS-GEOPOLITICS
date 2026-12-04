@@ -40,7 +40,7 @@ function resetPlayer() {
 function newState() {
   return {
     phase: 'menu', ui: null, day: 1, clock: 7, morale: 70, kills: 0,
-    inv: { w: { fist: 1, axe: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0 }, ammo: { p: 0, s: 0, r: 0 }, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
+    inv: { w: { fist: 1, axe: 0, spear: 0, bow: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0, bow: 0 }, ammo: { p: 0, s: 0, r: 0, a: 0 }, hide: 0, bone: 0, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
     team: [], structs: [], looted: {}, cut: {}, scrap: {}, flags: {}, heard: {}, cars: null, taken: {}
   };
 }
@@ -49,10 +49,13 @@ function newState() {
 const WEAP = {
   fist: { name: 'Yumruk', melee: 1, dmg: 14, range: 1.9, rate: .45, noise: 3 },
   axe: { name: 'Balta', melee: 1, dmg: 48, range: 2.4, rate: .7, noise: 5 },
+  spear: { name: 'Taş mızrak', melee: 1, dmg: 55, range: 3.4, rate: .85, noise: 4 },
+  bow: { name: 'Yay', dmg: 50, range: 70, rate: 1.05, mag: 1, ammo: 'a', noise: 4, spread: .006, rel: .55, kick: .01 },
   pistol: { name: 'Tabanca', dmg: 34, range: 70, rate: .2, mag: 12, ammo: 'p', noise: 32, spread: .012, rel: 1.3, kick: .025 },
   shotgun: { name: 'Av Tüfeği', dmg: 15, pellets: 8, range: 28, rate: .85, mag: 6, ammo: 's', noise: 44, spread: .065, rel: 2.2, kick: .07 },
   rifle: { name: 'Piyade Tüfeği', dmg: 30, range: 90, rate: .1, auto: 1, mag: 30, ammo: 'r', noise: 46, spread: .018, rel: 2, kick: .018 }
 };
+const WLIST = ['fist', 'axe', 'spear', 'bow', 'pistol', 'shotgun', 'rifle'];
 const MDEF = {
   stalker: { hp: 160, walk: 1.1, run: 5.0, dmg: 22, reach: 1.9, hear: 1, sc: 1 },
   crawler: { hp: 75, walk: 1.5, run: 6.4, dmg: 14, reach: 1.5, hear: 1.2, sc: 1 },
@@ -117,6 +120,11 @@ const NOTES = {
   3: { t: 'Laboratuvar dosyası: TEMİZLİK PROTOKOLÜ', b: 'Bomba bir saldırı değildi. Salgını gömmek için atılan bir "temizlik" operasyonuydu. Tahliye edilen sağ kalanlar güvenli bölgeye değil, aşı denemeleri için kuzey laboratuvarına götürülecek. Pilotlara gerçeği söylemeyin.' }
 };
 const ENDINGS = {
+  d_eaten: { t: 'AV', d: 1, x: 'Kretase seni yuttu. 68 milyon yıl sonra bir jeolog, garip bir fosil bulacak.' },
+  d_starve: { t: 'KITLIK', d: 1, x: 'Ormanda her şey yenebilirdi. Sen de.' },
+  d_stay: { t: 'GEÇMİŞTE KALANLAR', d: 1, x: 'Portal kapandı. Dr. Elif bir daha açmayı denedi, tekrar tekrar. Sinyal hiç gelmedi.' },
+  d_home: { t: 'EVE DÖNÜŞ', x: 'Portaldan düştüğünüzde laboratuvarın beyaz ışığı gözlerinizi yaktı. Elif ağlıyordu. Kaan sizi saydı: herkes buradaydı. 68 milyon yıl ötede, bir T-rex boş kampı kokluyor.' },
+  d_alone: { t: 'TEK DÖNEN', x: 'Laboratuvarın soğuk zemininde tek başına uyandın. Kaan arkandaki portala baktı, sonra sana. Kimse bir şey sormadı.' },
   kul: { t: 'KÜL', d: 1, x: 'Sığınağa yetişemedin. Gökyüzü beyaza döndü, sonra hiçbir şey kalmadı.' },
   aclik: { t: 'AÇLIK', d: 1, x: 'Konserveler bitti, su bitti. Sığınağın kapısı bir daha hiç açılmadı.' },
   olum: { t: 'SESSİZLİK', d: 1, x: 'Karanlıkta bir nefes. Sonra çığlık. Onlar seni duydu.' },
@@ -338,6 +346,9 @@ function startNewGame() {
   if (!isMP()) { P.x = SEATS[0][0]; P.z = SEATS[0][1]; } P.yaw = Math.PI / 2 + .15;
   $('fade').style.opacity = 0;
   HAKAN.on = false; if (CURTAINS) setCurtains(0);
+  setModeNames(isDino());
+  if (isDino()) { if (!isClient()) dinoNewGame(); return; }
+  zombieWeapons();
   if (!isClient()) cineStart('intro');
 }
 function mkAlly(i, sold, x, z) {
@@ -437,6 +448,7 @@ function startDay(first) {
 }
 function objective() {
   if (!S) return '';
+  if (isDino()) { if (PORTAL.on) return 'PORTAL AÇIK! KAMPA KOŞ, PORTALA GİR!'; const o = []; if (!S.inv.w.axe) o.push('Taş balta yap (Üretim: odun + taş + lif)'); else if (!S.inv.w.spear && !S.inv.w.bow) o.push('Mızrak ya da yay yap'); if (S.clock >= 18) o.push('Kampa dön: ateşi yak, çadırda uyu'); if (S.inv.food < 3) o.push('Yiyecek bul: meyve, yumurta, av'); if (S.inv.water < 3) o.push('Nehirden su al, kaynat'); return (o[0] || 'Hayatta kal. Portala ' + (100 - S.day) + ' gün') + ''; }
   if (S.phase === 'scramble') return P.zone === 'house' ? 'Yemek, su ve malzeme topla. Koridor sonundaki sığınağa in!' : 'Ekibini bekle... ya da kapıyı kapat.';
   if (S.phase === 'siege') return 'Sürüye karşı dayan: ' + Math.ceil(S.siege.t) + ' sn';
   if (S.phase !== 'day') return '';
@@ -602,13 +614,14 @@ function finalChoice(v) {
   else ending(STRUCTS.length >= 8 && aliveAllies().length ? 'sehir' : 'isik');
 }
 function ending(k) {
+  if (isDino()) k = ({ olum: 'd_eaten', aclik: 'd_starve', terk: 'd_stay' })[k] || k;
   const e = ENDINGS[k]; if (S.phase !== 'ending') { try { recordRun(k); } catch (er) { } if (k === 'tahliye' || k === 'yalniz') unlock('tahliye'); if (e.d && S.flags.hc) hardcoreWipe(); }
   S.phase = 'ending'; if (!isClient()) hev('end', { end: k }); FOUND[k] = 1; try { localStorage.setItem('sn_end', JSON.stringify(FOUND)); } catch (er) { }
   stopEngine(); AU.hush(); if (staticLoop) { staticLoop.stop(); staticLoop = null; }
   const nf = Object.keys(FOUND).length;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (er) { }
   panel(`<div class="end ${e.d ? 'death' : ''}"><p class="kick">${e.d ? 'ÖLDÜN' : 'SON'}</p><h1>${e.t}</h1><p class="lead">${e.x}</p>
-  ${e.d && S.flags.hc ? '<p class="creepy">HARDCORE: kayıt silindi. Her şey en baştan.</p>' : ''}<p class="dim">Gün ${S.day} · Öldürülen mutant: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
+  ${e.d && S.flags.hc ? '<p class="creepy">HARDCORE: kayıt silindi. Her şey en baştan.</p>' : ''}<p class="dim">Gün ${S.day} · ${isDino() ? "Avlanan dinozor" : "Öldürülen mutant"}: ${S.kills} · Hayatta kalan arkadaş: ${friendsAlive()} · Bulunan sonlar: ${nf}/${Object.keys(ENDINGS).length}</p>
   <div class="row">${isMP() ? (NET.host ? (e.d ? '<button data-a="load">Son günden devam (herkes)</button>' : '') + '<button data-a="lobby">Lobiye dön</button>' : '<button data-a="lobby">Lobiye dön</button>') : (k === 'kul' ? '<button data-a="new">Tekrar dene</button>' : e.d ? '<button data-a="load">Son günden devam</button>' : '') + `<button class="${e.d ? 'ghost' : ''}" data-a="new">Yeni oyun</button>`}<button class="ghost" data-a="menu">Ana menü</button></div></div>`, 'endp');
 }
 
@@ -681,6 +694,7 @@ function buy(i) {
   openShop(shopWho);
 }
 const ACT = {
+  dsleep: () => dinoSleep(), ddex: () => dexPanel(),
   order: v => teamOrder(v),
   close: closePanel, sleep: v => sleep(v), wake, siege: startSiege, end: v => finalChoice(v), buy: v => buy(+v),
   new: () => { closePanel(); startNewGame(); }, menu: () => { closePanel(); if (isMP() || NET.code) mpLeave(); toMenu(); },
@@ -699,7 +713,7 @@ function invPanel() {
   const i = S.inv, W = (k, extra) => { const w = WEAP[k], own = i.w[k]; return `<div class="ic ${own ? '' : 'off'} ${P.w === k ? 'sel' : ''}"><b>${w.name}</b><span>${own ? (w.melee ? (k === 'axe' ? 'Ağaç keser' : 'Her zaman') : `${i.mag[k]} / ${i.ammo[w.ammo]} mermi`) : 'Yok'}</span>${own && P.w !== k ? `<button data-a="equip" data-v="${k}">Kuşan</button>` : own ? '<em>Elinde</em>' : ''}</div>`; };
   const C = (name, n, sub, act, lab) => `<div class="ic ${n ? '' : 'off'}"><b>${name}</b><span>${typeof n === 'number' ? '×' + n : n}${sub ? ' · ' + sub : ''}</span>${act && n ? `<button data-a="iuse" data-v="${act}">${lab}</button>` : ''}</div>`;
   panel(`<h2>Envanter <small class="dim">· ${i.cash}₺</small></h2>
-  <h3>Silahlar</h3><div class="igrid">${['fist', 'axe', 'pistol', 'shotgun', 'rifle'].map(k => W(k)).join('')}</div>
+  <h3>Silahlar</h3><div class="igrid">${WLIST.filter(k => k !== 'spear' && k !== 'bow' || isDino()).map(k => W(k)).join('')}</div>
   <h3>Hayatta kalma <small class="dim">(yiyecek ve su ekibin ortak deposu)</small></h3><div class="igrid">
   ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
@@ -722,7 +736,12 @@ function invUse(k) {
   invPanel();
 }
 /* ---------- crafting ---------- */
-const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺' };
+const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺', hide: 'deri', bone: 'kemik' };
+// the same resources go by other names in the Cretaceous: metal is stone, cloth is plant fibre
+function setModeNames(dino) {
+  Object.assign(RES_N, dino ? { metal: 'taş', cloth: 'lif', chem: 'reçine' } : { metal: 'metal', cloth: 'kumaş', chem: 'kimyasal' });
+  BT[0].n = dino ? 'Kütük duvar' : 'Ahşap duvar'; BT[1].n = dino ? 'Taş duvar' : 'Metal duvar'; BT[2].n = dino ? 'Kazıklı barikat' : 'Dikenli barikat'; BT[3].n = dino ? 'Meşale direği (ışık)' : 'Ateş kazanı (ışık)';
+}
 const CRAFT = [
   { g: 'Yiyecek ve su', ic: 'campfire', l: [
     { id: 'cook', n: 'Et pişir', ic: 'meat', c: { meat: 2, wood: 1 }, d: '+2 yiyecek', f: i => i.food += 2 },
@@ -754,20 +773,21 @@ const CRAFT = [
     { id: 'carmor', n: 'Zırh kaplama', ic: 'shield', c: { metal: 15, chem: 2 }, d: 'Yakındaki araç: hasar yarıya iner', f: () => carUpgrade(1), ok: () => { const c = nearestCar(); return c && !(c.up & 1); } },
     { id: 'cram', n: 'Ezici tampon', ic: 'barrier-block', c: { metal: 12, wood: 4 }, d: 'Yakındaki araç: zombileri biçer, yavaşlamaz', f: () => carUpgrade(2), ok: () => { const c = nearestCar(); return c && !(c.up & 2); } },
     { id: 'cgun', n: 'Tavan makinelisi', ic: 'target', c: { metal: 18, chem: 4, cash: 200 }, d: 'Sürerken ateş et (tüfek mermisi)', f: () => carUpgrade(4), ok: () => { const c = nearestCar(); return c && !(c.up & 4); } }] }];
+const craftList = () => isDino() ? DCRAFT : CRAFT;
 const crafty = (k, v) => k === 'cash' ? S.inv.cash >= v : (S.inv[k] || 0) >= v;
 const ccost = r => S.flags && S.flags.up_shop ? Object.fromEntries(Object.entries(r.c).map(([k, v]) => [k, k === 'cash' ? v : Math.max(1, Math.ceil(v * .75))])) : r.c;
 function craftPanel() {
   if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
   const i = S.inv;
-  const res = ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt'].map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
-  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + CRAFT.map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
+  const res = (isDino() ? ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'dirty'] : ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt']).map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
+  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + craftList().map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
     const can = Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) && (!r.ok || r.ok(i));
     const cost = Object.entries(ccost(r)).map(([k, v]) => `<em class="${crafty(k, v) ? '' : 'no'}">${v} ${RES_N[k]}</em>`).join(' ');
     return `<div class="ic cr ${can ? '' : 'off'}"><b>${ic(r.ic)}${r.n}</b><span>${r.d}</span><span class="cost">${cost}</span><button data-a="craft" data-v="${r.id}" ${can ? '' : 'disabled'}>Üret</button></div>`;
   }).join('') + '</div>').join('') + `<div class="row"><button data-a="close">Kapat (K)</button></div>`, 'invp craftp');
 }
 function craftDo(id) {
-  let r = null; for (const g of CRAFT) for (const x of g.l) if (x.id === id) r = x;
+  let r = null; for (const g of craftList()) for (const x of g.l) if (x.id === id) r = x;
   if (!r) return; const i = S.inv;
   if (!Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) || (r.ok && !r.ok(i))) { toast('Malzeme yetersiz', 1.5); return; }
   for (const [k, v] of Object.entries(ccost(r))) i[k] -= v;
@@ -849,6 +869,7 @@ function helpHtml() {
 function drawMap() {
   const c = $('map'), W = c.width = Math.min(innerWidth, innerHeight * 1.2) * devicePixelRatio, H = c.height = W * .9, g = c.getContext('2d');
   c.style.width = W / devicePixelRatio + 'px'; c.style.height = H / devicePixelRatio + 'px';
+  if (isDino()) { dinoMapDraw(g, W, H); return; }
   const x0 = WX0, x1 = WX1, z0 = WX0, z1 = WX1, sx = W / (x1 - x0), sz = H / (z1 - z0);
   const X = x => (x - x0) * sx, Z = z => (z - z0) * sz;
   g.fillStyle = '#2b2925'; g.fillRect(0, 0, W, H);
