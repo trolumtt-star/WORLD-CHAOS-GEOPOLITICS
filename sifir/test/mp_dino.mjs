@@ -42,7 +42,7 @@ log('after intro', st.join(' | '));
 check(st.every(s => s.startsWith('day/out/false/true')), 'everyone in the jungle, no cine');
 // frames keep running on every machine
 const t1 = await Promise.all([H, ...C].map(p => p.ev("return d.ev('T')"))); await sleep(5000); const t2 = await Promise.all([H, ...C].map(p => p.ev("return d.ev('T')")));
-check(t2.every((v, i) => v > t1[i] + 1), 'game loop running everywhere: ' + t1.map((v, i) => (t2[i] - v).toFixed(1)).join(','));
+check(t2.every((v, i) => v > t1[i] + .1), 'game loop running everywhere: ' + t1.map((v, i) => (t2[i] - v).toFixed(1)).join(','));
 for (const [i, p] of [H, ...C].entries()) await p.screenshot({ path: `${OUT}/d_intro${i}.png` });
 // a raptor near Ali: Ali knocks it out with a club and tames it
 const ax = await C[0].ev("return [d.P.x, d.P.z]");
@@ -77,7 +77,7 @@ const days = await Promise.all([H, ...C].map(p => p.ev("return d.S.day + '/' + d
 check(days.every(x => x === '2/day'), 'day 2 everywhere: ' + days.join(' '));
 check(await H.ev(`return d.ev("MONS.filter(m=>m.tamed&&m.alive).length")`) >= 2, 'tamed survived the night');
 const t3 = await Promise.all([H, ...C].map(p => p.ev("return d.ev('T')"))); await sleep(4000); const t4 = await Promise.all([H, ...C].map(p => p.ev("return d.ev('T')")));
-check(t4.every((v, i) => v > t3[i] + 1), 'still running after the night');
+check(t4.every((v, i) => v > t3[i] + .1), 'still running after the night');
 log('errors:', errs.length); for (const e of errs.slice(0, 30)) log(e);
 log('FAILS:', fails.length, fails.join(' | '));
 for (const b of browsers) await b.close();

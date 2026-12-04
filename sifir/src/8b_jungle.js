@@ -13,7 +13,7 @@ let JMAT = null;
 function buildJungle() {
   if (DINO.world) return; DINO.world = true;
   const g = G.jungle = new THREE.Group(); scene.add(g); g.visible = false;
-  const rnd = mulberry(4242), rr2 = (a, b) => a + (b - a) * rnd(), pk = a => a[Math.floor(rnd() * a.length)];
+  let rnd = mulberry(4242); const rr2 = (a, b) => a + (b - a) * rnd(), pk = a => a[Math.floor(rnd() * a.length)];
   const VC = (geo, col, jit) => { const n = geo.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const j = 1 + (rnd() - .5) * (jit || 0); c[i * 3] = col[0] * j; c[i * 3 + 1] = col[1] * j; c[i * 3 + 2] = col[2] * j; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
   const NI = geo => geo.index ? geo.toNonIndexed() : geo;
   const merge = list => BufferGeometryUtils.mergeGeometries(list.map(x => { const q = NI(x); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k); return q; }));
@@ -54,7 +54,7 @@ function buildJungle() {
   // instanced, in 64 m chunks so whole chunks get culled
   const CH = 64, buckets = new Map();
   const place = (kind, geo, mat, x, z, s, rot, extra) => { const key = kind + '|' + Math.floor((x - JX + 400) / CH) + ',' + Math.floor((z - JZ + 400) / CH); let b = buckets.get(key); if (!b) { b = { kind, geo, mat, list: [] }; buckets.set(key, b); } b.list.push([x, z, s, rot, extra]); return { b, i: b.list.length - 1 }; };
-  for (let i = 0; i < 2300; i++) {
+  for (let i = 0, nT = Q().lite ? 1400 : 2300; i < nT; i++) {
     const x = JX + rr2(-JH + 10, JH - 10), z = JZ + rr2(-JH + 10, JH - 10); if (clear(x, z)) continue;
     const nearW = Math.abs(z - riverZ(x)) < riverW(x) / 2 + 14 || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 18, north = z < JZ - 120;
     const kind = rnd() < .012 ? 'giant' : nearW ? (rnd() < .65 ? 'palm' : 'broad') : north ? (rnd() < .6 ? 'coni' : 'broad') : (rnd() < .78 ? 'broad' : rnd() < .5 ? 'palm' : 'coni');
@@ -64,9 +64,9 @@ function buildJungle() {
     const r = (kind === 'giant' ? 1.6 : kind === 'palm' ? .3 : .45) * s;
     const t = { id: 'jt' + JTREES.length, x, z, hp: kind === 'giant' ? 99 : 4, r, kind, ref, jungle: 1 }; t.col = colAdd(x - r, z - r, x + r, z + r, 12); JTREES.push(t);
   }
-  for (let i = 0, nF = Q().lite ? 2800 : 6500; i < nF; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (inWater(x, z) || Math.hypot(x - CAMP.x, z - CAMP.z) < 12) continue; place('fern', FERN, leafM, x, z, rr2(.7, 1.6), rnd() * TAU); }
-  for (let i = 0; i < 1300; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (clear(x, z, 1)) continue; const berry = rnd() < .1; const s = rr2(.8, 1.8); place(berry ? 'berry' : 'bush', berry ? BERRY : BUSH, JMAT, x, z, s, rnd() * TAU); JBUSH.push({ x, z, r: s * 1.1, berry, id: 'jb' + i }); }
-  for (let i = 0; i < 320; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (clear(x, z, 1)) continue; const s = rnd() < .75 ? rr2(.35, .9) : rr2(1.4, 3.4); place('rock', ROCK, JMAT, x, z, s, rnd() * TAU); const rk = { x, z, s, id: 'jr' + i }; if (s > 1.1) rk.col = colAdd(x - s * .8, z - s * .8, x + s * .8, z + s * .8, s * 1.2); JROCKS.push(rk); }
+  rnd = mulberry(5151); for (let i = 0, nF = Q().lite ? 2800 : 6500; i < nF; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (inWater(x, z) || Math.hypot(x - CAMP.x, z - CAMP.z) < 12) continue; place('fern', FERN, leafM, x, z, rr2(.7, 1.6), rnd() * TAU); }
+  rnd = mulberry(6161); for (let i = 0; i < 1300; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (clear(x, z, 1)) continue; const berry = rnd() < .1; const s = rr2(.8, 1.8); place(berry ? 'berry' : 'bush', berry ? BERRY : BUSH, JMAT, x, z, s, rnd() * TAU); JBUSH.push({ x, z, r: s * 1.1, berry, id: 'jb' + i }); }
+  rnd = mulberry(7171); for (let i = 0; i < 320; i++) { const x = JX + rr2(-JH, JH), z = JZ + rr2(-JH, JH); if (clear(x, z, 1)) continue; const s = rnd() < .75 ? rr2(.35, .9) : rr2(1.4, 3.4); place('rock', ROCK, JMAT, x, z, s, rnd() * TAU); const rk = { x, z, s, id: 'jr' + i }; if (s > 1.1) rk.col = colAdd(x - s * .8, z - s * .8, x + s * .8, z + s * .8, s * 1.2); JROCKS.push(rk); }
   // cliffs all around (and the colliders that keep everyone in)
   for (let k = 0; k < 4; k++) for (let t = -JH - 40; t <= JH + 40; t += 14) {
     const s = rr2(9, 16), off = JH + 14 + rr2(0, 10); const x = k < 2 ? JX + t : JX + (k === 2 ? -off : off), z = k < 2 ? JZ + (k === 0 ? -off : off) : JZ + t;
