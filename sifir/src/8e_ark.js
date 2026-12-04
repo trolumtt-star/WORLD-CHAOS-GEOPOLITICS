@@ -458,3 +458,6 @@ function dinoLoad(d) {
     S.phase = 'day'; S.clock = 7; setLetterbox(false); locBig('GÜN ' + S.day + ' / 100');
   });
 }
+// phones can drop the GPU context when memory runs out: say so instead of a silent frozen picture
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('Grafik belleği doldu (telefon). Ayarlar → Grafik: Aşırı düşük seç, sonra oyunu yeniden aç.', 12); });
+renderer.domElement.addEventListener('webglcontextrestored', () => toast('Grafik geri geldi', 3));

@@ -215,7 +215,10 @@ function loop(t) {
   if (cap) { const iv = 1000 / cap; if (loop.lt && t - loop.lt < iv - 2) return; loop.lt = loop.lt && t - loop.lt < iv * 2 ? loop.lt + iv : t; }
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
   FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; heatGuard(FPS.v, cap, idle); const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
-  try { update(DT); render(); hud(DT); drawTags(); drawLock(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
+  const fail = (w, e) => { console.error(e); const k = w + e.message; if (loop.err !== k) { loop.err = k; toast('Hata (' + w + '): ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]?.trim().slice(0, 60), 10); } };
+  try { update(DT); } catch (e) { fail('güncelleme', e); }
+  try { render(); } catch (e) { fail('çizim', e); }
+  try { hud(DT); drawTags(); drawLock(); } catch (e) { fail('arayüz', e); }
 }
 // heat guard: if the phone can't keep the frame rate, lower the resolution step by step; raise it back slowly
 function heatGuard(fps, cap, idle) {

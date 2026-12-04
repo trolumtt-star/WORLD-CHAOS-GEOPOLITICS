@@ -2802,7 +2802,7 @@ function updateChase(dt) {
   if (chaseOn && P.sprint && R() < dt * .9) AU.pant(.8);
   $('vig').classList.toggle('chase', chaseOn);
   // distant screams in the ash
-  if (P.zone === 'out' && S.phase !== 'menu') { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(10, 24) : rr(28, 60); if (R() < (dayK() < .5 ? .6 : .35)) AU.help(); else AU.distant(); } }
+  if (P.zone === 'out' && S.phase !== 'menu' && !isDino()) { S.distT = (S.distT == null ? rr(20, 50) : S.distT) - dt; if (S.distT <= 0) { S.distT = dayK() < .5 ? rr(10, 24) : rr(28, 60); if (R() < (dayK() < .5 ? .6 : .35)) AU.help(); else AU.distant(); } }
   if (S.phase === 'day' && P.zone === 'out' && S.clock > 19.5 && S.duskDay !== S.day) { S.duskDay = S.day; btoast('GECE ÇÖKTÜ · Onlar artık daha hızlı ve daha çoklar. Ama gece düşürdükleri ganimet de iki kat.', 6); AU.stinger(); }
   if (HELI && S.day >= 100 && !S.flags.bossDead && !S.flags.heliGone && S.clock >= 21 && !isClient() && S.phase === 'day') { S.flags.heliGone = 1; NET.dirty = true; HELI.up = 0; btoast('Helikopter havalandı... Yetişemedin.', 6); setTimeout(() => { if (S.phase === 'day') { ending('terk'); if (isMP()) hev('end', { end: 'terk' }); } }, 7000); }
 }
@@ -4953,7 +4953,10 @@ function loop(t) {
   if (cap) { const iv = 1000 / cap; if (loop.lt && t - loop.lt < iv - 2) return; loop.lt = loop.lt && t - loop.lt < iv * 2 ? loop.lt + iv : t; }
   const now = t / 1000; DT = Math.min(.05, Math.max(.001, now - last || .016)); last = now;
   FPS.n++; if (now - FPS.t > 1) { FPS.v = Math.round(FPS.n / (now - FPS.t)); FPS.n = 0; FPS.t = now; heatGuard(FPS.v, cap, idle); const e = $('fps'); if (e) { e.hidden = !SET.fps; e.textContent = FPS.v + ' FPS'; } }
-  try { update(DT); render(); hud(DT); drawTags(); drawLock(); } catch (e) { console.error(e); if (!loop.err) { loop.err = 1; toast('Hata: ' + e.message, 8); } }
+  const fail = (w, e) => { console.error(e); const k = w + e.message; if (loop.err !== k) { loop.err = k; toast('Hata (' + w + '): ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]?.trim().slice(0, 60), 10); } };
+  try { update(DT); } catch (e) { fail('güncelleme', e); }
+  try { render(); } catch (e) { fail('çizim', e); }
+  try { hud(DT); drawTags(); drawLock(); } catch (e) { fail('arayüz', e); }
 }
 // heat guard: if the phone can't keep the frame rate, lower the resolution step by step; raise it back slowly
 function heatGuard(fps, cap, idle) {
@@ -6689,7 +6692,7 @@ function dinoVoice(m, kind) {
   if (v < .02) return;
   const rate = clamp(1.4 - big * .45, .45, 2.2);
   if (kind === 'roar') { if (big > 1) { AU.roar(Math.min(1.6, v * 1.2)); shake(Math.min(1.2, v)); } else AU.play('growl', v, s[1], rate); }
-  else if (kind === 'call') { if (d.A.diet === 'h') AU.play(R() < .5 ? 'groan' : 'moans', v * .7, s[1], rate * 1.3); else AU.play('growl', v * .8, s[1], rate); }
+  else if (kind === 'call') { if (d.A.diet === 'h') AU.play('growl', v * .55, s[1], rate * 1.9); else AU.play('growl', v * .8, s[1], rate); }
   else if (kind === 'hiss') AU.play('alert', v, s[1], rate * 1.2);
   else if (kind === 'step' && big > .9) { AU.thud(Math.min(1.2, v * .8), s[1]); if (s[0] > .35) shake(Math.min(.5, (s[0] - .3) * big * .5)); }
 }
@@ -6944,7 +6947,7 @@ function dinoTick(dt) {
   const nc = Object.keys(S.cut).length; if (nc !== DINO.nCut) { DINO.nCut = nc; for (const t of JTREES) if (S.cut[t.id] && !t.hidden) { hideJTree(t); if (t.col) t.col.dead = true; } }
   // jungle sounds: birds by day, insects and far roars at night
   DINO.amb = (DINO.amb || 0) - dt; if (DINO.amb <= 0 && P.zone === 'out') { DINO.amb = rr(4, 11); const night = dayK() < .35, pan = rr(-1, 1);
-    if (night) { if (R() < .35) AU.play(R() < .5 ? 'growl' : 'groan', rr(.08, .22), pan, rr(.35, .6)); else AU.noise(rr(1, 2.5), .05, pan, 4200, 3600, 8, 'bandpass', .3, .5); }
+    if (night) { if (R() < .35) AU.play('growl', rr(.08, .22), pan, rr(.35, .6)); else AU.noise(rr(1, 2.5), .05, pan, 4200, 3600, 8, 'bandpass', .3, .5); }
     else AU.play('alert', rr(.05, .14), pan, rr(2.2, 3.2)); }
   if (DINO.lava) DINO.lava.material.color.setRGB(1, .3 + Math.sin(T * 2) * .05, .08);
   // first big meat-eater you meet gets its own scene
@@ -7614,5 +7617,8 @@ function dinoLoad(d) {
     S.phase = 'day'; S.clock = 7; setLetterbox(false); locBig('GÜN ' + S.day + ' / 100');
   });
 }
+// phones can drop the GPU context when memory runs out: say so instead of a silent frozen picture
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('Grafik belleği doldu (telefon). Ayarlar → Grafik: Aşırı düşük seç, sonra oyunu yeniden aç.', 12); });
+renderer.domElement.addEventListener('webglcontextrestored', () => toast('Grafik geri geldi', 3));
 
 boot();

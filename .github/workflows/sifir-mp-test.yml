@@ -1,6 +1,11 @@
 name: Sifir Noktasi MP test
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'dino = only the dino test'
+        required: false
+        default: ''
 jobs:
   mp:
     runs-on: ubuntu-latest
@@ -16,8 +21,8 @@ jobs:
         run: |
           node server/index.js > server.log 2>&1 &
           sleep 4
-          node sifir/test/rooms.mjs
-          node sifir/test/mp.mjs
+          if [ "${{ github.event.inputs.only }}" != "dino" ]; then node sifir/test/rooms.mjs; node sifir/test/mp.mjs; fi
+          node sifir/test/mp_dino.mjs
       - if: always()
         run: tail -40 server.log || true
       - if: always()

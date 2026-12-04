@@ -40,7 +40,7 @@ function dinoVoice(m, kind) {
   if (v < .02) return;
   const rate = clamp(1.4 - big * .45, .45, 2.2);
   if (kind === 'roar') { if (big > 1) { AU.roar(Math.min(1.6, v * 1.2)); shake(Math.min(1.2, v)); } else AU.play('growl', v, s[1], rate); }
-  else if (kind === 'call') { if (d.A.diet === 'h') AU.play(R() < .5 ? 'groan' : 'moans', v * .7, s[1], rate * 1.3); else AU.play('growl', v * .8, s[1], rate); }
+  else if (kind === 'call') { if (d.A.diet === 'h') AU.play('growl', v * .55, s[1], rate * 1.9); else AU.play('growl', v * .8, s[1], rate); }
   else if (kind === 'hiss') AU.play('alert', v, s[1], rate * 1.2);
   else if (kind === 'step' && big > .9) { AU.thud(Math.min(1.2, v * .8), s[1]); if (s[0] > .35) shake(Math.min(.5, (s[0] - .3) * big * .5)); }
 }
@@ -295,7 +295,7 @@ function dinoTick(dt) {
   const nc = Object.keys(S.cut).length; if (nc !== DINO.nCut) { DINO.nCut = nc; for (const t of JTREES) if (S.cut[t.id] && !t.hidden) { hideJTree(t); if (t.col) t.col.dead = true; } }
   // jungle sounds: birds by day, insects and far roars at night
   DINO.amb = (DINO.amb || 0) - dt; if (DINO.amb <= 0 && P.zone === 'out') { DINO.amb = rr(4, 11); const night = dayK() < .35, pan = rr(-1, 1);
-    if (night) { if (R() < .35) AU.play(R() < .5 ? 'growl' : 'groan', rr(.08, .22), pan, rr(.35, .6)); else AU.noise(rr(1, 2.5), .05, pan, 4200, 3600, 8, 'bandpass', .3, .5); }
+    if (night) { if (R() < .35) AU.play('growl', rr(.08, .22), pan, rr(.35, .6)); else AU.noise(rr(1, 2.5), .05, pan, 4200, 3600, 8, 'bandpass', .3, .5); }
     else AU.play('alert', rr(.05, .14), pan, rr(2.2, 3.2)); }
   if (DINO.lava) DINO.lava.material.color.setRGB(1, .3 + Math.sin(T * 2) * .05, .08);
   // first big meat-eater you meet gets its own scene
