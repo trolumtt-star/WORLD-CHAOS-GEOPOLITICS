@@ -137,11 +137,11 @@ const MUZZLE_Z = { pistol: [.15, -.13, -.62], shotgun: [.14, -.15, -1.12], rifle
 function updateViewmodel(dt, show) {
   vmRoot.visible = show; vmMuzzle.visible = false; vmMuzzleL.intensity = 0;
   if (!show) return;
-  const wk = BUILD.on ? 'fist' : P.w;
+  const wk = BUILD.on ? 'fist' : (VMAP[P.w] || P.w);
   if (wk !== VMS.last) { VMS.switchT = .35; VMS.last = wk; }
   VMS.switchT = Math.max(0, VMS.switchT - dt);
   if (VMS.act) { VMS.actT += dt; if (VMS.actT >= VMS.actD) VMS.act = null; }
-  for (const k of WLIST) VMW[k].visible = k === wk;
+  for (const k of WLIST) if (VMW[k]) VMW[k].visible = k === wk;
   const sp = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0) / 3);
   let x = Math.sin(P.bob) * .012 * sp, y = -Math.abs(Math.cos(P.bob)) * .012 * sp + Math.sin(T * 1.6) * .002, z = P.recoil * .06;
   let rx = P.recoil * .12, ry = 0, rz = 0;
@@ -166,7 +166,7 @@ function updateViewmodel(dt, show) {
   // melee
   if (wk === 'axe') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.axePivot.rotation.set(.35 - k * 1.6, k * .3, .12 + k * .4); VMW.axePivot.position.set(.22 - k * .08, -.27 + k * .08, -.42 - k * .12); }
   if (wk === 'spear') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.spearPivot.position.set(.2 - k * .1, -.25 + k * .06, -.3 - k * .45); VMW.spearTip.color.setHex(S.flags.t_spear ? 0xd8ccb0 : 0x5a5650); }
-  if (wk === 'bow') { const W = WEAP.bow, loaded = S.inv.mag.bow > 0 || P.rel > 0, pull = P.cd > 0 ? 0 : loaded ? .12 : 0, p = VMW.bowStr.attributes.position; p.setZ(1, .14 + pull); p.needsUpdate = true; VMW.arrow.visible = loaded && P.cd <= 0; VMW.arrow.position.z = pull; VMW.bowHand.position.z = pull; }
+  if (wk === 'bow') { const W = WEAP.bow, loaded = S.inv.mag[P.w] > 0 || P.rel > 0, pull = P.cd > 0 ? 0 : loaded ? .12 : 0, p = VMW.bowStr.attributes.position; p.setZ(1, .14 + pull); p.needsUpdate = true; VMW.arrow.visible = loaded && P.cd <= 0; VMW.arrow.position.z = pull; VMW.bowHand.position.z = pull; }
   if (wk === 'fist') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.fist.children[0].position.set(-k * .08, k * .05, -k * .28); }
   // actions: pickup / heal
   VMW.reach.visible = false; VMW.heal.visible = false;

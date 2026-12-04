@@ -6,6 +6,7 @@
 function hostDo(a, o) { if (isClient()) csend(Object.assign({ t: 'act', a }, o || {})); else hostAct2(a, o || {}, null); }
 // called on the host, for its own actions and for clients' 'act' messages (see 7_net)
 function hostAct2(a, o, pid) {
+  if (a[0] === 'd' && arkHost(a, o, pid)) return true;
   if (a === 'turn') { const m = spawnMon('helper', o.x, o.z); if (m) { m.state = 'chase'; m.turned = o.n || 'oyuncu'; } btoast((o.n || 'Biri') + ' kan kaybından öldü... ve AYAĞA KALKTI.', 5); return true; }
   if (a === 'rev') { if (o.pid === NET.pid) reviveMe(o.by); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'revive', by: o.by } }); return true; }
   if (a === 'zatk') { if (o.pid === NET.pid) hurtPlayer(o.d | 0, { type: 'x' }); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'hurt', d: o.d | 0 } }); return true; }

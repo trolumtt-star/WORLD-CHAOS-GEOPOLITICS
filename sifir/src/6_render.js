@@ -151,7 +151,7 @@ function carMesh(c) {
   return c._m;
 }
 const SMESH = new Map();
-function structMesh(st) { let m = SMESH.get(st); if (!m) { m = new THREE.Mesh(MESH[BT[st.type].m], MATS.prop); m.castShadow = m.receiveShadow = true; m.position.set(st.x, 0, st.z); m.rotation.y = st.rot ? Math.PI / 2 : 0; G.town.add(m); SMESH.set(st, m); } return m; }
+function structMesh(st) { let m = SMESH.get(st); if (!m) { if (!MESH[BT[st.type].m]) arkMeshes(); m = new THREE.Mesh(MESH[BT[st.type].m], MATS.prop); m.castShadow = m.receiveShadow = true; m.position.set(st.x, 0, st.z); m.rotation.y = st.rot ? Math.PI / 2 : 0; (isDino() ? G.jungle : G.town).add(m); SMESH.set(st, m); } return m; }
 let ghostM = null;
 
 /* ---------- monster drops ---------- */
@@ -342,7 +342,7 @@ function syncChars(zone) {
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
-    ch.update(DT, { lod: charLod(r.x, r.z) * .5, pose: S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
+    ch.update(DT, { lod: charLod(r.x, r.z) * .5, y: r.rideY || 0, pose: r.rideY ? poseSit(1) : S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
@@ -354,7 +354,7 @@ function syncChars(zone) {
     if (near && !near.has(m)) continue;
     const dx = m.x - P.x, dz = m.z - P.z, cd = Q().cd; if (dx * dx + dz * dz > cd * cd) continue;
     if (m.hideCh || m.gone) continue;
-    if (m.dino) { if (!DINO.ready) continue; const dc = dinoCharFor(m); dc.update(DT, { x: m.x, z: m.z, y: m.y || 0, yaw: m.yaw, spd: m.spd || 0, state: m.state, atkT: m.atkT, dead: m.alive ? null : m.dead, lod: m.state === 'attack' || m.state === 'chase' ? 0 : charLod(m.x, m.z) }); continue; }
+    if (m.dino) { if (!DINO.ready) continue; const dc = dinoCharFor(m), rd = P.ride === m.id; dc.update(DT, { g: m.g || 1, x: rd ? P.x : m.x, z: rd ? P.z : m.z, y: rd ? (P.y || 0) : m.y || 0, yaw: rd ? P.yaw : m.yaw, spd: rd ? Math.hypot(P.vx || 0, P.vz || 0) : m.spd || 0, state: m.state, atkT: m.atkT, dead: m.alive ? (m.ko ? 1.2 : null) : m.dead, lod: rd || m.state === 'attack' || m.state === 'chase' ? 0 : charLod(m.x, m.z) }); arkFx(m, dc); continue; }
     const ch = charFor(m, Q().lite ? (RIG[m.type + 'S'] || RIG[m.type]) : (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
     const lh = m.lastHit, st = { lod: m.state === 'attack' || m.state === 'leap' ? 0 : charLod(m.x, m.z), y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
     if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
@@ -402,6 +402,7 @@ function render() {
     cx = P.x; cz = P.z; cyaw = P.yaw; cp = P.pitch;
     const bobA = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0) / 3) * (P.y > .01 ? 0 : 1);
     cy = P.eye + (P.y || 0) + Math.abs(Math.sin(P.bob)) * .045 * bobA; roll = Math.sin(P.bob) * .006 * bobA + (P.lean || 0);
+    if (P.ride) { const rc = rideCam(); if (rc) { cx = rc[0]; cy = rc[1]; cz = rc[2]; roll = 0; } }
     if (!P.alive) { P.deadT = (P.deadT || 0) + DT; cy = Math.max(.25, P.eye - P.deadT * 1.6); roll = Math.min(1.2, P.deadT * 1.5); }
   }
   if (P.shake > 0 && !(CS.on && CS.id === 'intro' && CS.t < 16)) { const s = P.shake * P.shake * .06; cx += rr(-s, s); cy += rr(-s, s); cz += rr(-s, s); cp += rr(-s, s) * .5; }
@@ -450,6 +451,7 @@ function render() {
   if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); renderDog(zone); renderHallu(zone); for (const c of CARS) carExtras(c); }
   // your own body: seen in the death camera and in photo mode
   if ((dc.x != null || PHOTO.on) && zone === P.zone && !P.car && !P.hidden) { const me = charFor(P, P.zmb ? (P.zmb === 2 ? RIG.pzT : RIG.pz) : RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, yaw: P.yaw, spd: 0, dead: (S.phase === 'dead' || P.zdead) ? 1 : null, imp: P.lastImp || [rr(-2, 2), 0, rr(-2, 2)], blood: .8 }); }
+  if (P.ride && zone === P.zone) { const rm = rideMon(); if (rm) { const me = charFor(P, RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, y: DINOS[rm.sp].eye * dGrow(rm) * .72 + (P.y || 0), yaw: P.yaw, spd: 0, pose: poseSit(1) }); } }
   if (CS.on && CS.me && zone === P.zone) { const me = charFor(P, RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, yaw: Math.PI / 2, spd: 0, pose: seatPose(P.x, P.z, 1 - (CS.standK || 0)) }); }
   // jumpscare: a mutant face right in the camera
   if (S.jump > 0 && S.phase !== 'menu') {
@@ -463,7 +465,7 @@ function render() {
   sweepChars();
   if (jumpCh && S.jump > 0) jumpCh.root.visible = true;
   // first-person
-  const showVM = !(CS.on || S.phase === 'menu' || cctv || PHOTO.on || dc.x != null || P.hidden || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
+  const showVM = !(P.ride || CS.on || S.phase === 'menu' || cctv || PHOTO.on || dc.x != null || P.hidden || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
   updateViewmodel(DT, showVM);
   vmCam.fov = 58; vmCam.updateProjectionMatrix();
   // post

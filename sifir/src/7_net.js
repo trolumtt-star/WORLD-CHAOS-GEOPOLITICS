@@ -65,8 +65,8 @@ function blocBig(t) { locBig(t); hsend({ t: 'e', k: 'loc', txt: t }); }
 function hev(k, o) { hsend(Object.assign({ t: 'e', k }, o || {})); }
 
 /* ---------- inventory / world diffs (client -> host) ---------- */
-const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash', 'cloth', 'chem', 'meat', 'dirty', 'flares'], FLAGK = ['mask', 'radio', 'flash', 'cards', 'walkie', 'nvg'], AMK = ['p', 's', 'r'];
-function invSnap(i) { return { n: NUMK.map(k => i[k]), a: AMK.map(k => i.ammo[k]), f: FLAGK.map(k => i[k]), w: Object.assign({}, i.w), notes: i.notes.slice() }; }
+const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash', 'cloth', 'chem', 'meat', 'dirty', 'flares', 'hide', 'bone', 'berry', 'narko', 'seed', 'saddle', 'fires'], FLAGK = ['mask', 'radio', 'flash', 'cards', 'walkie', 'nvg'], AMK = ['p', 's', 'r', 'a', 't', 'b'];
+function invSnap(i) { return { n: NUMK.map(k => i[k] || 0), a: AMK.map(k => i.ammo[k] || 0), f: FLAGK.map(k => i[k]), w: Object.assign({}, i.w), notes: i.notes.slice() }; }
 function resetBase() { NET.base = invSnap(S.inv); NET.known = { taken: Object.assign({}, S.taken), looted: Object.assign({}, S.looted), cut: Object.assign({}, S.cut), scrap: Object.assign({}, S.scrap) }; }
 function clientDiff() {
   if (!NET.base) resetBase();
@@ -83,8 +83,8 @@ function clientDiff() {
 }
 function applyDiff(d) {
   const i = S.inv;
-  for (const k of NUMK) if (d[k]) i[k] = Math.max(0, i[k] + d[k]);
-  if (d.ammo) for (const k of AMK) if (d.ammo[k]) i.ammo[k] = Math.max(0, i.ammo[k] + d.ammo[k]);
+  for (const k of NUMK) if (d[k]) i[k] = Math.max(0, (i[k] || 0) + d[k]);
+  if (d.ammo) for (const k of AMK) if (d.ammo[k]) i.ammo[k] = Math.max(0, (i.ammo[k] || 0) + d.ammo[k]);
   if (d.set) for (const k in d.set) if (FLAGK.includes(k)) i[k] = 1;
   if (d.w) for (const k in d.w) if (k in i.w) i.w[k] = 1;
   if (d.notes) for (const n of d.notes) if (!i.notes.includes(n) && n >= 1 && n <= 3) i.notes.push(n);
@@ -101,7 +101,7 @@ function hostSnap() {
   for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.zmb ? 3 : r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0, r.hd ? 1 : 0, r.trz ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
-    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0), m.dino ? m.sp : -1]),
+    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0), m.dino ? m.sp : -1, ...(m.dino && (m.tamed || m.ko || m.alpha || m.bola > 0) ? [(m.tamed ? 1 : 0) | (m.ko ? 2 : 0) | (m.alpha ? 4 : 0) | (m.saddle ? 8 : 0), m.rider || 0, m.name || 0, r2(m.g || 1), Math.round(m.tame || 0), m.ko ? Math.round(m.torp / m.maxTorp * 100) : 0, Math.max(0, ORDS.indexOf(m.ord)), m.sex || 0, m.lvl || 0, Math.round(m.hp / m.maxhp * 100)] : [])]),
     a: ALLY.map((a, i) => [i, a.sold ? -1 : RIG.friends.indexOf(a.rig), r2(a.x), r2(a.z), r2(a.yaw), a.alive ? 1 : 0, Math.round(a.hp), a.zone, r2(a.spd || 0), a.shots || 0, a.inCar ? 1 : 0, a.inside ? 1 : 0, a.name, a.maxhp]),
     c: CARS.map(c => [c.type, r2(c.x), r2(c.z), r2(c.yaw), c.dead ? 1 : 0, Math.round(c.hp), r2(c.spd), c.driver || ''])
   };
@@ -124,7 +124,7 @@ function onClientMsg(pid, m) {
   if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === pid); r = mkRP(lp || { pid }); RP.set(pid, r); }
   switch (m.t) {
     case 'p':
-      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.zmb = m.al === 3; r.hd = !!m.hd; r.trz = !!m.trz; r.talk = m.tk; r.car = m.car;
+      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.zmb = m.al === 3; r.hd = !!m.hd; r.trz = !!m.trz; r.talk = m.tk; r.car = m.car; r.ry = m.ry || 0;
       if (m.car >= 0 && CARS[m.car]) { const c = CARS[m.car]; c.x = m.x; c.z = m.z; c.yaw = m.cy; c.hp = m.chp; c.spd = m.cs; c.dead = !!m.cd; c.driver = pid; }
       break;
     case 'd': applyDiff(m.d); break;
@@ -153,6 +153,7 @@ function hostAct(r, m) {
 function hurtAny(t, dmg, m) {
   if (t === P) hurtPlayer(dmg, m);
   else if (t.isRemote) { if (NET.sock) NET.sock.emit('to', { pid: t.pid, m: { t: 'e', k: 'hurt', d: dmg, boss: m && m.type === 'boss' ? 1 : 0 } }); const s = spat(t.x, t.z); AU.hurt(); blood(t.x, 1.3, t.z, 8); }
+  else if (t.dino) tamedHurt(t, dmg, m);
   else hurtAlly(t, dmg);
 }
 
@@ -162,7 +163,7 @@ function netClient(dt) {
   NET.sendT -= dt; NET.slowT -= dt;
   if (NET.sendT <= 0) {
     NET.sendT = 1 / 12; const c = P.car;
-    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, hd: P.hidden ? 1 : 0, trz: P.zmb === 2 ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
+    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, hd: P.hidden ? 1 : 0, trz: P.zmb === 2 ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0, ry: r2(P.y || 0) }, true);
   }
   if (NET.slowT <= 0) { NET.slowT = .25; const d = clientDiff(); if (d) csend({ t: 'd', d }); }
 }
@@ -188,7 +189,7 @@ function onHostMsg(m) {
       const type = MTYPES[a[1]];
       if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type] ? MDEF[type].sc : 1, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
-      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0; if (a[12] >= 0 && type === 'dino') { x.dino = 1; x.sp = a[12]; x.sc = DINOS[x.sp].sc; }
+      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0; if (a[12] >= 0 && type === 'dino') { x.dino = 1; x.sp = a[12]; x.sc = DINOS[x.sp].sc; if (a.length > 13) { const f = a[13]; x.tamed = f & 1; x.ko = f & 2 ? 1 : 0; x.alpha = f & 4 ? 1 : 0; x.saddle = f & 8 ? 1 : 0; x.rider = a[14]; x.name = a[15] || ''; x.g = a[16]; x.tame = a[17]; x.torpP = a[18]; x.ord = ORDS[a[19]]; x.sex = a[20]; x.lvl = a[21]; x.hpP = a[22]; } else { x.tamed = x.ko = x.alpha = x.saddle = 0; x.rider = 0; x.g = 1; } }
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
       if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.die(s[0] * 1.1, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
@@ -239,6 +240,7 @@ function onEvent(m) {
     case 'toast': toast(m.txt, m.d); break;
     case 'loc': locBig(m.txt); break;
     case 'cine': if (S.phase !== 'menu') { if (/^d/.test(m.id)) { S.flags.dino = 1; setModeNames(true); ensureDino().then(() => cinePlay(m.id, m.d || {})); } else cinePlay(m.id, m.d || {}); } break;
+    case 'lvup': arkLvFx(m.lv); break;
     case 'dday': S.day = m.day; S.clock = 7; S.phase = 'day'; locBig('GÜN ' + S.day + ' / 100'); setTimeout(() => scientistMsg(S.day), 4200); break;
     case 'cineskip': cineEnd(true); break;
     case 'scr': if (CS.on && CS.id === 'intro') cineEnd(true); if (S.phase === 'intro') { SUBQ.length = 0; subCur = null; startScramble(); } break;

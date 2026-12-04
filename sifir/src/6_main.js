@@ -22,6 +22,7 @@ function hud(dt) {
   const st = [];
   if (S.inv.mask) st.push(`<i class="${P.maskOn ? 'on' : ''}">Maske ${P.maskOn ? (P.filterT > 0 ? Math.ceil(P.filterT) + 's' : 'filtresiz') : 'kapalı'} · ${S.inv.filters} filtre</i>`);
   if (S.inv.flash) st.push(`<i class="${P.flOn ? 'on' : ''}">Fener %${Math.ceil(P.batt)}${S.inv.batt ? ' +' + S.inv.batt : ''}</i>`);
+  if (isDino() && S.flags.ark) { const A = S.flags.ark, w = wInfo(), tf = Math.round(P.feel || 25); st.push(`<i>Sv ${A.lv} · XP ${Math.round(A.xp / xpNeed(A.lv) * 100)}%${A.sp || A.ep ? ' · <b>L</b>' : ''}</i>`, `<i class="${tf < 10 || tf > 38 ? 'bad' : tf < 16 ? 'warn' : ''}">Sıcaklık ${tf}°</i>`, `<i class="${w.w > w.c ? 'bad' : ''}">Yük ${w.w}/${w.c}</i>`); }
   if (P.zone === 'out' && !isDino()) st.push(`<i class="${P.rad > 50 ? 'bad' : P.radLvl > .3 ? 'warn' : ''}">Radyasyon ${Math.round(P.rad)}${P.radLvl > .3 ? ' ▲' : ''}</i>`);
   $('stat').innerHTML = st.join('');
   const W = WEAP[P.w];
@@ -36,7 +37,7 @@ function hud(dt) {
   $('micL').textContent = VC.enabled ? (MIC.talk ? '● KONUŞUYORSUN' : 'MİKROFON AÇIK') : '';
   $('build').hidden = !BUILD.on;
   $('gear').hidden = !!S.ui || S.phase === 'menu' || S.phase === 'ending';
-  if (BUILD.on) { const b = BT[BUILD.type]; $('build').innerHTML = `<b>${b.n}</b> · ${costTxt(b.cost)} <span class="${afford(b.cost) ? '' : 'bad'}">(Odun ${S.inv.wood} · Metal ${S.inv.metal})</span><br><small>${IS_TOUCH ? 'ATEŞ: yerleştir · SİLAH: parça · R: döndür' : 'Tık: yerleştir · Z/X: parça · R: döndür · B: çık'}</small>`; }
+  if (BUILD.on) { const b = BT[BUILD.type]; $('build').innerHTML = `<b>${b.n}</b> · ${costTxt(b.cost)} <span class="${afford(b.cost) ? '' : 'bad'}">(${RES_N.wood} ${S.inv.wood} · ${RES_N.metal} ${S.inv.metal})${btLocked(b) ? ' · 🔒 engram gerekli' : ''}</span><br><small>${IS_TOUCH ? 'ATEŞ: yerleştir · SİLAH: parça · R: döndür' : 'Tık: yerleştir · Z/X: parça · R: döndür · B: çık'}</small>`; }
   $('cross').className = PROMPT ? 'use' : '';
 }
 
@@ -68,9 +69,9 @@ addEventListener('keydown', e => {
     case 'KeyQ': teamCmd(); break; case 'KeyV': shout(); break;
     case 'KeyT': if (SET.micMode === 'ptt') { if (!VC.enabled) toggleMic(true); VC.ptt = true; } else toggleMic(); break;
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
-    case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (!BUILD.on) { aimToggle(); break; } if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
+    case 'KeyZ': if (BUILD.on) BUILD.type = btNext(-1); break; case 'KeyX': if (!BUILD.on) { aimToggle(); break; } if (BUILD.on) BUILD.type = btNext(1); else throwFlare(); break;
     case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
-    case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
+    case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyL': if (isDino()) { if (S.ui === 'panel') closePanel(); else arkPanel(); } break; case 'KeyO': if (isDino()) tamesPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
   }
 });
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyT' && SET.micMode === 'ptt') { VC.ptt = false; } if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
@@ -92,7 +93,7 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) INP.fire = false; if (e.button === 2) INP.lookDrag = false; });
 addEventListener('contextmenu', e => { if (e.target === cvs) e.preventDefault(); });
 addEventListener('mousemove', e => { if (IS_TOUCH) return; if (locked() || INP.lookDrag) { INP.mx += e.movementX || 0; INP.my += e.movementY || 0; } });
-addEventListener('wheel', e => { if (gameActive() && !P.car) { if (BUILD.on) BUILD.type = (BUILD.type + (e.deltaY > 0 ? 1 : 3)) % 4; else cycleWeapon(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
+addEventListener('wheel', e => { if (gameActive() && !P.car) { if (BUILD.on) BUILD.type = btNext(e.deltaY > 0 ? 1 : -1); else cycleWeapon(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
 // touch
 const TCH = { joy: null, look: null, jx0: 0, jy0: 0, lx: 0, ly: 0 };
 function touchSetup() {
@@ -134,7 +135,7 @@ function tbtn(k, down, el) {
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
     crouch: () => { INP.crouch = !INP.crouch; el.classList.toggle('act', INP.crouch); },
-    flash: toggleFlash, reload: () => BUILD.on ? BUILD.rot ^= 1 : reload(), weap: () => BUILD.on ? BUILD.type = (BUILD.type + 1) % 4 : cycleWeapon(1),
+    flash: toggleFlash, reload: () => BUILD.on ? BUILD.rot ^= 1 : reload(), weap: () => BUILD.on ? BUILD.type = btNext(1) : cycleWeapon(1),
     build: toggleBuild, shout, chat: chatOpen, mic: () => toggleMic(), jump: () => { INP.jump = true; }, heal: useMed, mask: toggleMask, team: teamCmd
   })[k]?.();
 }
@@ -201,7 +202,7 @@ function update(dt) {
   if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
   butcherSounds(dt);
   S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
-  updateAllies(dt); updateMonsters(dt); if (!CS.on) { if (isDino()) dinoDirector(dt); else { director(dt); bossCheck(); } } meetCheck(dt); dinoTick(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
+  updateAllies(dt); updateMonsters(dt); if (!CS.on) { if (isDino()) dinoDirector(dt); else { director(dt); bossCheck(); } } meetCheck(dt); dinoTick(dt); arkTick(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt); RTC.tick(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }

@@ -9,7 +9,9 @@ function spawnDino(sp, x, z, o) {
   const d = DINOS[sp]; if (blocked(x, z, Math.min(1.2, d.rad))) return null; if (inWater(x, z) && !d.A.fly) return null;
   const k = (1 + Math.max(0, S.day - 3) * .006) * DK(.75, 1, 1.35);
   const m = Object.assign({ type: 'dino', dino: 1, sp, x, z, y: d.A.fly ? rr(14, 26) : 0, yaw: R() * TAU, hp: d.hp * k, maxhp: d.hp * k, alive: true, state: 'wander', tx: x, tz: z, t: rr(1, 5), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc, spd: 0, voice: rr(2, 9), dead: 0, stuck: 0, src: null, heardT: -9, atkCd: 0, hunger: R(), alertT: 0, home: { x, z }, k }, o || {});
-  m.id = ++MID; MONS.push(m); return m;
+  m.id = ++MID; MONS.push(m);
+  if (!o && isPredator(d) && S.day > 3 && R() < .05) makeAlpha(m);
+  return m;
 }
 function dinoHear(m, x, z, r, src, loud) {
   const d = DINOS[m.sp]; if (m.state === 'eat' && !loud) return;
@@ -45,6 +47,7 @@ function dinoVoice(m, kind) {
 function updateDino(m, dt) {
   const d = DINOS[m.sp], A = d.A;
   if (!m.alive) { m.dead += dt; return; }
+  if (arkDino(m, dt)) return;
   m.t -= dt; m.atkCd -= dt; m.voice -= dt; m.hunger = Math.min(1, m.hunger + dt / 300);
   if (m.atkT > 0) m.atkT -= dt;
   const night = dayK() < .35, H = dinoTargets();
@@ -165,8 +168,8 @@ function dinoDirector(dt) {
   S.dspawnT = (S.dspawnT || 0) - dt; if (S.dspawnT > 0) return; S.dspawnT = 2;
   const H = dinoTargets(); if (!H.length) return;
   // forget far away ones
-  for (let i = MONS.length - 1; i >= 0; i--) { const m = MONS[i]; if (!m.dino) continue; const near = H.some(h => Math.hypot(h.x - m.x, h.z - m.z) < (m.alive ? 230 : 140)); if (!near && !m.boss && !(m.alive && m.state === 'chase')) MONS.splice(i, 1); }
-  const night = dayK() < .35, alive = MONS.filter(m => m.alive && m.dino), cap = Q().lite ? 9 : night ? 15 : 18;
+  for (let i = MONS.length - 1; i >= 0; i--) { const m = MONS[i]; if (!m.dino) continue; const near = H.some(h => Math.hypot(h.x - m.x, h.z - m.z) < (m.alive ? 230 : 140)); if (!near && !m.boss && !m.tamed && !m.ko && !(m.alive && m.state === 'chase')) MONS.splice(i, 1); }
+  const night = dayK() < .35, alive = MONS.filter(m => m.alive && m.dino && !m.tamed), cap = Q().lite ? 9 : night ? 15 : 18;
   if (alive.length >= cap) return;
   const h = pick(H), a = R() * TAU, r = rr(75, 125), x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
   if (!inJungle(x, z) || Math.abs(x - JX) > JH - 15 || Math.abs(z - JZ) > JH - 15 || Math.hypot(x - CAMP.x, z - CAMP.z) < 40) return;
@@ -197,12 +200,12 @@ const DCRAFT = [
     { id: 'spear', n: 'Taş mızrak', ic: 'sword', c: { wood: 2, metal: 1, cloth: 1 }, d: 'Uzun menzilli yakın dövüş', f: i => i.w.spear = 1, ok: i => !i.w.spear },
     { id: 'bow', n: 'Yay', ic: 'target', c: { wood: 3, cloth: 3 }, d: 'Sessiz uzak menzil. Ok gerekir', f: i => { i.w.bow = 1; i.mag.bow = 0; }, ok: i => !i.w.bow },
     { id: 'arrows', n: 'Ok ×6', ic: 'target', c: { wood: 1, metal: 1, cloth: 1 }, d: 'Taş uçlu', f: i => i.ammo.a += 6 },
-    { id: 'axe2', n: 'Kemik balta (yükseltme)', ic: 'axe', c: { bone: 3, hide: 1, wood: 1 }, d: 'Balta hasarı +%50, ağaçlar daha hızlı', f: () => { S.flags.t_axe = 1; dinoWeapons(); }, ok: i => i.w.axe && !S.flags.t_axe },
-    { id: 'spear2', n: 'Kemik mızrak (yükseltme)', ic: 'sword', c: { bone: 3, hide: 1 }, d: 'Mızrak hasarı +%60', f: () => { S.flags.t_spear = 1; dinoWeapons(); }, ok: i => i.w.spear && !S.flags.t_spear },
-    { id: 'bow2', n: 'Kompozit yay (yükseltme)', ic: 'target', c: { bone: 4, hide: 2, wood: 2 }, d: 'Ok hasarı +%50, daha hızlı germe', f: () => { S.flags.t_bow = 1; dinoWeapons(); }, ok: i => i.w.bow && !S.flags.t_bow }] },
+    { id: 'axe2', n: 'Kemik balta (yükseltme)', ic: 'axe', c: { bone: 3, hide: 1, wood: 1 }, d: 'Balta hasarı +%50, ağaçlar daha hızlı', f: () => { dflag('t_axe', 1); dinoWeapons(); }, ok: i => i.w.axe && !S.flags.t_axe },
+    { id: 'spear2', n: 'Kemik mızrak (yükseltme)', ic: 'sword', c: { bone: 3, hide: 1 }, d: 'Mızrak hasarı +%60', f: () => { dflag('t_spear', 1); dinoWeapons(); }, ok: i => i.w.spear && !S.flags.t_spear },
+    { id: 'bow2', n: 'Kompozit yay (yükseltme)', ic: 'target', c: { bone: 4, hide: 2, wood: 2 }, d: 'Ok hasarı +%50, daha hızlı germe', f: () => { dflag('t_bow', 1); dinoWeapons(); }, ok: i => i.w.bow && !S.flags.t_bow }] },
   { g: 'Koruma ve tıp', ic: 'shield', l: [
-    { id: 'armor1', n: 'Deri zırh', ic: 'shield', c: { hide: 4, cloth: 2 }, d: 'Alınan hasar -%25', f: () => { S.flags.armor = 1; }, ok: () => !S.flags.armor },
-    { id: 'armor2', n: 'Kemik plakalı zırh', ic: 'shield', c: { hide: 3, bone: 6, cloth: 2 }, d: 'Alınan hasar -%45', f: () => { S.flags.armor = 2; }, ok: () => S.flags.armor === 1 },
+    { id: 'armor1', n: 'Deri zırh', ic: 'shield', c: { hide: 4, cloth: 2 }, d: 'Alınan hasar -%25', f: () => dflag('armor', 1), ok: () => !S.flags.armor },
+    { id: 'armor2', n: 'Kemik plakalı zırh', ic: 'shield', c: { hide: 3, bone: 6, cloth: 2 }, d: 'Alınan hasar -%45', f: () => dflag('armor', 2), ok: () => S.flags.armor === 1 },
     { id: 'band', n: 'Bitkisel sargı', ic: 'first-aid-kit', c: { cloth: 3, hide: 1 }, d: '+1 ilk yardım', f: i => i.med += 1 }] }];
 function dinoWeapons() { // tool tiers
   WEAP.axe.dmg = S.flags.t_axe ? 70 : 46; WEAP.axe.name = S.flags.t_axe ? 'Kemik balta' : 'Taş balta';
@@ -212,7 +215,7 @@ function dinoWeapons() { // tool tiers
 function zombieWeapons() { WEAP.axe.dmg = 48; WEAP.axe.name = 'Balta'; }
 // butchering a carcass
 function harvest(m) {
-  const d = DINOS[m.sp], L = d.L, i = S.inv; m.cut = (m.cut || 0) + 1;
+  const d = DINOS[m.sp], L = d.L, i = S.inv; m.cut = (m.cut || 0) + 1; arkXP(6);
   const meat = Math.max(1, Math.round(L * .9)), hide = Math.max(1, Math.round(L * .35)), bone = Math.max(1, Math.round(L * .4));
   const k = m.cut === 1 ? 1 : .5; i.meat += Math.round(meat * k); i.hide = (i.hide || 0) + Math.round(hide * k); i.bone = (i.bone || 0) + Math.round(bone * k);
   blood(m.x, .4, m.z, 14); AU.splat(1, 0); noise(m.x, m.z, 10, P);
@@ -224,10 +227,12 @@ const DINT = { id: 'dint', hold: 0, label: () => DINT.l, fn: () => DINT.f && DIN
 function dinoInteract(f, bd) {
   if (!isDino() || P.zone !== 'out') return null;
   let best = null, label = '', fn = null;
-  const tryIt = (x, z, r, l, h, fnc) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1.2) return; const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = 1; label = l; fn = fnc; DINT.hold = h; } };
+  var tryIt = (x, z, r, l, h, fnc) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1.2) return; const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = 1; label = l; fn = fnc; DINT.hold = h; } };
+  arkInteract(tryIt, f);
+  if (P.ride) { if (!best) return null; DINT.l = label; DINT.f = fn; DINT.id = 'dint:' + label; return { it: DINT, sc: bd }; }
   for (const m of MONS) if (m.dino && !m.alive && !m.gone && Math.hypot(m.x - P.x, m.z - P.z) < DINOS[m.sp].rad + 3) tryIt(m.x, m.z, DINOS[m.sp].rad + 3, 'Kes: ' + DINOS[m.sp].n + ' (et, deri, kemik)', 2.2, () => harvest(m));
   if (inWater(P.x + f[0] * 1.5, P.z + f[1] * 1.5) || inWater(P.x, P.z)) tryIt(P.x + f[0], P.z + f[1], 3, 'Su doldur (+2 kirli su)', .8, () => { S.inv.dirty += 2; AU.noise(.6, .4, 0, 800, 300, 1, 'lowpass', .05, .3); noise(P.x, P.z, 6, P); toast('+2 kirli su · kaynatmadan içme', 2); });
-  for (const b of JBUSH) if (Math.abs(b.x - P.x) < 3 && Math.abs(b.z - P.z) < 3) { if (b.berry && !S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.4, 'Meyve topla', .8, () => { S.taken[b.id] = 1; S.inv.food += 1; S.inv.cloth += 1; NET.dirty = true; toast('+1 yiyecek (meyve), +1 lif', 2); }); else if (!S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.2, 'Lif topla (sarmaşık)', 1.2, () => { S.taken[b.id] = 1; S.inv.cloth += 2; NET.dirty = true; noise(P.x, P.z, 4, P); toast('+2 lif', 1.5); }); }
+  for (const b of JBUSH) if (Math.abs(b.x - P.x) < 3 && Math.abs(b.z - P.z) < 3) { if (b.berry && !S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.4, 'Meyve topla', .8, () => { S.taken[b.id] = 1; S.inv.food += 1; S.inv.cloth += 1; S.inv.berry = (S.inv.berry || 0) + 3; const sd = R() < .35; if (sd) S.inv.seed = (S.inv.seed || 0) + 1; NET.dirty = true; arkXP(2); toast('+1 yiyecek, +3 meyve, +1 lif' + (sd ? ', +1 tohum' : ''), 2); }); else if (!S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.2, 'Lif topla (sarmaşık)', 1.2, () => { S.taken[b.id] = 1; S.inv.cloth += 2; NET.dirty = true; noise(P.x, P.z, 4, P); toast('+2 lif', 1.5); }); }
   for (const r of JROCKS) if (r.s < 1.1 && Math.abs(r.x - P.x) < 3 && Math.abs(r.z - P.z) < 3 && (S.taken[r.id] || 0) < 3) tryIt(r.x, r.z, r.s + 1.4, 'Taş topla', .7, () => { S.taken[r.id] = (S.taken[r.id] || 0) + 1; S.inv.metal += 2; NET.dirty = true; AU.click(); toast('+2 taş', 1.5); });
   for (const n of JNOTES) if (!S.taken[n.id] && Math.abs(n.x - P.x) < 3 && Math.abs(n.z - P.z) < 3) tryIt(n.x, n.z, 2.2, 'Notu oku', .3, () => readDinoNote(n));
   for (const c of (S.dcaps || [])) if (!c.open) tryIt(c.x, c.z, 2.6, 'Zaman kapsülünü aç', 1, () => openCapsule(c));
@@ -267,7 +272,8 @@ function dinoSleep() {
 function dinoMorning(msg) {
   S.phase = 'day'; S.clock = 7; P.st = 100; P.hp = Math.min(100, P.hp + 20); CFIRE.lit = 0;
   for (const m of MONS) if (m.dino && !m.alive) m.gone = 1;
-  MONS = MONS.filter(m => m.alive && Math.hypot(m.x - CAMP.x, m.z - CAMP.z) > 60);
+  MONS = MONS.filter(m => m.alive && (m.tamed || Math.hypot(m.x - CAMP.x, m.z - CAMP.z) > 60));
+  if (!isClient()) { arkMorning(); checkpoint(); }
   if (isMP()) hev('dday', { day: S.day }); NET.dirty = true;
   locBig('GÜN ' + S.day + ' / 100');
   if (msg) setTimeout(() => toast(msg, 5), 1500);

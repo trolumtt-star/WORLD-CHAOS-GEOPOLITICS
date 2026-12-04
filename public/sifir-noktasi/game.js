@@ -1465,11 +1465,11 @@ const MUZZLE_Z = { pistol: [.15, -.13, -.62], shotgun: [.14, -.15, -1.12], rifle
 function updateViewmodel(dt, show) {
   vmRoot.visible = show; vmMuzzle.visible = false; vmMuzzleL.intensity = 0;
   if (!show) return;
-  const wk = BUILD.on ? 'fist' : P.w;
+  const wk = BUILD.on ? 'fist' : (VMAP[P.w] || P.w);
   if (wk !== VMS.last) { VMS.switchT = .35; VMS.last = wk; }
   VMS.switchT = Math.max(0, VMS.switchT - dt);
   if (VMS.act) { VMS.actT += dt; if (VMS.actT >= VMS.actD) VMS.act = null; }
-  for (const k of WLIST) VMW[k].visible = k === wk;
+  for (const k of WLIST) if (VMW[k]) VMW[k].visible = k === wk;
   const sp = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0) / 3);
   let x = Math.sin(P.bob) * .012 * sp, y = -Math.abs(Math.cos(P.bob)) * .012 * sp + Math.sin(T * 1.6) * .002, z = P.recoil * .06;
   let rx = P.recoil * .12, ry = 0, rz = 0;
@@ -1494,7 +1494,7 @@ function updateViewmodel(dt, show) {
   // melee
   if (wk === 'axe') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.axePivot.rotation.set(.35 - k * 1.6, k * .3, .12 + k * .4); VMW.axePivot.position.set(.22 - k * .08, -.27 + k * .08, -.42 - k * .12); }
   if (wk === 'spear') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.spearPivot.position.set(.2 - k * .1, -.25 + k * .06, -.3 - k * .45); VMW.spearTip.color.setHex(S.flags.t_spear ? 0xd8ccb0 : 0x5a5650); }
-  if (wk === 'bow') { const W = WEAP.bow, loaded = S.inv.mag.bow > 0 || P.rel > 0, pull = P.cd > 0 ? 0 : loaded ? .12 : 0, p = VMW.bowStr.attributes.position; p.setZ(1, .14 + pull); p.needsUpdate = true; VMW.arrow.visible = loaded && P.cd <= 0; VMW.arrow.position.z = pull; VMW.bowHand.position.z = pull; }
+  if (wk === 'bow') { const W = WEAP.bow, loaded = S.inv.mag[P.w] > 0 || P.rel > 0, pull = P.cd > 0 ? 0 : loaded ? .12 : 0, p = VMW.bowStr.attributes.position; p.setZ(1, .14 + pull); p.needsUpdate = true; VMW.arrow.visible = loaded && P.cd <= 0; VMW.arrow.position.z = pull; VMW.bowHand.position.z = pull; }
   if (wk === 'fist') { const k = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0; VMW.fist.children[0].position.set(-k * .08, k * .05, -k * .28); }
   // actions: pickup / heal
   VMW.reach.visible = false; VMW.heal.visible = false;
@@ -1666,7 +1666,7 @@ function resetPlayer() {
 function newState() {
   return {
     phase: 'menu', ui: null, day: 1, clock: 7, morale: 70, kills: 0,
-    inv: { w: { fist: 1, axe: 0, spear: 0, bow: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0, bow: 0 }, ammo: { p: 0, s: 0, r: 0, a: 0 }, hide: 0, bone: 0, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
+    inv: { w: { fist: 1, axe: 0, spear: 0, bow: 0, club: 0, tbow: 0, bola: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0, bow: 0, tbow: 0, bola: 0 }, ammo: { p: 0, s: 0, r: 0, a: 0, t: 0, b: 0 }, hide: 0, bone: 0, berry: 0, narko: 0, seed: 0, saddle: 0, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
     team: [], structs: [], looted: {}, cut: {}, scrap: {}, flags: {}, heard: {}, cars: null, taken: {}
   };
 }
@@ -2258,7 +2258,7 @@ function snapshot() {
     S: Object.assign({}, S, { ui: null, cine: 0, siege: null, radioOn: false }),
     P: { hp: P.hp, rad: P.rad, batt: P.batt, filterT: P.filterT, w: P.w },
     A: ALLY.map(a => ({ name: a.name, sold: a.sold, hp: a.hp, alive: a.alive, i: RIG.friends.indexOf(a.rig) })),
-    ST: STRUCTS.map(s => ({ type: s.type, x: s.x, z: s.z, rot: s.rot, hp: s.hp })),
+    ST: STRUCTS.map(s => ({ type: s.type, x: s.x, z: s.z, rot: s.rot, hp: s.hp })), DT: isDino() ? arkSnap() : [],
     CA: CARS.map(c => ({ type: c.type, x: c.x, z: c.z, yaw: c.yaw, hp: c.hp, dead: c.dead }))
   });
 }
@@ -2276,6 +2276,7 @@ function loadSnap(js) {
   if (isMP() && !isClient()) for (const r of RP.values()) { r.alive = true; r.zone = 'bunker'; }
   $('menu').hidden = true; $('hud').hidden = false; $('count').hidden = true; setLetterbox(false); closePanel();
   if (IS_TOUCH) $('touch').hidden = false;
+  if (S.flags && S.flags.dino) { dinoLoad(d); return; }
   startDay(false);
 }
 
@@ -2339,7 +2340,7 @@ function invPanel() {
   const i = S.inv, W = (k, extra) => { const w = WEAP[k], own = i.w[k]; return `<div class="ic ${own ? '' : 'off'} ${P.w === k ? 'sel' : ''}"><b>${w.name}</b><span>${own ? (w.melee ? (k === 'axe' ? 'Ağaç keser' : 'Her zaman') : `${i.mag[k]} / ${i.ammo[w.ammo]} mermi`) : 'Yok'}</span>${own && P.w !== k ? `<button data-a="equip" data-v="${k}">Kuşan</button>` : own ? '<em>Elinde</em>' : ''}</div>`; };
   const C = (name, n, sub, act, lab) => `<div class="ic ${n ? '' : 'off'}"><b>${name}</b><span>${typeof n === 'number' ? '×' + n : n}${sub ? ' · ' + sub : ''}</span>${act && n ? `<button data-a="iuse" data-v="${act}">${lab}</button>` : ''}</div>`;
   panel(`<h2>Envanter <small class="dim">· ${i.cash}₺</small></h2>
-  <h3>Silahlar</h3><div class="igrid">${WLIST.filter(k => k !== 'spear' && k !== 'bow' || isDino()).map(k => W(k)).join('')}</div>
+  <h3>Silahlar</h3><div class="igrid">${WLIST.filter(k => !['spear', 'bow', 'club', 'tbow', 'bola'].includes(k) || isDino()).map(k => W(k)).join('')}</div>
   <h3>Hayatta kalma <small class="dim">(yiyecek ve su ekibin ortak deposu)</small></h3><div class="igrid">
   ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
@@ -2362,7 +2363,7 @@ function invUse(k) {
   invPanel();
 }
 /* ---------- crafting ---------- */
-const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺', hide: 'deri', bone: 'kemik' };
+const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺', hide: 'deri', bone: 'kemik', berry: 'meyve', narko: 'narkotik', seed: 'tohum', water: 'su', saddle: 'eyer' };
 // the same resources go by other names in the Cretaceous: metal is stone, cloth is plant fibre
 function setModeNames(dino) {
   Object.assign(RES_N, dino ? { metal: 'taş', cloth: 'lif', chem: 'reçine' } : { metal: 'metal', cloth: 'kumaş', chem: 'kimyasal' });
@@ -2405,22 +2406,24 @@ const ccost = r => S.flags && S.flags.up_shop ? Object.fromEntries(Object.entrie
 function craftPanel() {
   if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
   const i = S.inv;
-  const res = (isDino() ? ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'dirty'] : ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt']).map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
-  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + craftList().map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
+  const res = (isDino() ? ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'berry', 'narko', 'seed', 'dirty'] : ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt']).map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
+  panel(`<h2>Üretim</h2>${isDino() ? `<div class="row"><button data-a="dark">Karakter · Sv ${arkS().lv} (${arkS().ep} EP)</button><button data-a="dtames">Evciller</button></div>` : ''}<p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + craftList().map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
     const can = Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) && (!r.ok || r.ok(i));
     const cost = Object.entries(ccost(r)).map(([k, v]) => `<em class="${crafty(k, v) ? '' : 'no'}">${v} ${RES_N[k]}</em>`).join(' ');
+    if (!engKnown(r.id)) { const e = ENG[r.id], A = arkS(); return `<div class="ic cr off"><b>${ic(r.ic)}${r.n}</b><span>🔒 Engram: Sv ${e[0]} · ${e[1]} EP</span><button data-a="dlearn" data-v="${r.id}" ${A.lv >= e[0] && A.ep >= e[1] ? '' : 'disabled'}>Öğren</button></div>`; }
     return `<div class="ic cr ${can ? '' : 'off'}"><b>${ic(r.ic)}${r.n}</b><span>${r.d}</span><span class="cost">${cost}</span><button data-a="craft" data-v="${r.id}" ${can ? '' : 'disabled'}>Üret</button></div>`;
   }).join('') + '</div>').join('') + `<div class="row"><button data-a="close">Kapat (K)</button></div>`, 'invp craftp');
 }
 function craftDo(id) {
   let r = null; for (const g of craftList()) for (const x of g.l) if (x.id === id) r = x;
   if (!r) return; const i = S.inv;
+  if (!engKnown(id)) { toast('Engram öğrenilmedi: Karakter (L)', 2); return; }
   if (!Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) || (r.ok && !r.ok(i))) { toast('Malzeme yetersiz', 1.5); return; }
   for (const [k, v] of Object.entries(ccost(r))) i[k] -= v;
   if (r.f) r.f(i);
   if (r.car || r.fix) { if (isClient()) csend({ t: 'act', a: 'craftw', k: r.car || 'fix' }); else craftWorld(r.car || 'fix'); }
   AU.chop(); setTimeout(() => AU.metal(), 250); vmAction('pickup', .5); NET.dirty = true;
-  toast('Üretildi: ' + r.n, 2); craftPanel();
+  toast('Üretildi: ' + r.n, 2); arkXP(4); craftPanel();
 }
 function craftWorld(k) {
   if (k === 'fix') { let best = null, bd = 1e9; for (const c of CARS) if (!c.dead) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } } if (best) best.hp = best.maxhp; }
@@ -2574,6 +2577,7 @@ function look() {
 }
 function updatePlayer(dt) {
   if (P.car) { updateDrive(dt); return; }
+  if (P.ride && isDino()) { if (rideUpdate(dt)) return; }
   if (P.hidden) { P.vx = P.vz = 0; P.eye = lerp(P.eye, 1.15, dt * 6); const h = P.hidden; let d = ((P.yaw - h.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; P.yaw = h.yaw + clamp(d, -1.1, 1.1); return; }
   let mx = 0, mz = 0; const k = INP.k;
   if (k.KeyW || k.ArrowUp) mz += 1; if (k.KeyS || k.ArrowDown) mz -= 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
@@ -2584,15 +2588,15 @@ function updatePlayer(dt) {
   if (P.down) { P.sprint = false; P.crouch = true; }
   if (P.zmb) { P.st = 100; P.crouch = false; }
   const spd = P.zdead ? 0 : P.zmb ? (P.sprint ? 6.4 : 3.6) * (P.zmb === 2 ? 1.08 : 1) : P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
-  const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-  const tvx = (f[0] * mz + rx * mx) * spd, tvz = (f[1] * mz + rz * mx) * spd;
+  const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), wk_ = weightK();
+  const tvx = (f[0] * mz + rx * mx) * spd * wk_, tvz = (f[1] * mz + rz * mx) * spd * wk_;
   const a = Math.min(1, dt * 10); P.vx = lerp(P.vx || 0, tvx, a); P.vz = lerp(P.vz || 0, tvz, a);
   // jump + gravity
   if (INP.jump) { INP.jump = false; if ((P.y || 0) <= .001 && !P.crouch && !P.down && P.st > 8) { P.vy = 4.6; P.st -= 8; AU.step(.6, P.zone === 'out'); } }
   if ((P.y || 0) > 0 || (P.vy || 0) > 0) { P.vy = (P.vy || 0) - 13.5 * dt; P.y = (P.y || 0) + P.vy * dt; if (P.y <= 0) { const imp = -P.vy; P.y = 0; P.vy = 0; if (imp > 3) { AU.thud(.45, 0); shake(.15); noise(P.x, P.z, 7, P); } } }
   collide(P.x + P.vx * dt, P.z + P.vz * dt, .32, P.y || 0); P.x = CX; P.z = CZ;
   const sp = Math.hypot(P.vx, P.vz);
-  P.st = clamp(P.st + (P.sprint && sp > 1 ? -16 : 11) * dt, 0, 100);
+  P.st = clamp(P.st + (P.sprint && sp > 1 ? -16 * (1 - stK('sta') * .06) : 11) * dt, 0, 100);
   P.eye = lerp(P.eye, P.down ? .42 : P.crouch ? 1.05 : 1.65, dt * (P.down ? 4 : 10));
   if (sp > .4) {
     P.bob += dt * sp * 2.1; P.stepT += sp * dt;
@@ -2606,6 +2610,7 @@ function updateWeapon(dt) {
   P.cd -= dt; P.swing = Math.max(0, P.swing - dt * 2.8); P.recoil = Math.max(0, P.recoil - dt * 7); P.muzzle -= dt;
   if (P.rel > 0) { P.rel -= dt; if (P.rel <= 0) finishReload(); }
   if (!S.inv.w[P.w]) P.w = 'fist';
+  if (P.ride) { if (INP.firePressed || INP.fire) rideBite(); INP.firePressed = false; return; }
   if (P.zmb || P.hidden) { if (P.hidden) INP.firePressed = false; return; }
   if (P.down && P.w !== 'pistol') { INP.firePressed = false; return; }
   const W = WEAP[P.w];
@@ -2620,7 +2625,7 @@ function updateWeapon(dt) {
 /* ---------- aim lock (mostly for phones): manual = a button locks on, auto = locks and shoots by itself ---------- */
 const AIM = { t: null, auto: false, err: 9, mv: 0, cool: 0 };
 function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; if (t.dino) return dinoParts(t).chest; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
-function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
+function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh && !m.tamed && !m.ko) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
 function aimValid(t, cone, range) {
   if (!t || !t.alive || (t.isRemote && !t.zmb)) return null;
   const p = aimPoint(t), dx = p[0] - P.x, dy = p[1] - P.eye, dz = p[2] - P.z, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy);
@@ -2686,8 +2691,9 @@ function fire(W) {
   if (S.inv.mag[P.w] <= 0) { AU.dry(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
   S.inv.mag[P.w]--; P.cd = W.rate; P.recoil = 1; P.muzzle = .06;
   P.pitch = clamp(P.pitch + W.kick, -1.4, 1.4); P.yaw += rr(-1, 1) * W.kick * .35;
+  if ('atb'.includes(W.ammo)) { AU.swing(); AU.noise(.35, .25, 0, 900, 300, 1, 'bandpass', .01, .15); } else {
   if (W.ammo !== 's') ejectShell(W.ammo);
-  AU.shot(W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r'); relay({ k: 'shot', a: W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r' }); shake(W.ammo === 's' ? .25 : .08);
+  AU.shot(W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r'); relay({ k: 'shot', a: W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r' }); shake(W.ammo === 's' ? .25 : .08); }
   noise(P.x, P.z, W.noise, P, true);
   for (let i = 0; i < (W.pellets || 1); i++) {
     const a = rr(-1, 1) * W.spread, b = rr(-1, 1) * W.spread;
@@ -2742,6 +2748,7 @@ function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
     if (Math.hypot(P.x - m.x, P.z - m.z) < 2.2 && dmg >= 30) screenBlood(); }
   m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); if (R() < .55) AU.mhit(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
+  if (m.dino && isDino()) { const SW = src === P ? WEAP[P.w] : src && src.isRemote ? WEAP[src.w] : null; dmg = dinoTorp(m, dmg, SW); if (src === P || (src && src.isRemote)) dmg *= plDmgK(); if (m.ko || m.tamed && src && !src.dino) { m.hp -= dmg; m.stun = .2; blood(hx || m.x, hy || 1.2, hz || m.z, 6); if (m.hp <= 0) killMon(m); return; } if (dmg <= 0) return; }
   m.hp -= dmg; m.stun = .2;
   blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6));
   if (m.state !== 'attack') { m.state = 'chase'; m.tx = fx; m.tz = fz; m.src = src; m.heardT = T; }
@@ -2802,6 +2809,7 @@ function updateChase(dt) {
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
   if (!isClient() && !m.dino) { spawnDrop(m); questKill(m); }
+  if (m.dino && isDino() && !isClient()) arkKill(m);
   onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
@@ -2879,7 +2887,8 @@ function allyLoot(a, dt) {
   return true;
 }
 function die() {
-  if (P.zmb) return; // zombies don't die of hunger, radiation or exhaustion
+  if (P.zmb) return;
+  if (isDino() && !S.flags.hc && P.alive && S.phase !== 'ending') { dinoDie(); return; } // zombies don't die of hunger, radiation or exhaustion
   if (!P.alive) return; P.alive = false; P.deadT = 0; AU.screech(1.2, 0); $('blood').style.opacity = 1;
   if (P.car) exitCar();
   if (isMP()) { BUILD.on = false; P.alive = true; P.zdead = 3.5; P.zmb = 1; S.slowmo = 2; toast('Öldün...', 3); return; }
@@ -2955,6 +2964,7 @@ function updateBuild() {
 }
 function placeBuild() {
   const b = BT[BUILD.type];
+  if (btLocked(b)) { toast('Önce engramı öğren: Karakter (L) → ' + b.n, 2.5); return; }
   if (!BUILD.ok) { toast(afford(b.cost) ? 'Buraya yerleştirilemez' : 'Yetersiz malzeme: ' + costTxt(b.cost), 1.5); return; }
   for (const [k, v] of Object.entries(b.cost)) S.inv[k] -= v;
   if (isClient()) { csend({ t: 'act', a: 'build', type: BUILD.type, x: BUILD.x, z: BUILD.z, rot: BUILD.rot }); toast('İnşa ediliyor...', 1); }
@@ -3085,6 +3095,7 @@ function spawnMon(type, x, z) {
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
+  if (isDino()) { dmg *= 1 - stK('hp') * .04; if (P.ride) { const rm = rideMon(); if (rm) { hostDo('dhit', { id: rm.id, d: dmg * .8 }); dmg *= .2; } } }
   if (P.zmb || CS.on || performance.now() < (CS.grace || 0)) return;
   if (isDino() && S.flags.armor) dmg *= S.flags.armor === 2 ? .55 : .75;
   if (P.hidden) unhide(true);
@@ -3198,7 +3209,7 @@ function updateMonsters(dt) {
   if (CS.on && CS.freeze) return;
   for (const m of MONS) updateMon(m, dt);
   for (let i = 0; i < MONS.length; i++) { const a = MONS[i]; if (!a.alive) continue; for (let j = i + 1; j < MONS.length; j++) { const b = MONS[j]; if (!b.alive) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = .7 * (a.sc + b.sc) * .5; if (d < r && d > .001) { const p = (r - d) / 2 / d; a.x -= dx * p; a.z -= dz * p; b.x += dx * p; b.z += dz * p; } } }
-  MONS = MONS.filter(m => (m.alive || m.dead < 25) && (m.type === 'boss' || S.phase === 'siege' || nearestHumanDist(m.x, m.z) < 110));
+  MONS = MONS.filter(m => (m.alive || m.dead < 25) && (m.type === 'boss' || m.tamed || m.boss || S.phase === 'siege' || nearestHumanDist(m.x, m.z) < 110));
 }
 function director(dt) {
   if (isClient() || S.phase !== 'day') return;
@@ -3311,6 +3322,7 @@ function updateInteract(dt) {
 function hostDo(a, o) { if (isClient()) csend(Object.assign({ t: 'act', a }, o || {})); else hostAct2(a, o || {}, null); }
 // called on the host, for its own actions and for clients' 'act' messages (see 7_net)
 function hostAct2(a, o, pid) {
+  if (a[0] === 'd' && arkHost(a, o, pid)) return true;
   if (a === 'turn') { const m = spawnMon('helper', o.x, o.z); if (m) { m.state = 'chase'; m.turned = o.n || 'oyuncu'; } btoast((o.n || 'Biri') + ' kan kaybından öldü... ve AYAĞA KALKTI.', 5); return true; }
   if (a === 'rev') { if (o.pid === NET.pid) reviveMe(o.by); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'revive', by: o.by } }); return true; }
   if (a === 'zatk') { if (o.pid === NET.pid) hurtPlayer(o.d | 0, { type: 'x' }); else if (NET.sock) NET.sock.emit('to', { pid: o.pid, m: { t: 'e', k: 'hurt', d: o.d | 0 } }); return true; }
@@ -4748,6 +4760,7 @@ function hud(dt) {
   const st = [];
   if (S.inv.mask) st.push(`<i class="${P.maskOn ? 'on' : ''}">Maske ${P.maskOn ? (P.filterT > 0 ? Math.ceil(P.filterT) + 's' : 'filtresiz') : 'kapalı'} · ${S.inv.filters} filtre</i>`);
   if (S.inv.flash) st.push(`<i class="${P.flOn ? 'on' : ''}">Fener %${Math.ceil(P.batt)}${S.inv.batt ? ' +' + S.inv.batt : ''}</i>`);
+  if (isDino() && S.flags.ark) { const A = S.flags.ark, w = wInfo(), tf = Math.round(P.feel || 25); st.push(`<i>Sv ${A.lv} · XP ${Math.round(A.xp / xpNeed(A.lv) * 100)}%${A.sp || A.ep ? ' · <b>L</b>' : ''}</i>`, `<i class="${tf < 10 || tf > 38 ? 'bad' : tf < 16 ? 'warn' : ''}">Sıcaklık ${tf}°</i>`, `<i class="${w.w > w.c ? 'bad' : ''}">Yük ${w.w}/${w.c}</i>`); }
   if (P.zone === 'out' && !isDino()) st.push(`<i class="${P.rad > 50 ? 'bad' : P.radLvl > .3 ? 'warn' : ''}">Radyasyon ${Math.round(P.rad)}${P.radLvl > .3 ? ' ▲' : ''}</i>`);
   $('stat').innerHTML = st.join('');
   const W = WEAP[P.w];
@@ -4762,7 +4775,7 @@ function hud(dt) {
   $('micL').textContent = VC.enabled ? (MIC.talk ? '● KONUŞUYORSUN' : 'MİKROFON AÇIK') : '';
   $('build').hidden = !BUILD.on;
   $('gear').hidden = !!S.ui || S.phase === 'menu' || S.phase === 'ending';
-  if (BUILD.on) { const b = BT[BUILD.type]; $('build').innerHTML = `<b>${b.n}</b> · ${costTxt(b.cost)} <span class="${afford(b.cost) ? '' : 'bad'}">(Odun ${S.inv.wood} · Metal ${S.inv.metal})</span><br><small>${IS_TOUCH ? 'ATEŞ: yerleştir · SİLAH: parça · R: döndür' : 'Tık: yerleştir · Z/X: parça · R: döndür · B: çık'}</small>`; }
+  if (BUILD.on) { const b = BT[BUILD.type]; $('build').innerHTML = `<b>${b.n}</b> · ${costTxt(b.cost)} <span class="${afford(b.cost) ? '' : 'bad'}">(${RES_N.wood} ${S.inv.wood} · ${RES_N.metal} ${S.inv.metal})${btLocked(b) ? ' · 🔒 engram gerekli' : ''}</span><br><small>${IS_TOUCH ? 'ATEŞ: yerleştir · SİLAH: parça · R: döndür' : 'Tık: yerleştir · Z/X: parça · R: döndür · B: çık'}</small>`; }
   $('cross').className = PROMPT ? 'use' : '';
 }
 
@@ -4794,9 +4807,9 @@ addEventListener('keydown', e => {
     case 'KeyQ': teamCmd(); break; case 'KeyV': shout(); break;
     case 'KeyT': if (SET.micMode === 'ptt') { if (!VC.enabled) toggleMic(true); VC.ptt = true; } else toggleMic(); break;
     case 'KeyC': INP.crouch = !INP.crouch; break; case 'ControlLeft': INP.crouch = true; break;
-    case 'KeyZ': if (BUILD.on) BUILD.type = (BUILD.type + 3) % 4; break; case 'KeyX': if (!BUILD.on) { aimToggle(); break; } if (BUILD.on) BUILD.type = (BUILD.type + 1) % 4; else throwFlare(); break;
+    case 'KeyZ': if (BUILD.on) BUILD.type = btNext(-1); break; case 'KeyX': if (!BUILD.on) { aimToggle(); break; } if (BUILD.on) BUILD.type = btNext(1); else throwFlare(); break;
     case 'KeyN': toggleNV(); break; case 'KeyY': radioPTT(true); break;
-    case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
+    case 'KeyJ': if (P.traitor) traitorPanel(); break; case 'KeyL': if (isDino()) { if (S.ui === 'panel') closePanel(); else arkPanel(); } break; case 'KeyO': if (isDino()) tamesPanel(); break; case 'KeyP': photoToggle(!PHOTO.on); break;
   }
 });
 addEventListener('keyup', e => { INP.k[e.code] = false; if (e.code === 'KeyT' && SET.micMode === 'ptt') { VC.ptt = false; } if (e.code === 'KeyY') radioPTT(false); if (e.code === 'KeyE') INP.use = false; if (e.code === 'ControlLeft') INP.crouch = false; });
@@ -4818,7 +4831,7 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) INP.fire = false; if (e.button === 2) INP.lookDrag = false; });
 addEventListener('contextmenu', e => { if (e.target === cvs) e.preventDefault(); });
 addEventListener('mousemove', e => { if (IS_TOUCH) return; if (locked() || INP.lookDrag) { INP.mx += e.movementX || 0; INP.my += e.movementY || 0; } });
-addEventListener('wheel', e => { if (gameActive() && !P.car) { if (BUILD.on) BUILD.type = (BUILD.type + (e.deltaY > 0 ? 1 : 3)) % 4; else cycleWeapon(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
+addEventListener('wheel', e => { if (gameActive() && !P.car) { if (BUILD.on) BUILD.type = btNext(e.deltaY > 0 ? 1 : -1); else cycleWeapon(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
 // touch
 const TCH = { joy: null, look: null, jx0: 0, jy0: 0, lx: 0, ly: 0 };
 function touchSetup() {
@@ -4860,7 +4873,7 @@ function tbtn(k, down, el) {
   ({
     sprint: () => { INP.tSprint = !INP.tSprint; INP.sprint = INP.tSprint; el.classList.toggle('act', INP.tSprint); },
     crouch: () => { INP.crouch = !INP.crouch; el.classList.toggle('act', INP.crouch); },
-    flash: toggleFlash, reload: () => BUILD.on ? BUILD.rot ^= 1 : reload(), weap: () => BUILD.on ? BUILD.type = (BUILD.type + 1) % 4 : cycleWeapon(1),
+    flash: toggleFlash, reload: () => BUILD.on ? BUILD.rot ^= 1 : reload(), weap: () => BUILD.on ? BUILD.type = btNext(1) : cycleWeapon(1),
     build: toggleBuild, shout, chat: chatOpen, mic: () => toggleMic(), jump: () => { INP.jump = true; }, heal: useMed, mask: toggleMask, team: teamCmd
   })[k]?.();
 }
@@ -4927,7 +4940,7 @@ function update(dt) {
   if (!isClient()) { butcherHost(dt); trackHunt(dt); updateDogHost(dt); aiTraitorTick(); if (!DOG && S.phase === 'day') dogSpawnHost(); }
   butcherSounds(dt);
   S.achT = (S.achT || 0) - dt; if (S.achT <= 0) { S.achT = 2; achTick(); }
-  updateAllies(dt); updateMonsters(dt); if (!CS.on) { if (isDino()) dinoDirector(dt); else { director(dt); bossCheck(); } } meetCheck(dt); dinoTick(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
+  updateAllies(dt); updateMonsters(dt); if (!CS.on) { if (isDino()) dinoDirector(dt); else { director(dt); bossCheck(); } } meetCheck(dt); dinoTick(dt); arkTick(dt); updateSurvival(dt); updateMic(dt); updateParts(dt); updateDrops(); updateChase(dt);
   netHost(dt); netClient(dt); RTC.tick(dt);
   P.noise = Math.max(0, P.noise - dt * 14); P.shake = Math.max(0, P.shake - dt * 2.2);
   if (P.zone !== loop.zone) { loop.zone = P.zone; AU.ambience(P.zone); }
@@ -5127,7 +5140,7 @@ function carMesh(c) {
   return c._m;
 }
 const SMESH = new Map();
-function structMesh(st) { let m = SMESH.get(st); if (!m) { m = new THREE.Mesh(MESH[BT[st.type].m], MATS.prop); m.castShadow = m.receiveShadow = true; m.position.set(st.x, 0, st.z); m.rotation.y = st.rot ? Math.PI / 2 : 0; G.town.add(m); SMESH.set(st, m); } return m; }
+function structMesh(st) { let m = SMESH.get(st); if (!m) { if (!MESH[BT[st.type].m]) arkMeshes(); m = new THREE.Mesh(MESH[BT[st.type].m], MATS.prop); m.castShadow = m.receiveShadow = true; m.position.set(st.x, 0, st.z); m.rotation.y = st.rot ? Math.PI / 2 : 0; (isDino() ? G.jungle : G.town).add(m); SMESH.set(st, m); } return m; }
 let ghostM = null;
 
 /* ---------- monster drops ---------- */
@@ -5318,7 +5331,7 @@ function syncChars(zone) {
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
-    ch.update(DT, { lod: charLod(r.x, r.z) * .5, pose: S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
+    ch.update(DT, { lod: charLod(r.x, r.z) * .5, y: r.rideY || 0, pose: r.rideY ? poseSit(1) : S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
@@ -5330,7 +5343,7 @@ function syncChars(zone) {
     if (near && !near.has(m)) continue;
     const dx = m.x - P.x, dz = m.z - P.z, cd = Q().cd; if (dx * dx + dz * dz > cd * cd) continue;
     if (m.hideCh || m.gone) continue;
-    if (m.dino) { if (!DINO.ready) continue; const dc = dinoCharFor(m); dc.update(DT, { x: m.x, z: m.z, y: m.y || 0, yaw: m.yaw, spd: m.spd || 0, state: m.state, atkT: m.atkT, dead: m.alive ? null : m.dead, lod: m.state === 'attack' || m.state === 'chase' ? 0 : charLod(m.x, m.z) }); continue; }
+    if (m.dino) { if (!DINO.ready) continue; const dc = dinoCharFor(m), rd = P.ride === m.id; dc.update(DT, { g: m.g || 1, x: rd ? P.x : m.x, z: rd ? P.z : m.z, y: rd ? (P.y || 0) : m.y || 0, yaw: rd ? P.yaw : m.yaw, spd: rd ? Math.hypot(P.vx || 0, P.vz || 0) : m.spd || 0, state: m.state, atkT: m.atkT, dead: m.alive ? (m.ko ? 1.2 : null) : m.dead, lod: rd || m.state === 'attack' || m.state === 'chase' ? 0 : charLod(m.x, m.z) }); arkFx(m, dc); continue; }
     const ch = charFor(m, Q().lite ? (RIG[m.type + 'S'] || RIG[m.type]) : (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
     const lh = m.lastHit, st = { lod: m.state === 'attack' || m.state === 'leap' ? 0 : charLod(m.x, m.z), y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
     if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
@@ -5378,6 +5391,7 @@ function render() {
     cx = P.x; cz = P.z; cyaw = P.yaw; cp = P.pitch;
     const bobA = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0) / 3) * (P.y > .01 ? 0 : 1);
     cy = P.eye + (P.y || 0) + Math.abs(Math.sin(P.bob)) * .045 * bobA; roll = Math.sin(P.bob) * .006 * bobA + (P.lean || 0);
+    if (P.ride) { const rc = rideCam(); if (rc) { cx = rc[0]; cy = rc[1]; cz = rc[2]; roll = 0; } }
     if (!P.alive) { P.deadT = (P.deadT || 0) + DT; cy = Math.max(.25, P.eye - P.deadT * 1.6); roll = Math.min(1.2, P.deadT * 1.5); }
   }
   if (P.shake > 0 && !(CS.on && CS.id === 'intro' && CS.t < 16)) { const s = P.shake * P.shake * .06; cx += rr(-s, s); cy += rr(-s, s); cz += rr(-s, s); cp += rr(-s, s) * .5; }
@@ -5426,6 +5440,7 @@ function render() {
   if (S.phase !== 'menu') { syncChars(zone); renderFeatures(zone); renderDog(zone); renderHallu(zone); for (const c of CARS) carExtras(c); }
   // your own body: seen in the death camera and in photo mode
   if ((dc.x != null || PHOTO.on) && zone === P.zone && !P.car && !P.hidden) { const me = charFor(P, P.zmb ? (P.zmb === 2 ? RIG.pzT : RIG.pz) : RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, yaw: P.yaw, spd: 0, dead: (S.phase === 'dead' || P.zdead) ? 1 : null, imp: P.lastImp || [rr(-2, 2), 0, rr(-2, 2)], blood: .8 }); }
+  if (P.ride && zone === P.zone) { const rm = rideMon(); if (rm) { const me = charFor(P, RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, y: DINOS[rm.sp].eye * dGrow(rm) * .72 + (P.y || 0), yaw: P.yaw, spd: 0, pose: poseSit(1) }); } }
   if (CS.on && CS.me && zone === P.zone) { const me = charFor(P, RIG.players[(NET.slot || 0) % RIG.players.length]); me.setGun(null); me.update(DT, { x: P.x, z: P.z, yaw: Math.PI / 2, spd: 0, pose: seatPose(P.x, P.z, 1 - (CS.standK || 0)) }); }
   // jumpscare: a mutant face right in the camera
   if (S.jump > 0 && S.phase !== 'menu') {
@@ -5439,7 +5454,7 @@ function render() {
   sweepChars();
   if (jumpCh && S.jump > 0) jumpCh.root.visible = true;
   // first-person
-  const showVM = !(CS.on || S.phase === 'menu' || cctv || PHOTO.on || dc.x != null || P.hidden || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
+  const showVM = !(P.ride || CS.on || S.phase === 'menu' || cctv || PHOTO.on || dc.x != null || P.hidden || P.car || S.phase === 'intro' || S.phase === 'ending' || !P.alive);
   updateViewmodel(DT, showVM);
   vmCam.fov = 58; vmCam.updateProjectionMatrix();
   // post
@@ -5625,8 +5640,8 @@ function blocBig(t) { locBig(t); hsend({ t: 'e', k: 'loc', txt: t }); }
 function hev(k, o) { hsend(Object.assign({ t: 'e', k }, o || {})); }
 
 /* ---------- inventory / world diffs (client -> host) ---------- */
-const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash', 'cloth', 'chem', 'meat', 'dirty', 'flares'], FLAGK = ['mask', 'radio', 'flash', 'cards', 'walkie', 'nvg'], AMK = ['p', 's', 'r'];
-function invSnap(i) { return { n: NUMK.map(k => i[k]), a: AMK.map(k => i.ammo[k]), f: FLAGK.map(k => i[k]), w: Object.assign({}, i.w), notes: i.notes.slice() }; }
+const NUMK = ['food', 'water', 'med', 'filters', 'batt', 'wood', 'metal', 'cash', 'cloth', 'chem', 'meat', 'dirty', 'flares', 'hide', 'bone', 'berry', 'narko', 'seed', 'saddle', 'fires'], FLAGK = ['mask', 'radio', 'flash', 'cards', 'walkie', 'nvg'], AMK = ['p', 's', 'r', 'a', 't', 'b'];
+function invSnap(i) { return { n: NUMK.map(k => i[k] || 0), a: AMK.map(k => i.ammo[k] || 0), f: FLAGK.map(k => i[k]), w: Object.assign({}, i.w), notes: i.notes.slice() }; }
 function resetBase() { NET.base = invSnap(S.inv); NET.known = { taken: Object.assign({}, S.taken), looted: Object.assign({}, S.looted), cut: Object.assign({}, S.cut), scrap: Object.assign({}, S.scrap) }; }
 function clientDiff() {
   if (!NET.base) resetBase();
@@ -5643,8 +5658,8 @@ function clientDiff() {
 }
 function applyDiff(d) {
   const i = S.inv;
-  for (const k of NUMK) if (d[k]) i[k] = Math.max(0, i[k] + d[k]);
-  if (d.ammo) for (const k of AMK) if (d.ammo[k]) i.ammo[k] = Math.max(0, i.ammo[k] + d.ammo[k]);
+  for (const k of NUMK) if (d[k]) i[k] = Math.max(0, (i[k] || 0) + d[k]);
+  if (d.ammo) for (const k of AMK) if (d.ammo[k]) i.ammo[k] = Math.max(0, (i.ammo[k] || 0) + d.ammo[k]);
   if (d.set) for (const k in d.set) if (FLAGK.includes(k)) i[k] = 1;
   if (d.w) for (const k in d.w) if (k in i.w) i.w[k] = 1;
   if (d.notes) for (const n of d.notes) if (!i.notes.includes(n) && n >= 1 && n <= 3) i.notes.push(n);
@@ -5661,7 +5676,7 @@ function hostSnap() {
   for (const r of RP.values()) pl.push([r.pid, r2(r.x), r2(r.z), r2(r.yaw), r2(r.pitch), r.zone, r.cr, r.w, r.fl, r.alive ? (r.zmb ? 3 : r.down ? 2 : 1) : 0, r.hp, r.car, r.talk ? 1 : 0, r.hd ? 1 : 0, r.trz ? 1 : 0]);
   return {
     t: 's', ph: S.phase, cnt: S.count != null ? r2(S.count) : null, day: S.day, clk: r2(S.clock), sg: S.siege ? r2(S.siege.t) : null, pl,
-    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0), m.dino ? m.sp : -1]),
+    m: MONS.map(m => [m.id, MTYPES.indexOf(m.type), r2(m.x), r2(m.z), r2(m.yaw), MSTATES.indexOf(m.state), m.alive ? 1 : 0, r2(m.spd), m.stun > 0 ? 1 : 0, m.sacs ? m.sacs.map(v => Math.max(0, Math.round(v))) : 0, r2(m.atkT || 0), r2(m.y || 0), m.dino ? m.sp : -1, ...(m.dino && (m.tamed || m.ko || m.alpha || m.bola > 0) ? [(m.tamed ? 1 : 0) | (m.ko ? 2 : 0) | (m.alpha ? 4 : 0) | (m.saddle ? 8 : 0), m.rider || 0, m.name || 0, r2(m.g || 1), Math.round(m.tame || 0), m.ko ? Math.round(m.torp / m.maxTorp * 100) : 0, Math.max(0, ORDS.indexOf(m.ord)), m.sex || 0, m.lvl || 0, Math.round(m.hp / m.maxhp * 100)] : [])]),
     a: ALLY.map((a, i) => [i, a.sold ? -1 : RIG.friends.indexOf(a.rig), r2(a.x), r2(a.z), r2(a.yaw), a.alive ? 1 : 0, Math.round(a.hp), a.zone, r2(a.spd || 0), a.shots || 0, a.inCar ? 1 : 0, a.inside ? 1 : 0, a.name, a.maxhp]),
     c: CARS.map(c => [c.type, r2(c.x), r2(c.z), r2(c.yaw), c.dead ? 1 : 0, Math.round(c.hp), r2(c.spd), c.driver || ''])
   };
@@ -5684,7 +5699,7 @@ function onClientMsg(pid, m) {
   if (!r) { const lp = NET.lobby && NET.lobby.players.find(p => p.pid === pid); r = mkRP(lp || { pid }); RP.set(pid, r); }
   switch (m.t) {
     case 'p':
-      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.zmb = m.al === 3; r.hd = !!m.hd; r.trz = !!m.trz; r.talk = m.tk; r.car = m.car;
+      r.x = m.x; r.z = m.z; r.yaw = m.yaw; r.pitch = m.pi; r.zone = m.zone; r.cr = m.cr; r.w = m.w; r.fl = m.fl; r.hp = m.hp; r.alive = !!m.al; r.down = m.al === 2; r.zmb = m.al === 3; r.hd = !!m.hd; r.trz = !!m.trz; r.talk = m.tk; r.car = m.car; r.ry = m.ry || 0;
       if (m.car >= 0 && CARS[m.car]) { const c = CARS[m.car]; c.x = m.x; c.z = m.z; c.yaw = m.cy; c.hp = m.chp; c.spd = m.cs; c.dead = !!m.cd; c.driver = pid; }
       break;
     case 'd': applyDiff(m.d); break;
@@ -5713,6 +5728,7 @@ function hostAct(r, m) {
 function hurtAny(t, dmg, m) {
   if (t === P) hurtPlayer(dmg, m);
   else if (t.isRemote) { if (NET.sock) NET.sock.emit('to', { pid: t.pid, m: { t: 'e', k: 'hurt', d: dmg, boss: m && m.type === 'boss' ? 1 : 0 } }); const s = spat(t.x, t.z); AU.hurt(); blood(t.x, 1.3, t.z, 8); }
+  else if (t.dino) tamedHurt(t, dmg, m);
   else hurtAlly(t, dmg);
 }
 
@@ -5722,7 +5738,7 @@ function netClient(dt) {
   NET.sendT -= dt; NET.slowT -= dt;
   if (NET.sendT <= 0) {
     NET.sendT = 1 / 12; const c = P.car;
-    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, hd: P.hidden ? 1 : 0, trz: P.zmb === 2 ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0 }, true);
+    csend({ t: 'p', x: r2(c ? c.x : P.x), z: r2(c ? c.z : P.z), yaw: r2(c ? c.yaw + P.lookYaw : P.yaw), pi: r2(P.pitch), zone: P.zone, cr: P.crouch ? 1 : 0, w: P.w, fl: P.flOn ? 1 : 0, hp: Math.round(P.hp), al: P.alive ? (P.zmb ? 3 : P.down ? 2 : 1) : 0, hd: P.hidden ? 1 : 0, trz: P.zmb === 2 ? 1 : 0, tk: MIC.talk ? 1 : 0, car: c ? CARS.indexOf(c) : -1, cy: c ? r2(c.yaw) : 0, chp: c ? Math.round(c.hp) : 0, cs: c ? r2(c.spd) : 0, cd: c && c.dead ? 1 : 0, ry: r2(P.y || 0) }, true);
   }
   if (NET.slowT <= 0) { NET.slowT = .25; const d = clientDiff(); if (d) csend({ t: 'd', d }); }
 }
@@ -5748,7 +5764,7 @@ function onHostMsg(m) {
       const type = MTYPES[a[1]];
       if (!x) { x = { id: a[0], type, x: a[2], z: a[3], yaw: a[4], hp: 1, alive: true, hitN: 0, state: 'idle', ph: R() * 9, sc: MDEF[type] ? MDEF[type].sc : 1, spd: 0, dead: 0, voice: rr(1, 5), leanX: 0, stun: 0 }; }
       const prevState = x.state, prevAlive = x.alive;
-      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0; if (a[12] >= 0 && type === 'dino') { x.dino = 1; x.sp = a[12]; x.sc = DINOS[x.sp].sc; }
+      x.tx_ = a[2]; x.tz_ = a[3]; x.tyaw = a[4]; x.state = MSTATES[a[5]]; x.alive = !!a[6]; x.spd = a[7]; x.stun = a[8] ? .1 : 0; if (a[9]) x.sacs = a[9]; x.atkT = a[10]; x.y = a[11] || 0; if (a[12] >= 0 && type === 'dino') { x.dino = 1; x.sp = a[12]; x.sc = DINOS[x.sp].sc; if (a.length > 13) { const f = a[13]; x.tamed = f & 1; x.ko = f & 2 ? 1 : 0; x.alpha = f & 4 ? 1 : 0; x.saddle = f & 8 ? 1 : 0; x.rider = a[14]; x.name = a[15] || ''; x.g = a[16]; x.tame = a[17]; x.torpP = a[18]; x.ord = ORDS[a[19]]; x.sex = a[20]; x.lvl = a[21]; x.hpP = a[22]; } else { x.tamed = x.ko = x.alpha = x.saddle = 0; x.rider = 0; x.g = 1; } }
       if (x.alive && prevState !== x.state) { const s = spat(x.x, x.z); if (x.state === 'attack') AU.screech(s[0] * .8, s[1]); else if (x.state === 'chase' && prevState !== 'attack') { if (x.type === 'boss') AU.roar(.5 + s[0] * .5); else if (s[2] < 40) { AU.scream(Math.min(1.2, s[0] * 1.4 + .25), s[1]); x.voice = rr(.8, 1.6); } else AU.growl(s[0] * .9, s[1], x.type === 'crawler' ? 1.5 : 1); } }
       if (prevAlive && !x.alive) { const s = spat(x.x, x.z); AU.die(s[0] * 1.1, s[1]); blood(x.x, 1 * x.sc, x.z, 18); x.dead = 0; }
       next.push(x);
@@ -5799,6 +5815,7 @@ function onEvent(m) {
     case 'toast': toast(m.txt, m.d); break;
     case 'loc': locBig(m.txt); break;
     case 'cine': if (S.phase !== 'menu') { if (/^d/.test(m.id)) { S.flags.dino = 1; setModeNames(true); ensureDino().then(() => cinePlay(m.id, m.d || {})); } else cinePlay(m.id, m.d || {}); } break;
+    case 'lvup': arkLvFx(m.lv); break;
     case 'dday': S.day = m.day; S.clock = 7; S.phase = 'day'; locBig('GÜN ' + S.day + ' / 100'); setTimeout(() => scientistMsg(S.day), 4200); break;
     case 'cineskip': cineEnd(true); break;
     case 'scr': if (CS.on && CS.id === 'intro') cineEnd(true); if (S.phase === 'intro') { SUBQ.length = 0; subCur = null; startScramble(); } break;
@@ -6442,7 +6459,7 @@ class DinoChar {
   }
   update(dt, s) {
     const d = this.D; this.t += dt; const r = this.root; r.visible = true; this.lastUse = T;
-    r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0);
+    r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0); r.scale.setScalar(s.g || 1);
     if (s.lod) { this.lodA = (this.lodA || 0) + dt; if (this.lodA < s.lod) return; dt = this.lodA; this.lodA = 0; }
     if (d.b === 'ptero') { // flap or glide
       const fly = (s.y || 0) > .5, f = fly ? (s.state === 'attack' ? 14 : 5) : 0, a = fly ? Math.sin(this.t * f) * .55 : -1.2;
@@ -6641,7 +6658,9 @@ function spawnDino(sp, x, z, o) {
   const d = DINOS[sp]; if (blocked(x, z, Math.min(1.2, d.rad))) return null; if (inWater(x, z) && !d.A.fly) return null;
   const k = (1 + Math.max(0, S.day - 3) * .006) * DK(.75, 1, 1.35);
   const m = Object.assign({ type: 'dino', dino: 1, sp, x, z, y: d.A.fly ? rr(14, 26) : 0, yaw: R() * TAU, hp: d.hp * k, maxhp: d.hp * k, alive: true, state: 'wander', tx: x, tz: z, t: rr(1, 5), ph: R() * 9, atkT: 0, stun: 0, sc: d.sc, spd: 0, voice: rr(2, 9), dead: 0, stuck: 0, src: null, heardT: -9, atkCd: 0, hunger: R(), alertT: 0, home: { x, z }, k }, o || {});
-  m.id = ++MID; MONS.push(m); return m;
+  m.id = ++MID; MONS.push(m);
+  if (!o && isPredator(d) && S.day > 3 && R() < .05) makeAlpha(m);
+  return m;
 }
 function dinoHear(m, x, z, r, src, loud) {
   const d = DINOS[m.sp]; if (m.state === 'eat' && !loud) return;
@@ -6677,6 +6696,7 @@ function dinoVoice(m, kind) {
 function updateDino(m, dt) {
   const d = DINOS[m.sp], A = d.A;
   if (!m.alive) { m.dead += dt; return; }
+  if (arkDino(m, dt)) return;
   m.t -= dt; m.atkCd -= dt; m.voice -= dt; m.hunger = Math.min(1, m.hunger + dt / 300);
   if (m.atkT > 0) m.atkT -= dt;
   const night = dayK() < .35, H = dinoTargets();
@@ -6797,8 +6817,8 @@ function dinoDirector(dt) {
   S.dspawnT = (S.dspawnT || 0) - dt; if (S.dspawnT > 0) return; S.dspawnT = 2;
   const H = dinoTargets(); if (!H.length) return;
   // forget far away ones
-  for (let i = MONS.length - 1; i >= 0; i--) { const m = MONS[i]; if (!m.dino) continue; const near = H.some(h => Math.hypot(h.x - m.x, h.z - m.z) < (m.alive ? 230 : 140)); if (!near && !m.boss && !(m.alive && m.state === 'chase')) MONS.splice(i, 1); }
-  const night = dayK() < .35, alive = MONS.filter(m => m.alive && m.dino), cap = Q().lite ? 9 : night ? 15 : 18;
+  for (let i = MONS.length - 1; i >= 0; i--) { const m = MONS[i]; if (!m.dino) continue; const near = H.some(h => Math.hypot(h.x - m.x, h.z - m.z) < (m.alive ? 230 : 140)); if (!near && !m.boss && !m.tamed && !m.ko && !(m.alive && m.state === 'chase')) MONS.splice(i, 1); }
+  const night = dayK() < .35, alive = MONS.filter(m => m.alive && m.dino && !m.tamed), cap = Q().lite ? 9 : night ? 15 : 18;
   if (alive.length >= cap) return;
   const h = pick(H), a = R() * TAU, r = rr(75, 125), x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
   if (!inJungle(x, z) || Math.abs(x - JX) > JH - 15 || Math.abs(z - JZ) > JH - 15 || Math.hypot(x - CAMP.x, z - CAMP.z) < 40) return;
@@ -6829,12 +6849,12 @@ const DCRAFT = [
     { id: 'spear', n: 'Taş mızrak', ic: 'sword', c: { wood: 2, metal: 1, cloth: 1 }, d: 'Uzun menzilli yakın dövüş', f: i => i.w.spear = 1, ok: i => !i.w.spear },
     { id: 'bow', n: 'Yay', ic: 'target', c: { wood: 3, cloth: 3 }, d: 'Sessiz uzak menzil. Ok gerekir', f: i => { i.w.bow = 1; i.mag.bow = 0; }, ok: i => !i.w.bow },
     { id: 'arrows', n: 'Ok ×6', ic: 'target', c: { wood: 1, metal: 1, cloth: 1 }, d: 'Taş uçlu', f: i => i.ammo.a += 6 },
-    { id: 'axe2', n: 'Kemik balta (yükseltme)', ic: 'axe', c: { bone: 3, hide: 1, wood: 1 }, d: 'Balta hasarı +%50, ağaçlar daha hızlı', f: () => { S.flags.t_axe = 1; dinoWeapons(); }, ok: i => i.w.axe && !S.flags.t_axe },
-    { id: 'spear2', n: 'Kemik mızrak (yükseltme)', ic: 'sword', c: { bone: 3, hide: 1 }, d: 'Mızrak hasarı +%60', f: () => { S.flags.t_spear = 1; dinoWeapons(); }, ok: i => i.w.spear && !S.flags.t_spear },
-    { id: 'bow2', n: 'Kompozit yay (yükseltme)', ic: 'target', c: { bone: 4, hide: 2, wood: 2 }, d: 'Ok hasarı +%50, daha hızlı germe', f: () => { S.flags.t_bow = 1; dinoWeapons(); }, ok: i => i.w.bow && !S.flags.t_bow }] },
+    { id: 'axe2', n: 'Kemik balta (yükseltme)', ic: 'axe', c: { bone: 3, hide: 1, wood: 1 }, d: 'Balta hasarı +%50, ağaçlar daha hızlı', f: () => { dflag('t_axe', 1); dinoWeapons(); }, ok: i => i.w.axe && !S.flags.t_axe },
+    { id: 'spear2', n: 'Kemik mızrak (yükseltme)', ic: 'sword', c: { bone: 3, hide: 1 }, d: 'Mızrak hasarı +%60', f: () => { dflag('t_spear', 1); dinoWeapons(); }, ok: i => i.w.spear && !S.flags.t_spear },
+    { id: 'bow2', n: 'Kompozit yay (yükseltme)', ic: 'target', c: { bone: 4, hide: 2, wood: 2 }, d: 'Ok hasarı +%50, daha hızlı germe', f: () => { dflag('t_bow', 1); dinoWeapons(); }, ok: i => i.w.bow && !S.flags.t_bow }] },
   { g: 'Koruma ve tıp', ic: 'shield', l: [
-    { id: 'armor1', n: 'Deri zırh', ic: 'shield', c: { hide: 4, cloth: 2 }, d: 'Alınan hasar -%25', f: () => { S.flags.armor = 1; }, ok: () => !S.flags.armor },
-    { id: 'armor2', n: 'Kemik plakalı zırh', ic: 'shield', c: { hide: 3, bone: 6, cloth: 2 }, d: 'Alınan hasar -%45', f: () => { S.flags.armor = 2; }, ok: () => S.flags.armor === 1 },
+    { id: 'armor1', n: 'Deri zırh', ic: 'shield', c: { hide: 4, cloth: 2 }, d: 'Alınan hasar -%25', f: () => dflag('armor', 1), ok: () => !S.flags.armor },
+    { id: 'armor2', n: 'Kemik plakalı zırh', ic: 'shield', c: { hide: 3, bone: 6, cloth: 2 }, d: 'Alınan hasar -%45', f: () => dflag('armor', 2), ok: () => S.flags.armor === 1 },
     { id: 'band', n: 'Bitkisel sargı', ic: 'first-aid-kit', c: { cloth: 3, hide: 1 }, d: '+1 ilk yardım', f: i => i.med += 1 }] }];
 function dinoWeapons() { // tool tiers
   WEAP.axe.dmg = S.flags.t_axe ? 70 : 46; WEAP.axe.name = S.flags.t_axe ? 'Kemik balta' : 'Taş balta';
@@ -6844,7 +6864,7 @@ function dinoWeapons() { // tool tiers
 function zombieWeapons() { WEAP.axe.dmg = 48; WEAP.axe.name = 'Balta'; }
 // butchering a carcass
 function harvest(m) {
-  const d = DINOS[m.sp], L = d.L, i = S.inv; m.cut = (m.cut || 0) + 1;
+  const d = DINOS[m.sp], L = d.L, i = S.inv; m.cut = (m.cut || 0) + 1; arkXP(6);
   const meat = Math.max(1, Math.round(L * .9)), hide = Math.max(1, Math.round(L * .35)), bone = Math.max(1, Math.round(L * .4));
   const k = m.cut === 1 ? 1 : .5; i.meat += Math.round(meat * k); i.hide = (i.hide || 0) + Math.round(hide * k); i.bone = (i.bone || 0) + Math.round(bone * k);
   blood(m.x, .4, m.z, 14); AU.splat(1, 0); noise(m.x, m.z, 10, P);
@@ -6856,10 +6876,12 @@ const DINT = { id: 'dint', hold: 0, label: () => DINT.l, fn: () => DINT.f && DIN
 function dinoInteract(f, bd) {
   if (!isDino() || P.zone !== 'out') return null;
   let best = null, label = '', fn = null;
-  const tryIt = (x, z, r, l, h, fnc) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1.2) return; const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = 1; label = l; fn = fnc; DINT.hold = h; } };
+  var tryIt = (x, z, r, l, h, fnc) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return; const dot = d > .01 ? (dx * f[0] + dz * f[1]) / d : 1; if (dot < .2 && d > 1.2) return; const sc = d * (1.7 - dot); if (sc < bd) { bd = sc; best = 1; label = l; fn = fnc; DINT.hold = h; } };
+  arkInteract(tryIt, f);
+  if (P.ride) { if (!best) return null; DINT.l = label; DINT.f = fn; DINT.id = 'dint:' + label; return { it: DINT, sc: bd }; }
   for (const m of MONS) if (m.dino && !m.alive && !m.gone && Math.hypot(m.x - P.x, m.z - P.z) < DINOS[m.sp].rad + 3) tryIt(m.x, m.z, DINOS[m.sp].rad + 3, 'Kes: ' + DINOS[m.sp].n + ' (et, deri, kemik)', 2.2, () => harvest(m));
   if (inWater(P.x + f[0] * 1.5, P.z + f[1] * 1.5) || inWater(P.x, P.z)) tryIt(P.x + f[0], P.z + f[1], 3, 'Su doldur (+2 kirli su)', .8, () => { S.inv.dirty += 2; AU.noise(.6, .4, 0, 800, 300, 1, 'lowpass', .05, .3); noise(P.x, P.z, 6, P); toast('+2 kirli su · kaynatmadan içme', 2); });
-  for (const b of JBUSH) if (Math.abs(b.x - P.x) < 3 && Math.abs(b.z - P.z) < 3) { if (b.berry && !S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.4, 'Meyve topla', .8, () => { S.taken[b.id] = 1; S.inv.food += 1; S.inv.cloth += 1; NET.dirty = true; toast('+1 yiyecek (meyve), +1 lif', 2); }); else if (!S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.2, 'Lif topla (sarmaşık)', 1.2, () => { S.taken[b.id] = 1; S.inv.cloth += 2; NET.dirty = true; noise(P.x, P.z, 4, P); toast('+2 lif', 1.5); }); }
+  for (const b of JBUSH) if (Math.abs(b.x - P.x) < 3 && Math.abs(b.z - P.z) < 3) { if (b.berry && !S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.4, 'Meyve topla', .8, () => { S.taken[b.id] = 1; S.inv.food += 1; S.inv.cloth += 1; S.inv.berry = (S.inv.berry || 0) + 3; const sd = R() < .35; if (sd) S.inv.seed = (S.inv.seed || 0) + 1; NET.dirty = true; arkXP(2); toast('+1 yiyecek, +3 meyve, +1 lif' + (sd ? ', +1 tohum' : ''), 2); }); else if (!S.taken[b.id]) tryIt(b.x, b.z, b.r + 1.2, 'Lif topla (sarmaşık)', 1.2, () => { S.taken[b.id] = 1; S.inv.cloth += 2; NET.dirty = true; noise(P.x, P.z, 4, P); toast('+2 lif', 1.5); }); }
   for (const r of JROCKS) if (r.s < 1.1 && Math.abs(r.x - P.x) < 3 && Math.abs(r.z - P.z) < 3 && (S.taken[r.id] || 0) < 3) tryIt(r.x, r.z, r.s + 1.4, 'Taş topla', .7, () => { S.taken[r.id] = (S.taken[r.id] || 0) + 1; S.inv.metal += 2; NET.dirty = true; AU.click(); toast('+2 taş', 1.5); });
   for (const n of JNOTES) if (!S.taken[n.id] && Math.abs(n.x - P.x) < 3 && Math.abs(n.z - P.z) < 3) tryIt(n.x, n.z, 2.2, 'Notu oku', .3, () => readDinoNote(n));
   for (const c of (S.dcaps || [])) if (!c.open) tryIt(c.x, c.z, 2.6, 'Zaman kapsülünü aç', 1, () => openCapsule(c));
@@ -6899,7 +6921,8 @@ function dinoSleep() {
 function dinoMorning(msg) {
   S.phase = 'day'; S.clock = 7; P.st = 100; P.hp = Math.min(100, P.hp + 20); CFIRE.lit = 0;
   for (const m of MONS) if (m.dino && !m.alive) m.gone = 1;
-  MONS = MONS.filter(m => m.alive && Math.hypot(m.x - CAMP.x, m.z - CAMP.z) > 60);
+  MONS = MONS.filter(m => m.alive && (m.tamed || Math.hypot(m.x - CAMP.x, m.z - CAMP.z) > 60));
+  if (!isClient()) { arkMorning(); checkpoint(); }
   if (isMP()) hev('dday', { day: S.day }); NET.dirty = true;
   locBig('GÜN ' + S.day + ' / 100');
   if (msg) setTimeout(() => toast(msg, 5), 1500);
@@ -7029,7 +7052,7 @@ function portalOpen() {
   if (PORTAL.on) return; PORTAL.on = 1; S.flags.portalOpen = 1; NET.dirty = true;
   setTimeout(() => { say('Dr. Elif Arslan', 'ÇEKİRDEK YÜZDE YÜZ! PORTAL AÇIK! KAMPA KOŞUN, DAKİKALARINIZ VAR!', 6, 'radio'); AU.speak('Çekirdek yüzde yüz. Portal açık. Kampa koşun.', { pitch: 1.1, rate: 1.1 }); }, 1500);
   locBig('PORTAL AÇIK');
-  if (!isClient()) setTimeout(() => { const d = DKEY.trex; let m = null; for (let k = 0; k < 40 && !m; k++) { const a = R() * TAU, r = 55 + k; m = spawnDino(d.i, CAMP.x + Math.cos(a) * r, CAMP.z + Math.sin(a) * r); } if (m) m.boss = 1; if (m) { m.target = P; m.state = 'roar'; m.t = 2; } noise(CAMP.x, CAMP.z, 120, null, 1); btoast('Portalın uğultusu her şeyi uyandırdı. Bir şey geliyor!', 4); }, 9000);
+  if (!isClient()) setTimeout(() => { const d = DKEY.trex; let m = null; for (let k = 0; k < 40 && !m; k++) { const a = R() * TAU, r = 55 + k; m = spawnDino(d.i, CAMP.x + Math.cos(a) * r, CAMP.z + Math.sin(a) * r); } if (m) { m.boss = 1; makeAlpha(m); } if (m) { m.target = P; m.state = 'roar'; m.t = 2; } noise(CAMP.x, CAMP.z, 120, null, 1); btoast('Portalın uğultusu her şeyi uyandırdı. Bir şey geliyor!', 4); }, 9000);
 }
 function enterPortal() {
   if (!PORTAL.on) return;
@@ -7107,9 +7130,9 @@ CINES.d_apex = {
 
 /* ---------- starting a Cretaceous game ---------- */
 function dinoNewGame() {
-  S.flags.dino = 1; setModeNames(true); dinoWeapons();
+  S.flags.dino = 1; P.ride = 0; arkS(); setModeNames(true); dinoWeapons();
   const i = S.inv; Object.assign(i, { food: 6, water: 6, med: 2, flares: 2, batt: 2, cloth: 2, wood: 0, metal: 0, hide: 0, bone: 0, meat: 0, dirty: 0 });
-  i.w.pistol = 1; i.mag.pistol = 12; i.ammo.p = 6; i.w.axe = 0;
+  i.w.pistol = 1; i.mag.pistol = 12; i.ammo.p = 6; i.w.axe = 0; Object.assign(i, { berry: 0, narko: 0, seed: 2, saddle: 0 }); Object.assign(i.w, { club: 0, tbow: 0, bola: 0 }); Object.assign(i.mag, { tbow: 0, bola: 0 }); Object.assign(i.ammo, { a: 0, t: 0, b: 0 });
   S.phase = 'intro'; CARS = []; MONS = []; CAMPF.length = 0;
   toast('Kretase yükleniyor…', 3);
   ensureDino().then(() => { if (S.phase !== 'intro') return; cineStart('dino_intro'); });
@@ -7120,11 +7143,476 @@ function dinoMapDraw(g, W, H) {
   g.strokeStyle = '#2b5a6a'; g.lineCap = 'round'; g.beginPath(); for (let x = x0; x <= x0 + sz; x += 5) { const z = riverZ(x); x === x0 ? g.moveTo(X(x), Z(z)) : g.lineTo(X(x), Z(z)); } g.lineWidth = 10 * sx; g.stroke();
   g.fillStyle = '#2b5a6a'; g.beginPath(); g.arc(X(LAKE.x), Z(LAKE.z), LAKE.r * sx, 0, TAU); g.fill();
   const pin = (x, z, c, t) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Z(z), 6 * devicePixelRatio, 0, TAU); g.fill(); g.fillStyle = '#e6e1d7'; g.font = `${12 * devicePixelRatio}px system-ui`; g.fillText(t, X(x) + 9 * devicePixelRatio, Z(z) + 4 * devicePixelRatio); };
+  for (const b of (S.flags.bags || [])) pin(b.x, b.z, '#ff5040', '☠ çanta');
+  for (const m of MONS) if (m.tamed && m.alive) { g.fillStyle = '#40ff80'; g.fillRect(X(m.x) - 3, Z(m.z) - 3, 6, 6); }
+  if (S.day >= 50) for (const m of MONS) if (m.bossN && m.alive) pin(m.x, m.z, '#ff2020', m.bossN);
   pin(CAMP.x, CAMP.z, '#3aa0ff', 'Kamp · Portal'); pin(OLDCAMP.x, OLDCAMP.z, '#c9a23a', 'Ekip 0 kampı');
   if (S.flags.dex_trex || S.day >= 3) pin(REXNEST.x, REXNEST.z, '#c0392b', 'Büyük yuva (UZAK DUR)');
   for (const c of (S.dcaps || [])) if (!c.open) pin(c.x, c.z, '#9ad0ff', 'Kapsül');
   const me = (x, z, yaw, c) => { g.save(); g.translate(X(x), Z(z)); g.rotate(-yaw); g.fillStyle = c; g.beginPath(); g.moveTo(0, -9 * devicePixelRatio); g.lineTo(6 * devicePixelRatio, 7 * devicePixelRatio); g.lineTo(-6 * devicePixelRatio, 7 * devicePixelRatio); g.fill(); g.restore(); };
   for (const r of RP.values()) if (r.zone === 'out') me(r.x, r.z, r.yaw, '#7ad07a'); me(P.x, P.z, P.yaw, '#ebbe28');
+}
+
+// ---- 8e_ark.js
+/* ================= ARK-style survival systems for Dinozor Çağı =================
+   taming (torpor + narcotics + feeding), tamed orders, riding (incl. flyers), breeding + incubation,
+   levels / XP / stat points / engrams, weight, temperature, base pieces (door, chest, bed, crop plot),
+   farming, death bag + respawn, alpha dinos and a mid-game boss. */
+const ORDS = ['follow', 'stay', 'agg', 'pas'], ORD_N = { follow: 'Takip', stay: 'Bekle', agg: 'Saldırgan', pas: 'Pasif' };
+const myRid = () => NET.pid || 'H';
+const ridOf = pid => pid || 'H';
+const riderEnt = id => id === myRid() ? P : [...RP.values()].find(r => r.pid === id) || (id === 'H' ? null : RP.get(id));
+const tameFood = sp => DINOS[sp].A.diet === 'c' ? 'meat' : 'berry';
+const rideable = d => d.L >= 2.6 && d.a !== 'swarm';
+const tameNeed = d => Math.round(clamp(d.L * .8, 3, 24));
+const dGrow = m => m.g || 1;
+const gHours = () => S.day * 24 + S.clock;
+function dflag(k, v) { S.flags[k] = v; if (isClient()) hostDo('dflag', { k, v }); }
+
+/* ---------- weapons for taming ---------- */
+Object.assign(WEAP, {
+  club: { name: 'Sopa', melee: 1, dmg: 22, range: 2.3, rate: .75, noise: 4, torp: 3.2, tdmg: .35 },
+  tbow: { name: 'Yay (uyuşturucu ok)', dmg: 34, range: 70, rate: 1.05, mag: 1, ammo: 't', noise: 4, spread: .006, rel: .6, kick: .01, torp: 4.5, tdmg: .2 },
+  bola: { name: 'Bola', dmg: 2, range: 26, rate: 1.1, mag: 1, ammo: 'b', noise: 2, spread: .012, rel: .7, kick: 0, bola: 1 }
+});
+WLIST.splice(WLIST.indexOf('bow') + 1, 0, 'club', 'tbow', 'bola');
+const VMAP = { club: 'axe', tbow: 'bow', bola: 'fist' };
+
+/* ---------- engrams: recipes unlock with level and engram points ---------- */
+const ENG = {
+  cook: [1, 0], boil: [1, 0], torch: [1, 0], saxe: [1, 0], spear: [1, 0], arrows: [3, 0], band: [3, 2], club: [2, 2], fire: [2, 2],
+  bow: [3, 4], jerky: [5, 3], narko: [5, 3], bola: [6, 3], tarrows: [7, 4], saddle: [8, 6], armor1: [5, 4], fur: [9, 5],
+  axe2: [10, 6], spear2: [10, 6], armor2: [13, 8], bow2: [15, 8], pchest: [4, 2], pdoor: [6, 3], pcrop: [6, 3], pbed: [8, 4]
+};
+const ENG_N = { pchest: 'Depo sandığı (inşa)', pdoor: 'Kalkan kapı (inşa)', pcrop: 'Tarla (inşa)', pbed: 'Saman yatak (inşa)' };
+function arkS() { const f = S.flags; if (!f.ark) f.ark = { lv: 1, xp: 0, sp: 0, ep: 0, st: { hp: 0, sta: 0, wt: 0, dmg: 0, fort: 0 }, eng: { cook: 1, boil: 1, torch: 1, saxe: 1, spear: 1 } }; return f.ark; }
+const engKnown = id => !isDino() || !ENG[id] || !!arkS().eng[id];
+const xpNeed = lv => Math.round(60 * Math.pow(lv, 1.45));
+function arkXP(n) { if (!isDino() || !(n > 0)) return; if (isClient()) { hostDo('dxp', { n }); return; } gainXP(n); }
+function gainXP(n) {
+  const a = arkS(); if (a.lv >= 60) return; a.xp += n; let up = 0;
+  while (a.xp >= xpNeed(a.lv) && a.lv < 60) { a.xp -= xpNeed(a.lv); a.lv++; a.sp++; a.ep += 4 + Math.floor(a.lv / 5) * 2; up = 1; }
+  if (up) { btoast('SEVİYE ' + a.lv + '! Karakter (L): stat puanı ve engram puanı harca', 5); hev('lvup', { lv: a.lv }); arkLvFx(a.lv); }
+  NET.dirty = true;
+}
+function arkLvFx(lv) { locBig('SEVİYE ' + lv); AU.noise(.5, .3, 0, 1800, 2600, 1, 'bandpass', .02, .6); }
+const stK = k => (isDino() && S.flags.ark ? S.flags.ark.st[k] || 0 : 0);
+const plDmgK = () => 1 + stK('dmg') * .06;
+
+/* ---------- extra recipes ---------- */
+DCRAFT[0].l.push({ id: 'narko', n: 'Narkotik ×2', ic: 'flask', c: { berry: 6, bone: 1 }, d: 'Meyve + kemik tozu. Bayılmış dinoyu uyutur, uyuşturucu ok yapımında', f: i => i.narko = (i.narko || 0) + 2 });
+DCRAFT[1].l.push(
+  { id: 'club', n: 'Sopa', ic: 'axe', c: { wood: 4, cloth: 1 }, d: 'Öldürmez, bayıltır (uyku hasarı). Küçük dinoları evcilleştirmek için', f: i => i.w.club = 1, ok: i => !i.w.club },
+  { id: 'tarrows', n: 'Uyuşturucu ok ×3', ic: 'target', c: { wood: 1, metal: 1, cloth: 1, narko: 1 }, d: 'Yayla atılır: az hasar, çok uyku. Büyükleri bayıltmanın yolu', f: i => { i.ammo.t = (i.ammo.t || 0) + 3; if (i.w.bow) i.w.tbow = 1; } },
+  { id: 'bola', n: 'Bola ×2', ic: 'target', c: { cloth: 4, metal: 2 }, d: 'Fırlat: küçük ve orta boy dinoları birkaç saniye bağlar', f: i => { i.w.bola = 1; i.ammo.b = (i.ammo.b || 0) + 2; } },
+  { id: 'saddle', n: 'Eyer', ic: 'shield', c: { hide: 8, cloth: 6, bone: 2 }, d: 'Evcil dinoya tak, sonra bin', f: i => i.saddle = (i.saddle || 0) + 1 });
+DCRAFT[2].l.push({ id: 'fur', n: 'Kürk pelerin', ic: 'shield', c: { hide: 6, cloth: 3 }, d: 'Gece soğuğuna karşı +8° koruma', f: () => dflag('fur', 1), ok: () => !S.flags.fur });
+
+/* ---------- base pieces ---------- */
+function arkMeshes() {
+  if (MESH.dchest) return;
+  MESH.dchest = mkf(g => { box(g, null, 0, .35, 0, 1.2, .7, .7, C('#6b4a2a')); box(g, null, 0, .72, 0, 1.24, .1, .74, C('#4f351c')); box(g, null, 0, .45, .36, .16, .2, .04, C('#9a8a70')); });
+  MESH.ddoor = mkf(g => { for (let i = 0; i < 5; i++) box(g, null, -.8 + i * .4, 1.2, 0, .36, 2.4, .16, mix3(C('#6e5233'), C('#57401f'), R())); box(g, null, 0, .5, .1, 2, .16, .06, C('#3e2c18')); box(g, null, 0, 1.9, .1, 2, .16, .06, C('#3e2c18')); });
+  MESH.dcrop = mkf(g => { box(g, null, 0, .12, 0, 2, .24, 2, C('#4a3322')); for (let i = 0; i < 4; i++) box(g, null, -.95 + (i % 2) * 1.9, .2, -.95 + (i >> 1) * 1.9, .12, .4, .12, C('#6b4a2a')); });
+  MESH.dbed = mkf(g => { box(g, null, 0, .15, 0, 1, .3, 2, C('#7a6a3a')); box(g, null, 0, .34, -.75, .8, .12, .4, C('#b8a878')); });
+}
+BT.push(
+  { n: 'Depo sandığı', m: 'dchest', cost: { wood: 8, hide: 2 }, hp: 200, w: 1.2, d: .7, h: .8, dino: 1, eng: 'pchest' },
+  { n: 'Kalkan kapı', m: 'ddoor', cost: { wood: 6, metal: 2 }, hp: 260, w: 2, d: .3, h: 2.4, dino: 1, eng: 'pdoor' },
+  { n: 'Tarla', m: 'dcrop', cost: { wood: 3, metal: 2 }, hp: 90, w: 2, d: 2, h: .25, dino: 1, eng: 'pcrop' },
+  { n: 'Saman yatak (doğma noktası)', m: 'dbed', cost: { wood: 3, cloth: 8, hide: 2 }, hp: 90, w: 1, d: 2, h: .35, dino: 1, eng: 'pbed' });
+const BTI = n => BT.findIndex(b => b.m === n);
+function btNext(dir) { const N = isDino() ? BT.length : 4; return ((BUILD.type + dir) % N + N) % N; }
+const btLocked = b => b.dino && (!isDino() || !engKnown(b.eng));
+
+/* ---------- torpor / KO / taming (host) ---------- */
+function dinoTorp(m, dmg, W) {
+  const d = DINOS[m.sp]; if (m.tamed || !W) return dmg;
+  if (!m.maxTorp) m.maxTorp = d.hp * (m.alpha ? 1.3 : .5) + 30;
+  if (W.bola) { if (d.L < 8 && !d.A.fly && !m.ko) { m.bola = d.L < 4 ? 7 : 4.5; btoast(d.n + ' bolayla bağlandı!', 2); } return 0; }
+  if (!W.torp) return dmg;
+  m.torp = Math.min(m.maxTorp, (m.torp || 0) + dmg * W.torp * plDmgK());
+  if (m.torp >= m.maxTorp && !m.ko) knockOut(m);
+  return dmg * W.tdmg;
+}
+function knockOut(m) {
+  const d = DINOS[m.sp]; m.ko = 1; m.state = 'sleep'; m.t = 1e9; m.spd = 0; m.atkT = 0; m.tame = m.tame || 0; m.bola = 0;
+  if (d.A.fly) m.y = 0;
+  btoast(`${d.n} BAYILDI! Yanına git ve ${tameFood(m.sp) === 'meat' ? 'çiğ et' : 'meyve'} yedir (${tameNeed(d)} kez). Uyanmaya yaklaşırsa narkotik ver.`, 7);
+  AU.thud(1, 0); NET.dirty = true;
+}
+function arkFeed(m, kind, n) { // host
+  const d = DINOS[m.sp];
+  if (kind === 'narko') { m.torp = Math.min(m.maxTorp, m.torp + m.maxTorp * .3); return; }
+  if (m.tamed) { m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .12 * n); m.hunger = 0; return; }
+  if (!m.ko) return;
+  m.tame = Math.min(100, (m.tame || 0) + 100 / tameNeed(d) * n * (m.alpha ? .6 : 1));
+  if (m.tame >= 100) tameDone(m);
+  NET.dirty = true;
+}
+function tameDone(m) {
+  const d = DINOS[m.sp]; m.ko = 0; m.tamed = 1; m.tame = 100; m.torp = 0; m.ord = 'follow'; m.state = 'wander'; m.name = d.n; m.hp = m.maxhp;
+  m.sex = m.sex || (R() < .5 ? 1 : 2); m.lvl = m.lvl || Math.max(1, Math.round(rr(1, 6) + S.day / 4)); m.alpha = 0; m.boss = 0;
+  if (d.A.fly) m.y = 0;
+  btoast(`EVCİLLEŞTİRİLDİ: ${d.n} (Sv ${m.lvl}, ${m.sex === 1 ? 'erkek' : 'dişi'}). Ona bakarak E: emir ver, eyer tak, bin.`, 7);
+  gainXP(60 + Math.round(d.L * 6)); dinoVoice(m, 'call'); if (!S.flags['dex_' + d.k]) dexAdd(d); NET.dirty = true;
+}
+function wakeUp(m) { m.ko = 0; m.torp = 0; m.tame = Math.max(0, (m.tame || 0) - 40); m.state = 'chase'; m.t = 6; const H = dinoTargets(); m.target = H.sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] || null; if (DINOS[m.sp].A.diet === 'h') { m.state = 'flee'; m.fx = P.x; m.fz = P.z; } btoast(DINOS[m.sp].n + ' UYANDI!', 3); dinoVoice(m, 'roar'); NET.dirty = true; }
+
+/* ---------- per-frame for KO / bola / tamed (host). returns true if handled ---------- */
+function arkDino(m, dt) {
+  if (m.ko) { m.spd = 0; m.state = 'sleep'; m.torp -= dt * m.maxTorp / 170; if (m.torp <= 0) wakeUp(m); return true; }
+  if (m.bola > 0) { m.bola -= dt; m.spd = 0; m.atkT = 0; if (m.state === 'chase' || m.state === 'attack') m.state = 'alert'; return true; }
+  if (m.tamed) { updateTamed(m, dt); return true; }
+  return false;
+}
+function tameEnemy(m, r) {
+  let best = null, bd = r;
+  for (const o of MONS) if (o.alive && o.dino && !o.tamed && !o.ko && o !== m) { const dd = Math.hypot(o.x - m.x, o.z - m.z); if (dd < bd && (m.ord === 'agg' || isPredator(DINOS[o.sp]) && (o.state === 'chase' || o.state === 'attack' || o.state === 'stalk') || o.target === m)) { bd = dd; best = o; } }
+  return best;
+}
+function updateTamed(m, dt) {
+  const d = DINOS[m.sp]; m.atkCd -= dt; if (m.atkT > 0) m.atkT -= dt;
+  // babies grow over ~3 days
+  if (m.born != null) { m.g = clamp(.3 + (gHours() - m.born) / 72 * .7, .3, 1); m.maxhp = d.hp * (.4 + m.g * .6) * (1 + m.lvl * .02); if (m.g >= 1) m.born = null; }
+  if (m.rider) {
+    const r = riderEnt(m.rider);
+    if (!r || !r.alive || r.zone !== 'out') { m.rider = 0; NET.dirty = true; }
+    else { const dl = Math.hypot(r.x - m.x, r.z - m.z); m.spd = lerp(m.spd || 0, Math.min(d.run * 1.3, dl / Math.max(dt, .001)), Math.min(1, dt * 8)); m.x = r.x; m.z = r.z; m.yaw = r === P ? P.yaw : (r.yaw != null ? r.yaw : r.tyaw || 0); if (d.A.fly) m.y = r === P ? (P.y || 0) : (r.ry || 0); m.state = 'wander'; return; }
+  }
+  if (d.A.fly) m.y = Math.max(0, (m.y || 0) - dt * 6);
+  let tx = m.x, tz = m.z, sp = 0;
+  // fight
+  if (m.ord !== 'pas') {
+    const e = m.foe && m.foe.alive && Math.hypot(m.foe.x - m.x, m.foe.z - m.z) < 40 ? m.foe : (m.foe = tameEnemy(m, m.ord === 'agg' ? 28 : 16));
+    if (e && (m.ord !== 'stay' || Math.hypot(e.x - m.x, e.z - m.z) < d.rad + 6)) {
+      const reach = d.rad + DINOS[e.sp].rad + 1.2, dd = Math.hypot(e.x - m.x, e.z - m.z);
+      m.state = 'chase'; tx = e.x; tz = e.z; sp = dd > reach ? d.run * .95 : 0;
+      if (dd < reach + .4) { m.yaw = lerpA(m.yaw, Math.atan2(-(e.x - m.x), -(e.z - m.z)), dt * 6); if (m.atkCd <= 0) { m.atkT = .55; m.atkCd = 1.15; m.state = 'attack'; tameBite(m, e, d.dmg * 1.5 * (1 + m.lvl * .03) * dGrow(m)); } }
+      if (sp > 0) moveEnt(m, tx, tz, sp, dt, Math.min(.6, d.rad * .35)); m.spd = sp; return;
+    }
+  }
+  m.state = 'wander';
+  if (m.ord === 'follow') {
+    const H = humansOut(); let L = null, ld = 1e9; for (const h of H) { const dd = Math.hypot(h.x - m.x, h.z - m.z); if (dd < ld) { ld = dd; L = h; } }
+    const keep = 3 + d.rad * 1.5;
+    if (L && ld > 160) { m.x = L.x - Math.sin(L.yaw || 0) * -keep; m.z = L.z + Math.cos(L.yaw || 0) * keep; } // got lost: catch up
+    else if (L && ld > keep) { tx = L.x; tz = L.z; sp = ld > keep + 12 ? d.run * 1.05 : d.walk * 1.3; }
+  }
+  if (sp > 0) { moveEnt(m, tx, tz, sp, dt, Math.min(.6, d.rad * .35)); m.stepT = (m.stepT || 0) - dt * sp / Math.max(1, d.L * .2); if (m.stepT <= 0) { m.stepT = 1; dinoVoice(m, 'step'); } }
+  m.spd = sp;
+}
+function tameBite(m, e, dmg) {
+  e.hp -= dmg; e.target = m; if (e.state !== 'flee') { e.state = 'chase'; e.t = 5; }
+  const s = spat(e.x, e.z); AU.splat(s[0], s[1]); AU.mhit(s[0], s[1]); blood(e.x, DINOS[e.sp].eye * .6, e.z, 10);
+  if (e.hp <= 0) { killMon(e); m.foe = null; dinoVoice(m, 'roar'); }
+}
+function tamedHurt(t, dmg, src) { // a wild animal hits a tamed one
+  t.hp -= dmg * (t.rider ? .8 : 1); if (src && src.dino && !src.tamed && t.ord !== 'pas') t.foe = src;
+  blood(t.x, DINOS[t.sp].eye * .6, t.z, 8);
+  if (t.hp <= 0) { killMon(t); btoast('Evcil ' + (t.name || DINOS[t.sp].n) + ' öldü!', 4); }
+}
+
+/* ---------- riding (local player) ---------- */
+function rideMon() { return P.ride ? MONS.find(m => m.id === P.ride) : null; }
+function mountDino(m) {
+  const d = DINOS[m.sp]; closePanel();
+  if (!m.tamed || !m.saddle) { toast('Önce eyer tak', 2); return; }
+  if (m.rider && m.rider !== myRid()) { toast('Başkası biniyor', 2); return; }
+  if ((m.g || 1) < .9) { toast('Daha yavru, binilemez', 2); return; }
+  P.ride = m.id; P.prevW = P.w; P.w = 'fist'; BUILD.on = false; P.x = m.x; P.z = m.z; P.y = d.A.fly ? (m.y || 0) : 0; P.vy = 0; P.fyT = P.y;
+  hostDo('dride', { id: m.id, on: 1 }); dinoVoice(m, 'call');
+  toast(`${m.name || d.n} üzerindesin · ${IS_TOUCH ? 'ETKİLEŞ' : 'E'}: in · ${IS_TOUCH ? 'ATEŞ' : 'Sol tık'}: ısır/vur${d.A.fly ? ' · Zıpla: yüksel · Çömel: alçal' : ''}`, 6);
+}
+function dismount() {
+  const m = rideMon(); hostDo('dride', { id: P.ride, on: 0 }); P.ride = 0; P.w = P.prevW && S.inv.w[P.prevW] ? P.prevW : 'fist';
+  if (m) { const d = DINOS[m.sp], a = P.yaw + Math.PI / 2; collide(m.x + Math.cos(a) * (d.rad + 1), m.z - Math.sin(a) * (d.rad + 1), .32); P.x = CX; P.z = CZ; }
+  P.y = Math.max(0, P.y || 0); P.vy = 0; P.eye = 1.65;
+}
+function rideUpdate(dt) { // replaces updatePlayer movement while mounted
+  const m = rideMon(); if (!m || !m.alive || !m.tamed) { P.ride = 0; P.y = 0; P.eye = 1.65; return false; }
+  const d = DINOS[m.sp], k = INP.k; let mx = 0, mz = 0;
+  if (k.KeyW || k.ArrowUp) mz += 1; if (k.KeyS || k.ArrowDown) mz -= 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
+  mx += INP.jx; mz += INP.jy; const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+  const run = (INP.sprint || k.ShiftLeft || k.ShiftRight) && mz > .3;
+  const spd = (run ? d.run * 1.1 : d.walk * 1.6 + 1) * (1 + m.lvl * .01) * (isOver() ? .6 : 1);
+  const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+  const a = Math.min(1, dt * 4); P.vx = lerp(P.vx || 0, (f[0] * mz + rx * mx * .6) * spd, a); P.vz = lerp(P.vz || 0, (f[1] * mz + rz * mx * .6) * spd, a);
+  if (d.A.fly) {
+    if (INP.jump) { INP.jump = false; P.fyT = Math.min(45, (P.fyT || 0) + 6); }
+    if (k.Space) P.fyT = Math.min(45, (P.fyT || 0) + dt * 12);
+    if (INP.crouch) P.fyT = Math.max(0, (P.fyT || 0) - dt * 14);
+    P.y = lerp(P.y || 0, P.fyT || 0, Math.min(1, dt * 2.5));
+  } else { INP.jump = false; P.y = 0; }
+  const nx = P.x + P.vx * dt, nz = P.z + P.vz * dt;
+  if ((P.y || 0) > 6) { P.x = nx; P.z = nz; } else { collide(nx, nz, Math.min(1.1, d.rad * .45), 0); P.x = CX; P.z = CZ; }
+  P.x = clamp(P.x, JX - JH + 4, JX + JH - 4); P.z = clamp(P.z, JZ - JH + 4, JZ + JH + 220);
+  P.crouch = false; P.sprint = false; P.st = Math.min(100, P.st + dt * 8);
+  P.eye = d.eye * dGrow(m) + .4;
+  const sp = Math.hypot(P.vx, P.vz);
+  if (!isClient()) { m.x = P.x; m.z = P.z; m.yaw = P.yaw; m.spd = sp; if (d.A.fly) m.y = P.y; }
+  P.stepT = (P.stepT || 0) + sp * dt; if (P.stepT > Math.max(2, d.L * .4)) { P.stepT = 0; if ((P.y || 0) < 1) { AU.step(Math.min(1.6, .6 + d.L * .05), true); shake(Math.min(.3, d.L * .012)); } noise(P.x, P.z, Math.min(30, 6 + d.L * 1.2), P); }
+  return true;
+}
+function rideBite() {
+  const m = rideMon(); if (!m || P.cd > 0) return; const d = DINOS[m.sp], f = fwd(P.yaw);
+  P.cd = 1.05; if (isClient()) hostDo('datk', { id: m.id }); else { m.atkT = .55; }
+  dinoVoice(m, R() < .3 ? 'roar' : 'call');
+  let best = null, bd = 1e9;
+  for (const o of MONS) if (o.alive && !o.tamed && o !== m && !o.hideCh) {
+    const orad = o.dino ? DINOS[o.sp].rad : .6, dx = o.x - m.x, dz = o.z - m.z, dd = Math.hypot(dx, dz);
+    if (dd < d.rad + orad + 3.6 && (dx * f[0] + dz * f[1]) / (dd || 1) > .2 && dd < bd && Math.abs((o.y || 0) - (P.y || 0)) < 8) { bd = dd; best = o; }
+  }
+  if (best) { hitMon(best, d.dmg * 1.6 * (1 + m.lvl * .03) * plDmgK(), m.x, m.z, m, best.x, (best.dino ? DINOS[best.sp].eye * .6 : 1.2), best.z); shake(.25); }
+}
+function rideCam() {
+  const m = rideMon(); if (!m) return null; const d = DINOS[m.sp], g = dGrow(m), f = fwd(P.yaw);
+  const back = Math.max(3.5, d.L * .85 * g + 3), up = d.eye * g * 1.5 + 1.8 + (P.y || 0);
+  return [P.x - f[0] * back, up - Math.sin(P.pitch) * back * .5, P.z - f[1] * back];
+}
+
+/* ---------- weight + temperature ---------- */
+const WGT = { wood: .5, metal: 1, cloth: .1, hide: .5, bone: .5, meat: .3, berry: .05, food: .3, water: .5, dirty: .5, med: .2, narko: .1, seed: .02, saddle: 6 };
+function invWeight() { const i = S.inv; let w = 0; for (const k in WGT) w += (i[k] || 0) * WGT[k]; return Math.round(w); }
+function weightCap() {
+  let c = 140 + stK('wt') * 20 + STRUCTS.filter(s => BT[s.type].m === 'dchest').slice(0, 5).length * 80;
+  for (const m of MONS) if (m.tamed && m.alive && m.ord === 'follow' && Math.hypot(m.x - P.x, m.z - P.z) < 30) c += Math.round(DINOS[m.sp].L * 12 * dGrow(m));
+  return c;
+}
+let WCACHE = { t: -9, w: 0, c: 140 };
+function wInfo() { if (T - WCACHE.t > .5) WCACHE = { t: T, w: invWeight(), c: weightCap() }; return WCACHE; }
+const isOver = () => isDino() && wInfo().w > wInfo().c;
+function weightK() { if (!isDino()) return 1; const w = wInfo(); return w.w <= w.c ? 1 : w.w > w.c * 1.5 ? .25 : .6; }
+function updateTemp(dt) {
+  if (!isDino() || P.zone !== 'out') { P.temp = 37; return; }
+  let amb = 31 - (1 - dayK()) * 16;
+  if (inWater(P.x, P.z)) amb -= 7; else if (inRiver(P.x, P.z + 8) || inLake(P.x, P.z)) amb -= 3;
+  if (nearFire(P.x, P.z, 7)) amb += 16;
+  if (STRUCTS.filter(s => Math.abs(s.x - P.x) < 4 && Math.abs(s.z - P.z) < 4).length >= 3) amb += 5;
+  const ins = (S.flags.fur ? 8 : 0) + (S.flags.armor ? 3 : 0) + stK('fort') * 2;
+  P.feel = amb + ins; P.temp = lerp(P.temp || 37, 37 + clamp((P.feel - 22) * .12, -4, 3), dt * .05);
+  if (P.feel < 12) { P.st = Math.max(0, P.st - dt * (12 - P.feel) * .3); if (P.feel < 6 && P.hp > 15) P.hp -= dt * .25; if (R() < dt * .03) toast('Üşüyorsun. Ateş yak, kürk pelerin giy, sığınak kur.', 3); }
+  if (P.feel > 38) { P.st = Math.max(0, P.st - dt * 2); }
+}
+
+/* ---------- alpha dinos + boss ---------- */
+function makeAlpha(m, boss) {
+  const d = DINOS[m.sp]; m.alpha = 1; m.hp *= boss ? 6 : 2.6; m.maxhp = m.hp; m.k *= boss ? 2.2 : 1.7; m.maxTorp = d.hp * 1.6 + 60;
+  if (boss) { m.boss = 1; m.bossN = boss; }
+}
+function arkKill(m) { // host, after killMon
+  const d = DINOS[m.sp]; if (m.tamed) return;
+  gainXP(Math.round(8 + d.hp / 10 + (m.alpha ? 220 : 0) + (m.bossN ? 900 : 0)));
+  if (m.alpha) { const i = S.inv; i.bone = (i.bone || 0) + 6; i.hide = (i.hide || 0) + 6; arkS().ep += m.bossN ? 12 : 3; btoast((m.bossN || 'Alfa ' + d.n) + ' ÖLDÜ! +kemik, +deri, +' + (m.bossN ? 12 : 3) + ' engram puanı', 6); }
+}
+function spawnBoss() {
+  const d = DKEY.spino || DKEY.trex; let m = null;
+  for (let k = 0; k < 40 && !m; k++) { const a = R() * TAU; m = spawnDino(d.i, LAKE.x + Math.cos(a) * (LAKE.r + 8 + k), LAKE.z + Math.sin(a) * (LAKE.r + 8 + k)); }
+  if (!m) return; makeAlpha(m, 'Göl Canavarı'); m.state = 'wander'; m.home = { x: LAKE.x, z: LAKE.z };
+  btoast('GÖL CANAVARI UYANDI: Alfa ' + d.n + ' gölün kıyısında. Öldürene büyük ödül.', 7);
+  say('Dr. Elif Arslan', 'Sensörler gölün yanında devasa bir ısı izi gösteriyor. Ondan uzak durun... ya da hazırlanın.', 6, 'radio');
+}
+
+/* ---------- breeding + eggs (host) ---------- */
+function mateFind(m) {
+  return MONS.find(o => o !== m && o.alive && o.tamed && o.sp === m.sp && o.sex && o.sex !== m.sex && (o.g || 1) >= 1 && Math.hypot(o.x - m.x, o.z - m.z) < 20);
+}
+function arkMate(m) {
+  const p = mateFind(m); if (!p) return 'Yakında karşı cinsten yetişkin bir ' + DINOS[m.sp].n + ' yok';
+  if ((m.mateD || 0) > S.day || (p.mateD || 0) > S.day) return 'Henüz hazır değiller (2 günde bir)';
+  m.mateD = p.mateD = S.day + 2; const mom = m.sex === 2 ? m : p;
+  const e = { id: 'e' + (++MID), sp: m.sp, x: mom.x + rr(-1.5, 1.5), z: mom.z + rr(-1.5, 1.5), inc: 0, lv: Math.round((m.lvl + p.lvl) / 2 + rr(0, 3)) };
+  (S.flags.eggs = S.flags.eggs || []).push(e); NET.dirty = true; dinoVoice(m, 'call');
+  btoast('Döllenmiş ' + DINOS[m.sp].n + ' yumurtası! Yanında ateş yak (kuluçka), yoksa soğur.', 6); return null;
+}
+function eggTick(dt) { // host
+  const L = S.flags.eggs; if (!L || !L.length) return;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const e = L[i], warm = nearFire(e.x, e.z, 6) || STRUCTS.some(s => s.type === 3 && Math.hypot(s.x - e.x, s.z - e.z) < 5);
+    e.inc = clamp(e.inc + dt / 150 * (warm ? 1 : -.25), 0, 1); e.w = warm ? 1 : 0;
+    if (e.inc >= 1) {
+      L.splice(i, 1); const m = spawnDino(e.sp, e.x, e.z) || spawnDino(e.sp, e.x + 2, e.z);
+      if (m) { Object.assign(m, { tamed: 1, ord: 'follow', name: 'Yavru ' + DINOS[e.sp].n, sex: R() < .5 ? 1 : 2, lvl: e.lv, born: gHours(), g: .3 }); m.hp = m.maxhp = DINOS[e.sp].hp * .5; if (DINOS[e.sp].A.fly) m.y = 0; }
+      btoast('Yumurta çatladı: yavru ' + DINOS[e.sp].n + '! 3 günde büyür.', 6); gainXP(80); NET.dirty = true;
+    }
+  }
+}
+
+/* ---------- farming ---------- */
+function cropOf(st) { const c = S.flags.crop; return c && c[st.id]; }
+function cropProg(c) { return c && c.w ? clamp((gHours() - c.p) / 30, 0, 1) : 0; }
+
+/* ---------- death bag + respawn ---------- */
+const BAGK = ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'berry', 'food', 'water', 'narko'];
+function dinoDie() {
+  if (P.ride) dismount();
+  hostDo('dbag', { x: r2(P.x), z: r2(P.z) });
+  P.down = false; P.downT = 0; $('downed').hidden = true; P.alive = true; P.hp = 0.1; BUILD.on = false;
+  $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 1; S.slowmo = 1.4; AU.stinger && AU.stinger();
+  setTimeout(() => {
+    const beds = STRUCTS.filter(s => BT[s.type].m === 'dbed'); const b = beds.sort((a, c) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(c.x - P.x, c.z - P.z))[0];
+    P.x = b ? b.x + 1.2 : TENT.x + 2; P.z = b ? b.z : TENT.z + 2; P.hp = 50; P.st = 60; P.y = 0; P.vy = 0; P.zone = 'out'; $('blood').style.opacity = 0;
+    $('fade').style.opacity = 0; S.slowmo = 0;
+    toast('Öldün ve ' + (b ? 'yatağında' : 'kampta') + ' uyandın. Eşyaların ölüm yerindeki çantada (haritada ☠). Gidip al!', 7);
+  }, 1600);
+}
+function hostBag(o) {
+  const i = S.inv, c = {}; let any = 0;
+  for (const k of BAGK) { const n = Math.floor((i[k] || 0) * .4); if (n > 0) { c[k] = n; i[k] -= n; any = 1; } }
+  if (!any) return; (S.flags.bags = S.flags.bags || []).push({ id: 'b' + (++MID), x: o.x, z: o.z, c }); if (S.flags.bags.length > 6) S.flags.bags.shift(); NET.dirty = true;
+}
+
+/* ---------- host actions ---------- */
+function arkHost(a, o, pid) {
+  const M = () => MONS.find(m => m.id === o.id);
+  switch (a) {
+    case 'dxp': gainXP(o.n | 0); return true;
+    case 'dflag': if (['t_axe', 't_spear', 't_bow', 'armor', 'fur'].includes(o.k)) S.flags[o.k] = o.v; NET.dirty = true; return true;
+    case 'dfeed': { const m = M(); if (m) arkFeed(m, o.k, o.n || 1); return true; }
+    case 'dride': { const m = M(); if (m && m.tamed) { m.rider = o.on ? ridOf(pid) : (m.rider === ridOf(pid) ? 0 : m.rider); NET.dirty = true; } return true; }
+    case 'datk': { const m = M(); if (m) m.atkT = .55; return true; }
+    case 'dhit': { const m = M(); if (m && m.alive) tamedHurt(m, o.d || 0, null); return true; }
+    case 'dord': { const L = o.id === 'all' ? MONS.filter(m => m.tamed && m.alive) : [M()].filter(Boolean); for (const m of L) { m.ord = ORDS.includes(o.o) ? o.o : 'follow'; m.foe = null; } NET.dirty = true; return true; }
+    case 'dsad': { const m = M(); if (m && m.tamed && !m.saddle) { m.saddle = 1; NET.dirty = true; } return true; }
+    case 'dname': { const m = M(); if (m && m.tamed) { m.name = String(o.n || '').slice(0, 14); NET.dirty = true; } return true; }
+    case 'dfree': { const m = M(); if (m && m.tamed) { m.tamed = 0; m.rider = 0; m.ord = null; m.state = 'wander'; m.home = { x: m.x, z: m.z }; NET.dirty = true; } return true; }
+    case 'dmate': { const m = M(); if (m) { const err = arkMate(m); if (err) btoast(err, 3); } return true; }
+    case 'dlearn': { const A = arkS(), e = ENG[o.k]; if (e && !A.eng[o.k] && A.lv >= e[0] && A.ep >= e[1]) { A.ep -= e[1]; A.eng[o.k] = 1; NET.dirty = true; } return true; }
+    case 'dstat': { const A = arkS(); if (A.sp > 0 && o.k in A.st && A.st[o.k] < 15) { A.sp--; A.st[o.k]++; NET.dirty = true; } return true; }
+    case 'dbag': hostBag(o); return true;
+    case 'dbagt': { const L = S.flags.bags || [], k = L.findIndex(b => b.id === o.id); if (k >= 0) { const b = L[k]; L.splice(k, 1); for (const q in b.c) S.inv[q] = (S.inv[q] || 0) + b.c[q]; NET.dirty = true; } return true; }
+    case 'ddoor': { const D = S.flags.door = S.flags.door || {}; D[o.id] = D[o.id] ? 0 : 1; NET.dirty = true; return true; }
+    case 'dcrop': { const C = S.flags.crop = S.flags.crop || {}, c = C[o.id];
+      if (o.k === 'plant' && !c) C[o.id] = { p: gHours(), w: 0 };
+      else if (o.k === 'water' && c) { if (!c.w) c.p = gHours(); c.w = 1; }
+      else if (o.k === 'harvest' && c && cropProg(c) >= 1) { delete C[o.id]; S.inv.food += 4; S.inv.berry = (S.inv.berry || 0) + 5; S.inv.seed = (S.inv.seed || 0) + (R() < .6 ? 2 : 1); gainXP(15); }
+      NET.dirty = true; return true; }
+  }
+  return false;
+}
+
+/* ---------- interaction (called from dinoInteract) ---------- */
+function arkInteract(tryIt, f) {
+  if (P.ride) { tryIt(P.x + f[0] * .5, P.z + f[1] * .5, 9, 'İn (' + (rideMon() ? rideMon().name || DINOS[rideMon().sp].n : 'dino') + ')', 0, () => dismount()); return true; }
+  for (const m of MONS) {
+    if (!m.dino || !m.alive) continue; const d = DINOS[m.sp], r = d.rad * dGrow(m) + 2.6; if (Math.abs(m.x - P.x) > r + 1 || Math.abs(m.z - P.z) > r + 1 || Math.abs((m.y || 0) - (P.y || 0)) > 4) continue;
+    if (m.tamed) tryIt(m.x, m.z, r, `${m.name || d.n} · Sv ${m.lvl || 1} · ${ORD_N[m.ord] || 'Takip'} — emir/bin`, .25, () => tamePanel(m));
+    else if (m.ko) {
+      const fk = tameFood(m.sp), have = S.inv[fk] || 0, pct = Math.round(m.tame || 0), tp = Math.round((m.torpP != null ? m.torpP : m.torp / m.maxTorp * 100) || 0);
+      if (tp < 30 && (S.inv.narko || 0) > 0) tryIt(m.x, m.z, r, `Narkotik ver (uyku %${tp}) · evcil %${pct}`, .4, () => { S.inv.narko--; hostDo('dfeed', { id: m.id, k: 'narko' }); toast('Narkotik verildi', 1.2); });
+      else tryIt(m.x, m.z, r, have ? `${fk === 'meat' ? 'Çiğ et' : 'Meyve'} yedir (${have}) · evcil %${pct} · uyku %${tp}` : `Bayılmış ${d.n}: ${fk === 'meat' ? 'çiğ et' : 'meyve'} lazım · evcil %${pct} · uyku %${tp}`, .4, () => {
+        if (!have) { toast(fk === 'meat' ? 'Çiğ et yok: avla ve kes' : 'Meyve yok: meyveli çalılardan topla', 2); return; }
+        S.inv[fk]--; hostDo('dfeed', { id: m.id, k: fk, n: 1 }); AU.splat(.4, 0); if (pct + 100 / tameNeed(d) < 100) toast('Yedi. Evcilleşme %' + Math.min(99, Math.round(pct + 100 / tameNeed(d))), 1.2);
+      });
+    }
+  }
+  for (const b of (S.flags.bags || [])) tryIt(b.x, b.z, 2.6, 'Ölüm çantası: eşyaları al', .6, () => { hostDo('dbagt', { id: b.id }); toast('Eşyalar geri alındı', 2); });
+  for (const e of (S.flags.eggs || [])) tryIt(e.x, e.z, 2, `${DINOS[e.sp].n} yumurtası · kuluçka %${Math.round(e.inc * 100)} · ${e.w ? 'sıcak' : 'SOĞUK: yanına ateş yak'}`, 99, () => { });
+  for (const st of STRUCTS) {
+    const m = BT[st.type].m; if (Math.abs(st.x - P.x) > 3.2 || Math.abs(st.z - P.z) > 3.2) continue;
+    if (m === 'ddoor') tryIt(st.x, st.z, 2.6, (S.flags.door && S.flags.door[st.id] ? 'Kapıyı kapat' : 'Kapıyı aç'), .1, () => { hostDo('ddoor', { id: st.id }); AU.thud(.5, 0); });
+    if (m === 'dcrop') { const c = cropOf(st), p = cropProg(c);
+      if (!c) tryIt(st.x, st.z, 2.6, (S.inv.seed || 0) > 0 ? `Tohum ek (${S.inv.seed} tohum)` : 'Tarla: tohum yok (meyveli çalılardan bulunur)', .5, () => { if ((S.inv.seed || 0) < 1) return; S.inv.seed--; hostDo('dcrop', { id: st.id, k: 'plant' }); toast('Ekildi. Şimdi sula.', 2); });
+      else if (!c.w) tryIt(st.x, st.z, 2.6, 'Sula (1 su ya da kirli su)', .5, () => { const k = S.inv.dirty > 0 ? 'dirty' : S.inv.water > 0 ? 'water' : null; if (!k) { toast('Su yok: nehirden doldur', 2); return; } S.inv[k]--; hostDo('dcrop', { id: st.id, k: 'water' }); toast('Sulandı. ~30 saatte büyür.', 2); });
+      else if (p < 1) tryIt(st.x, st.z, 2.6, 'Tarla büyüyor: %' + Math.round(p * 100), 99, () => { });
+      else tryIt(st.x, st.z, 2.6, 'Hasat et (+4 yiyecek, +5 meyve, tohum)', .6, () => { hostDo('dcrop', { id: st.id, k: 'harvest' }); toast('Hasat!', 2); arkXP(0); });
+    }
+    if (m === 'dbed') tryIt(st.x, st.z, 2, 'Yatakta uyu (günü bitir) · burada doğarsın', .5, () => dinoSleepAsk());
+    if (m === 'dchest') tryIt(st.x, st.z, 2, 'Depo sandığı (+80 taşıma kapasitesi) · Yük ' + wInfo().w + '/' + wInfo().c, 99, () => { });
+  }
+  return false;
+}
+
+/* ---------- panels ---------- */
+let TSEL = null;
+function tamePanel(m) {
+  const d = DINOS[m.sp]; TSEL = m.id; const hp = Math.round(m.hpP != null ? m.hpP : m.hp / m.maxhp * 100), partner = MONS.some(o => o !== m && o.alive && o.tamed && o.sp === m.sp && o.sex && o.sex !== m.sex && (o.g || 1) >= 1 && Math.hypot(o.x - m.x, o.z - m.z) < 20);
+  const fk = tameFood(m.sp), B = (a, v, t, on = 1) => `<button data-a="${a}" data-v="${v}" ${on ? '' : 'disabled'}>${t}</button>`;
+  panel(`<h2>${esc(m.name || d.n)} <small class="dim">· ${d.n} · Sv ${m.lvl || 1} · ${m.sex === 1 ? '♂' : '♀'}</small></h2>
+  <p>Can %${hp}${(m.g || 1) < 1 ? ' · Büyüme %' + Math.round(m.g * 100) : ''} · Emir: <b>${ORD_N[m.ord] || 'Takip'}</b> · ${m.saddle ? 'Eyerli' : rideable(d) ? 'Eyer yok' : 'Binilemez'} · Taşır: +${Math.round(d.L * 12 * (m.g || 1))} yük</p>
+  <div class="row">${ORDS.map(o => B('tord', o, ORD_N[o])).join('')}</div>
+  <div class="row">${rideable(d) && !m.saddle ? B('tsad', '', 'Eyer tak (' + (S.inv.saddle || 0) + ')', S.inv.saddle > 0) : ''}${m.saddle ? B('tride', '', 'BİN', (m.g || 1) >= .9) : ''}
+  ${B('tfeed', '', (fk === 'meat' ? 'Et' : 'Meyve') + ' yedir (+can) · ' + (S.inv[fk] || 0), S.inv[fk] > 0)}${B('tmate', '', 'Çiftleştir', partner && (m.g || 1) >= 1)}</div>
+  <div class="row"><input id="tname" maxlength="14" value="${esc(m.name || '')}" placeholder="İsim" style="flex:1;min-width:0">${B('tnm', '', 'İsim ver')}</div>
+  <div class="row">${B('tall', 'follow', 'Hepsi takip')}${B('tall', 'stay', 'Hepsi bekle')}${B('tfree', '', 'Serbest bırak')}${B('close', '', 'Kapat')}</div>`, 'invp');
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const TSM = () => MONS.find(m => m.id === TSEL);
+Object.assign(ACT, {
+  tord: v => { const m = TSM(); if (!m) return; hostDo('dord', { id: m.id, o: v }); m.ord = v; tamePanel(m); },
+  tall: v => { hostDo('dord', { id: 'all', o: v }); for (const m of MONS) if (m.tamed) m.ord = v; toast('Tüm evciller: ' + ORD_N[v], 2); closePanel(); },
+  tsad: () => { const m = TSM(); if (!m || !(S.inv.saddle > 0)) return; S.inv.saddle--; hostDo('dsad', { id: m.id }); m.saddle = 1; toast('Eyer takıldı', 2); tamePanel(m); },
+  tride: () => { const m = TSM(); if (m) mountDino(m); },
+  tfeed: () => { const m = TSM(); if (!m) return; const k = tameFood(m.sp); if (!(S.inv[k] > 0)) return; S.inv[k]--; hostDo('dfeed', { id: m.id, k, n: 1 }); toast('Yedi (+can)', 1.2); },
+  tmate: () => { const m = TSM(); if (m) hostDo('dmate', { id: m.id }); closePanel(); },
+  tnm: () => { const m = TSM(), el = $('tname'); if (!m || !el) return; let n = el.value.trim().slice(0, 14); if (typeof badName === 'function' && badName(n)) { toast('Bu isim olmaz', 2); return; } hostDo('dname', { id: m.id, n }); m.name = n; toast('İsim: ' + n, 1.5); },
+  tfree: () => { const m = TSM(); if (m) hostDo('dfree', { id: m.id }); closePanel(); },
+  dark: () => arkPanel(), dtames: () => tamesPanel(),
+  dlearn: v => { hostDo('dlearn', { k: v }); const A = arkS(), e = ENG[v]; if (e && A.lv >= e[0] && A.ep >= e[1] && !A.eng[v]) { A.ep -= e[1]; A.eng[v] = 1; } setTimeout(() => S.ui === 'panel' && ($('panel').querySelector('.engp') ? arkPanel() : craftPanel()), 120); },
+  dstat: v => { hostDo('dstat', { k: v }); const A = arkS(); if (A.sp > 0 && A.st[v] < 15) { A.sp--; A.st[v]++; } setTimeout(arkPanel, 120); }
+});
+function arkPanel() {
+  if (!isDino()) return; const A = arkS(), need = xpNeed(A.lv), w = wInfo();
+  const STN = { hp: ['Dayanıklılık', 'Alınan hasar -%4'], sta: ['Kondisyon', 'Koşu yorgunluğu -%8'], wt: ['Taşıma', '+20 yük'], dmg: ['Hasar', '+%6 hasar'], fort: ['Direnç', '+2° soğuk koruması'] };
+  panel(`<h2>Karakter <small class="dim">· Seviye ${A.lv}</small></h2>
+  <div class="bar"><i style="width:${Math.round(A.xp / need * 100)}%"></i></div><p class="dim">XP ${A.xp}/${need} · Stat puanı: <b>${A.sp}</b> · Engram puanı: <b>${A.ep}</b> · Yük ${w.w}/${w.c} · Sıcaklık ${Math.round(P.feel || 25)}°</p>
+  <h3>Statlar</h3><div class="igrid">${Object.keys(STN).map(k => `<div class="ic"><b>${STN[k][0]} <em>${A.st[k]}</em></b><span>${STN[k][1]}</span><button data-a="dstat" data-v="${k}" ${A.sp > 0 && A.st[k] < 15 ? '' : 'disabled'}>+1</button></div>`).join('')}</div>
+  <h3>Engramlar (tarifler)</h3><div class="igrid engp">${Object.entries(ENG).sort((a, b) => a[1][0] - b[1][0]).map(([k, e]) => { const r = DCRAFT.flatMap(g => g.l).find(x => x.id === k), n = r ? r.n : ENG_N[k] || k, kn = A.eng[k]; return `<div class="ic ${kn ? '' : 'off'}"><b>${n}</b><span>${kn ? 'Öğrenildi' : 'Sv ' + e[0] + ' · ' + e[1] + ' EP'}</span>${kn ? '' : `<button data-a="dlearn" data-v="${k}" ${A.lv >= e[0] && A.ep >= e[1] ? '' : 'disabled'}>Öğren</button>`}</div>`; }).join('')}</div>
+  <div class="row"><button data-a="dtames">Evciller</button><button data-a="close">Kapat (L)</button></div>`, 'invp craftp');
+}
+function tamesPanel() {
+  const L = MONS.filter(m => m.tamed && m.alive);
+  panel(`<h2>Evciller <small class="dim">· ${L.length}</small></h2>${L.length ? '<div class="igrid">' + L.map(m => `<div class="ic"><b>${esc(m.name || DINOS[m.sp].n)}</b><span>${DINOS[m.sp].n} · Sv ${m.lvl || 1} · ${ORD_N[m.ord] || ''} · ${Math.round(Math.hypot(m.x - P.x, m.z - P.z))} m</span></div>`).join('') + '</div>' : '<p class="dim">Henüz evcil yok. Sopa/uyuşturucu okla bayılt, et ya da meyve yedir.</p>'}
+  <div class="row"><button data-a="tall" data-v="follow">Hepsi takip</button><button data-a="tall" data-v="stay">Hepsi bekle</button><button data-a="tall" data-v="agg">Hepsi saldırgan</button><button data-a="close">Kapat</button></div>`, 'invp');
+}
+
+/* ---------- per-frame (all machines) ---------- */
+const EGGM = new Map(), BAGM = new Map(), CROPM = new Map();
+function arkTick(dt) {
+  if (!isDino()) return;
+  updateTemp(dt);
+  if (!isClient()) eggTick(dt);
+  arkMeshes();
+  // doors
+  const D = S.flags.door || {};
+  for (const st of STRUCTS) { const b = BT[st.type]; if (b.m === 'ddoor') { const open = !!D[st.id]; if (st.col) st.col.dead = open; const mm = SMESH.get(st); if (mm) mm.position.y = lerp(mm.position.y, open ? 2.3 : 0, Math.min(1, dt * 5)); } }
+  // eggs, bags, crops visuals
+  syncSet(EGGM, S.flags.eggs || [], e => { const m = new THREE.Mesh(EGGGEO(), new THREE.MeshStandardMaterial({ color: DINOS[e.sp].c1 || 0xd8ccb0, roughness: .6, emissive: 0x331100 })); m.scale.set(.32, .42, .32); return m; }, (m, e) => { m.position.set(e.x, .4, e.z); m.material.emissiveIntensity = e.w ? .8 + Math.sin(T * 3) * .3 : 0; });
+  syncSet(BAGM, S.flags.bags || [], () => { const g = new THREE.Group(); const b = new THREE.Mesh(MESH.dchest, new THREE.MeshStandardMaterial({ color: 0x5a3a2a })); b.scale.setScalar(.5); g.add(b); const beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 30, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); beam.position.y = 15; g.add(beam); return g; }, (m, b) => m.position.set(b.x, 0, b.z));
+  const crops = STRUCTS.filter(s => BT[s.type].m === 'dcrop' && cropOf(s)).map(s => ({ id: 'c' + s.id, s }));
+  syncSet(CROPM, crops, () => { const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x4f8a2a, roughness: .8 }); for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(new THREE.ConeGeometry(.12, 1, 5), mat); p.position.set(-.6 + (i % 3) * .6, .5, -.6 + Math.floor(i / 3) * .6); g.add(p); } return g; }, (m, c) => { const p = cropProg(cropOf(c.s)); m.position.set(c.s.x, .2, c.s.z); m.scale.set(1, .1 + p * .9, 1); m.children.forEach(ch => ch.material.color.setHex(p >= 1 ? 0xc9a23a : 0x4f8a2a)); });
+  // remote riders sit up high
+  for (const r of RP.values()) { const m = MONS.find(o => o.alive && o.rider && o.rider === r.pid); r.rideY = m ? DINOS[m.sp].eye * dGrow(m) * .72 + (m.y || 0) : 0; }
+}
+let _eggG = null; const EGGGEO = () => _eggG || (_eggG = new THREE.SphereGeometry(1, 12, 9));
+function syncSet(map, list, mk, upd) {
+  const want = new Set();
+  for (const o of list) { want.add(o.id); let m = map.get(o.id); if (!m) { m = mk(o); G.jungle.add(m); map.set(o.id, m); } upd(m, o); }
+  for (const [k, m] of map) if (!want.has(k)) { G.jungle.remove(m); map.delete(k); }
+}
+// rings under special dinos + growth scale, called from the renderer
+const RINGG = () => RINGG.g || (RINGG.g = new THREE.RingGeometry(.86, 1, 40).rotateX(-Math.PI / 2));
+function arkFx(m, dc) {
+  const want = m.alpha ? 0xff2020 : m.ko ? 0x8a6aff : m.tamed ? 0x40ff80 : 0;
+  if (want && !dc.ring) { dc.ring = new THREE.Mesh(RINGG(), new THREE.MeshBasicMaterial({ color: want, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending })); dc.ring.position.y = .06; dc.root.add(dc.ring); }
+  if (dc.ring) { dc.ring.visible = !!want; if (want) { dc.ring.material.color.setHex(want); const r = DINOS[m.sp].rad * 1.5 + .5; dc.ring.scale.set(r, 1, r); dc.ring.material.opacity = m.alpha ? .55 + Math.sin(T * 4) * .25 : m.tamed ? .28 : .45; } }
+}
+function arkSnap() { return MONS.filter(m => m.tamed && m.alive).map(m => ({ sp: m.sp, x: r2(m.x), z: r2(m.z), hp: Math.round(m.hp), name: m.name, sex: m.sex, lvl: m.lvl, ord: m.ord, saddle: m.saddle || 0, born: m.born, g: m.g })); }
+function arkMorning() { // host, after a night: tamed animals eat from the stash
+  const i = S.inv; let hungry = 0;
+  for (const m of MONS) if (m.tamed && m.alive) { const k = tameFood(m.sp), n = Math.max(1, Math.ceil(DINOS[m.sp].L / 6 * dGrow(m))); if ((i[k] || 0) >= n) i[k] -= n; else { i[k] = 0; m.hp -= m.maxhp * .2; hungry++; if (m.hp <= 0) killMon(m); } }
+  if (hungry) setTimeout(() => toast(hungry + ' evcil aç kaldı ve zayıfladı: depoda et/meyve bulundur', 5), 6000);
+  gainXP(25);
+  if (S.day === 50) setTimeout(spawnBoss, 9000);
+}
+function dinoLoad(d) {
+  setModeNames(true); dinoWeapons(); S.phase = 'intro'; arkS(); toast('Kretase yükleniyor…', 3);
+  ensureDino().then(() => {
+    P.zone = 'out'; P.x = TENT.x + 2; P.z = TENT.z + 2; P.yaw = Math.PI; for (const a of ALLY) { a.zone = 'out'; a.x = CAMP.x + rr(-4, 4); a.z = CAMP.z + rr(-4, 4); a.mode = 'follow'; }
+    for (const t of (d.DT || [])) { const m = spawnDino(t.sp, t.x, t.z) || spawnDino(t.sp, t.x + 3, t.z + 3); if (m) Object.assign(m, { tamed: 1, hp: t.hp, name: t.name, sex: t.sex, lvl: t.lvl, ord: t.ord || 'follow', saddle: t.saddle, born: t.born, g: t.g, y: 0 }); }
+    if (S.flags.portalOpen) PORTAL.on = 1;
+    S.phase = 'day'; S.clock = 7; setLetterbox(false); locBig('GÜN ' + S.day + ' / 100');
+  });
 }
 
 boot();

@@ -40,7 +40,7 @@ function resetPlayer() {
 function newState() {
   return {
     phase: 'menu', ui: null, day: 1, clock: 7, morale: 70, kills: 0,
-    inv: { w: { fist: 1, axe: 0, spear: 0, bow: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0, bow: 0 }, ammo: { p: 0, s: 0, r: 0, a: 0 }, hide: 0, bone: 0, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
+    inv: { w: { fist: 1, axe: 0, spear: 0, bow: 0, club: 0, tbow: 0, bola: 0, pistol: 0, shotgun: 0, rifle: 0 }, mag: { pistol: 0, shotgun: 0, rifle: 0, bow: 0, tbow: 0, bola: 0 }, ammo: { p: 0, s: 0, r: 0, a: 0, t: 0, b: 0 }, hide: 0, bone: 0, berry: 0, narko: 0, seed: 0, saddle: 0, food: 0, water: 0, med: 0, filters: 0, batt: 0, wood: 0, metal: 0, cloth: 0, chem: 0, meat: 0, dirty: 0, flares: 0, walkie: 0, nvg: 0, cash: 0, mask: 0, radio: 0, flash: 0, cards: 0, notes: [] },
     team: [], structs: [], looted: {}, cut: {}, scrap: {}, flags: {}, heard: {}, cars: null, taken: {}
   };
 }
@@ -632,7 +632,7 @@ function snapshot() {
     S: Object.assign({}, S, { ui: null, cine: 0, siege: null, radioOn: false }),
     P: { hp: P.hp, rad: P.rad, batt: P.batt, filterT: P.filterT, w: P.w },
     A: ALLY.map(a => ({ name: a.name, sold: a.sold, hp: a.hp, alive: a.alive, i: RIG.friends.indexOf(a.rig) })),
-    ST: STRUCTS.map(s => ({ type: s.type, x: s.x, z: s.z, rot: s.rot, hp: s.hp })),
+    ST: STRUCTS.map(s => ({ type: s.type, x: s.x, z: s.z, rot: s.rot, hp: s.hp })), DT: isDino() ? arkSnap() : [],
     CA: CARS.map(c => ({ type: c.type, x: c.x, z: c.z, yaw: c.yaw, hp: c.hp, dead: c.dead }))
   });
 }
@@ -650,6 +650,7 @@ function loadSnap(js) {
   if (isMP() && !isClient()) for (const r of RP.values()) { r.alive = true; r.zone = 'bunker'; }
   $('menu').hidden = true; $('hud').hidden = false; $('count').hidden = true; setLetterbox(false); closePanel();
   if (IS_TOUCH) $('touch').hidden = false;
+  if (S.flags && S.flags.dino) { dinoLoad(d); return; }
   startDay(false);
 }
 
@@ -713,7 +714,7 @@ function invPanel() {
   const i = S.inv, W = (k, extra) => { const w = WEAP[k], own = i.w[k]; return `<div class="ic ${own ? '' : 'off'} ${P.w === k ? 'sel' : ''}"><b>${w.name}</b><span>${own ? (w.melee ? (k === 'axe' ? 'Ağaç keser' : 'Her zaman') : `${i.mag[k]} / ${i.ammo[w.ammo]} mermi`) : 'Yok'}</span>${own && P.w !== k ? `<button data-a="equip" data-v="${k}">Kuşan</button>` : own ? '<em>Elinde</em>' : ''}</div>`; };
   const C = (name, n, sub, act, lab) => `<div class="ic ${n ? '' : 'off'}"><b>${name}</b><span>${typeof n === 'number' ? '×' + n : n}${sub ? ' · ' + sub : ''}</span>${act && n ? `<button data-a="iuse" data-v="${act}">${lab}</button>` : ''}</div>`;
   panel(`<h2>Envanter <small class="dim">· ${i.cash}₺</small></h2>
-  <h3>Silahlar</h3><div class="igrid">${WLIST.filter(k => k !== 'spear' && k !== 'bow' || isDino()).map(k => W(k)).join('')}</div>
+  <h3>Silahlar</h3><div class="igrid">${WLIST.filter(k => !['spear', 'bow', 'club', 'tbow', 'bola'].includes(k) || isDino()).map(k => W(k)).join('')}</div>
   <h3>Hayatta kalma <small class="dim">(yiyecek ve su ekibin ortak deposu)</small></h3><div class="igrid">
   ${C('Yiyecek', i.food, '+15 can', 'eat', 'Ye')}${C('Su', i.water, '+kondisyon', 'drink', 'İç')}${C('İlk yardım', i.med, '+50 can', 'med', 'Kullan')}
   ${C('Gaz maskesi', i.mask ? (P.maskOn ? 'takılı' : 'çantada') : 0, i.filters + ' filtre', i.mask ? 'mask' : null, P.maskOn ? 'Çıkar' : 'Tak')}
@@ -736,7 +737,7 @@ function invUse(k) {
   invPanel();
 }
 /* ---------- crafting ---------- */
-const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺', hide: 'deri', bone: 'kemik' };
+const RES_N = { wood: 'odun', metal: 'metal', cloth: 'kumaş', chem: 'kimyasal', meat: 'çiğ et', dirty: 'kirli su', batt: 'pil', food: 'yiyecek', cash: '₺', hide: 'deri', bone: 'kemik', berry: 'meyve', narko: 'narkotik', seed: 'tohum', water: 'su', saddle: 'eyer' };
 // the same resources go by other names in the Cretaceous: metal is stone, cloth is plant fibre
 function setModeNames(dino) {
   Object.assign(RES_N, dino ? { metal: 'taş', cloth: 'lif', chem: 'reçine' } : { metal: 'metal', cloth: 'kumaş', chem: 'kimyasal' });
@@ -779,22 +780,24 @@ const ccost = r => S.flags && S.flags.up_shop ? Object.fromEntries(Object.entrie
 function craftPanel() {
   if (!S || S.phase === 'menu' || S.phase === 'ending' || S.phase === 'intro') return;
   const i = S.inv;
-  const res = (isDino() ? ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'dirty'] : ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt']).map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
-  panel(`<h2>Üretim</h2><p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + craftList().map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
+  const res = (isDino() ? ['wood', 'metal', 'cloth', 'hide', 'bone', 'meat', 'berry', 'narko', 'seed', 'dirty'] : ['wood', 'metal', 'cloth', 'chem', 'meat', 'dirty', 'batt']).map(k => `<span class="rs">${RES_N[k]} <b>${i[k] || 0}</b></span>`).join('');
+  panel(`<h2>Üretim</h2>${isDino() ? `<div class="row"><button data-a="dark">Karakter · Sv ${arkS().lv} (${arkS().ep} EP)</button><button data-a="dtames">Evciller</button></div>` : ''}<p class="dim rsl">${res}<span class="rs">para <b>${i.cash}₺</b></span></p>` + craftList().map(g => `<h3>${ic(g.ic)} ${g.g}</h3><div class="igrid">` + g.l.map(r => {
     const can = Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) && (!r.ok || r.ok(i));
     const cost = Object.entries(ccost(r)).map(([k, v]) => `<em class="${crafty(k, v) ? '' : 'no'}">${v} ${RES_N[k]}</em>`).join(' ');
+    if (!engKnown(r.id)) { const e = ENG[r.id], A = arkS(); return `<div class="ic cr off"><b>${ic(r.ic)}${r.n}</b><span>🔒 Engram: Sv ${e[0]} · ${e[1]} EP</span><button data-a="dlearn" data-v="${r.id}" ${A.lv >= e[0] && A.ep >= e[1] ? '' : 'disabled'}>Öğren</button></div>`; }
     return `<div class="ic cr ${can ? '' : 'off'}"><b>${ic(r.ic)}${r.n}</b><span>${r.d}</span><span class="cost">${cost}</span><button data-a="craft" data-v="${r.id}" ${can ? '' : 'disabled'}>Üret</button></div>`;
   }).join('') + '</div>').join('') + `<div class="row"><button data-a="close">Kapat (K)</button></div>`, 'invp craftp');
 }
 function craftDo(id) {
   let r = null; for (const g of craftList()) for (const x of g.l) if (x.id === id) r = x;
   if (!r) return; const i = S.inv;
+  if (!engKnown(id)) { toast('Engram öğrenilmedi: Karakter (L)', 2); return; }
   if (!Object.entries(ccost(r)).every(([k, v]) => crafty(k, v)) || (r.ok && !r.ok(i))) { toast('Malzeme yetersiz', 1.5); return; }
   for (const [k, v] of Object.entries(ccost(r))) i[k] -= v;
   if (r.f) r.f(i);
   if (r.car || r.fix) { if (isClient()) csend({ t: 'act', a: 'craftw', k: r.car || 'fix' }); else craftWorld(r.car || 'fix'); }
   AU.chop(); setTimeout(() => AU.metal(), 250); vmAction('pickup', .5); NET.dirty = true;
-  toast('Üretildi: ' + r.n, 2); craftPanel();
+  toast('Üretildi: ' + r.n, 2); arkXP(4); craftPanel();
 }
 function craftWorld(k) {
   if (k === 'fix') { let best = null, bd = 1e9; for (const c of CARS) if (!c.dead) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } } if (best) best.hp = best.maxhp; }

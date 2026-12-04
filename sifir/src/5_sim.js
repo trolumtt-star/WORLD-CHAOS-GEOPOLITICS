@@ -46,6 +46,7 @@ function look() {
 }
 function updatePlayer(dt) {
   if (P.car) { updateDrive(dt); return; }
+  if (P.ride && isDino()) { if (rideUpdate(dt)) return; }
   if (P.hidden) { P.vx = P.vz = 0; P.eye = lerp(P.eye, 1.15, dt * 6); const h = P.hidden; let d = ((P.yaw - h.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; P.yaw = h.yaw + clamp(d, -1.1, 1.1); return; }
   let mx = 0, mz = 0; const k = INP.k;
   if (k.KeyW || k.ArrowUp) mz += 1; if (k.KeyS || k.ArrowDown) mz -= 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
@@ -56,15 +57,15 @@ function updatePlayer(dt) {
   if (P.down) { P.sprint = false; P.crouch = true; }
   if (P.zmb) { P.st = 100; P.crouch = false; }
   const spd = P.zdead ? 0 : P.zmb ? (P.sprint ? 6.4 : 3.6) * (P.zmb === 2 ? 1.08 : 1) : P.down ? .55 : P.crouch ? 1.45 : P.sprint ? 5.9 : 3.1;
-  const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-  const tvx = (f[0] * mz + rx * mx) * spd, tvz = (f[1] * mz + rz * mx) * spd;
+  const f = fwd(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), wk_ = weightK();
+  const tvx = (f[0] * mz + rx * mx) * spd * wk_, tvz = (f[1] * mz + rz * mx) * spd * wk_;
   const a = Math.min(1, dt * 10); P.vx = lerp(P.vx || 0, tvx, a); P.vz = lerp(P.vz || 0, tvz, a);
   // jump + gravity
   if (INP.jump) { INP.jump = false; if ((P.y || 0) <= .001 && !P.crouch && !P.down && P.st > 8) { P.vy = 4.6; P.st -= 8; AU.step(.6, P.zone === 'out'); } }
   if ((P.y || 0) > 0 || (P.vy || 0) > 0) { P.vy = (P.vy || 0) - 13.5 * dt; P.y = (P.y || 0) + P.vy * dt; if (P.y <= 0) { const imp = -P.vy; P.y = 0; P.vy = 0; if (imp > 3) { AU.thud(.45, 0); shake(.15); noise(P.x, P.z, 7, P); } } }
   collide(P.x + P.vx * dt, P.z + P.vz * dt, .32, P.y || 0); P.x = CX; P.z = CZ;
   const sp = Math.hypot(P.vx, P.vz);
-  P.st = clamp(P.st + (P.sprint && sp > 1 ? -16 : 11) * dt, 0, 100);
+  P.st = clamp(P.st + (P.sprint && sp > 1 ? -16 * (1 - stK('sta') * .06) : 11) * dt, 0, 100);
   P.eye = lerp(P.eye, P.down ? .42 : P.crouch ? 1.05 : 1.65, dt * (P.down ? 4 : 10));
   if (sp > .4) {
     P.bob += dt * sp * 2.1; P.stepT += sp * dt;
@@ -78,6 +79,7 @@ function updateWeapon(dt) {
   P.cd -= dt; P.swing = Math.max(0, P.swing - dt * 2.8); P.recoil = Math.max(0, P.recoil - dt * 7); P.muzzle -= dt;
   if (P.rel > 0) { P.rel -= dt; if (P.rel <= 0) finishReload(); }
   if (!S.inv.w[P.w]) P.w = 'fist';
+  if (P.ride) { if (INP.firePressed || INP.fire) rideBite(); INP.firePressed = false; return; }
   if (P.zmb || P.hidden) { if (P.hidden) INP.firePressed = false; return; }
   if (P.down && P.w !== 'pistol') { INP.firePressed = false; return; }
   const W = WEAP[P.w];
@@ -92,7 +94,7 @@ function updateWeapon(dt) {
 /* ---------- aim lock (mostly for phones): manual = a button locks on, auto = locks and shoots by itself ---------- */
 const AIM = { t: null, auto: false, err: 9, mv: 0, cool: 0 };
 function aimPoint(t) { if (t.isRemote) return [t.x, 1.35, t.z]; if (t.dino) return dinoParts(t).chest; const sc = (MDEF[t.type] && MDEF[t.type].sc) || 1, h = t.type === 'crawler' ? .5 : t.type === 'boss' ? 4.6 : 1.42 * sc; return [t.x, (t.y || 0) + h, t.z]; }
-function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
+function aimTargets() { const L = []; for (const m of MONS) if (m.alive && !m.hideCh && !m.tamed && !m.ko) L.push(m); for (const r of RP.values()) if (r.zmb && r.alive && r.zone === P.zone) L.push(r); return L; }
 function aimValid(t, cone, range) {
   if (!t || !t.alive || (t.isRemote && !t.zmb)) return null;
   const p = aimPoint(t), dx = p[0] - P.x, dy = p[1] - P.eye, dz = p[2] - P.z, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy);
@@ -158,8 +160,9 @@ function fire(W) {
   if (S.inv.mag[P.w] <= 0) { AU.dry(); P.cd = .3; if (S.inv.ammo[W.ammo] > 0) reload(); else toast('Mermi yok!', 1.5); return; }
   S.inv.mag[P.w]--; P.cd = W.rate; P.recoil = 1; P.muzzle = .06;
   P.pitch = clamp(P.pitch + W.kick, -1.4, 1.4); P.yaw += rr(-1, 1) * W.kick * .35;
+  if ('atb'.includes(W.ammo)) { AU.swing(); AU.noise(.35, .25, 0, 900, 300, 1, 'bandpass', .01, .15); } else {
   if (W.ammo !== 's') ejectShell(W.ammo);
-  AU.shot(W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r'); relay({ k: 'shot', a: W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r' }); shake(W.ammo === 's' ? .25 : .08);
+  AU.shot(W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r'); relay({ k: 'shot', a: W.ammo === 'p' ? 'p' : W.ammo === 's' ? 's' : 'r' }); shake(W.ammo === 's' ? .25 : .08); }
   noise(P.x, P.z, W.noise, P, true);
   for (let i = 0; i < (W.pellets || 1); i++) {
     const a = rr(-1, 1) * W.spread, b = rr(-1, 1) * W.spread;
@@ -214,6 +217,7 @@ function hitMon(m, dmg, fx, fz, src, hx, hy, hz) {
     if (Math.hypot(P.x - m.x, P.z - m.z) < 2.2 && dmg >= 30) screenBlood(); }
   m.hitN = (m.hitN || 0) + 1; { const s = spat(m.x, m.z); AU.splat(s[0], s[1]); if (R() < .55) AU.mhit(s[0], s[1]); } if (R() < .4) bloodPool((hx || m.x) + rr(-.5, .5), (hz || m.z) + rr(-.5, .5), rr(.15, .35));
   if (isClient()) { csend({ t: 'hit', id: m.id, d: Math.round(dmg), hx: r2(hx || m.x), hy: r2(hy || 1), hz: r2(hz || m.z) }); blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6)); m.hitT = T; return; }
+  if (m.dino && isDino()) { const SW = src === P ? WEAP[P.w] : src && src.isRemote ? WEAP[src.w] : null; dmg = dinoTorp(m, dmg, SW); if (src === P || (src && src.isRemote)) dmg *= plDmgK(); if (m.ko || m.tamed && src && !src.dino) { m.hp -= dmg; m.stun = .2; blood(hx || m.x, hy || 1.2, hz || m.z, 6); if (m.hp <= 0) killMon(m); return; } if (dmg <= 0) return; }
   m.hp -= dmg; m.stun = .2;
   blood(hx || m.x, hy || 1.2 * m.sc, hz || m.z, Math.min(14, 4 + dmg / 6));
   if (m.state !== 'attack') { m.state = 'chase'; m.tx = fx; m.tz = fz; m.src = src; m.heardT = T; }
@@ -274,6 +278,7 @@ function updateChase(dt) {
 function killMon(m) {
   m.alive = false; m.dead = 0; S.kills++;
   if (!isClient() && !m.dino) { spawnDrop(m); questKill(m); }
+  if (m.dino && isDino() && !isClient()) arkKill(m);
   onMonsterKilled(m); if (m.type === 'butcher' && !isClient()) { S.inv.cash += 400; S.inv.ammo.r += 30; btoast('KASAP ÖLDÜ! Önlüğünden 400₺ ve 30 tüfek mermisi çıktı.', 6); }
   const s = spat(m.x, m.z); AU.die(s[0] * 1.1, s[1]); blood(m.x, 1 * m.sc, m.z, 20);
   if (m.type === 'boss') {
@@ -351,7 +356,8 @@ function allyLoot(a, dt) {
   return true;
 }
 function die() {
-  if (P.zmb) return; // zombies don't die of hunger, radiation or exhaustion
+  if (P.zmb) return;
+  if (isDino() && !S.flags.hc && P.alive && S.phase !== 'ending') { dinoDie(); return; } // zombies don't die of hunger, radiation or exhaustion
   if (!P.alive) return; P.alive = false; P.deadT = 0; AU.screech(1.2, 0); $('blood').style.opacity = 1;
   if (P.car) exitCar();
   if (isMP()) { BUILD.on = false; P.alive = true; P.zdead = 3.5; P.zmb = 1; S.slowmo = 2; toast('Öldün...', 3); return; }
@@ -427,6 +433,7 @@ function updateBuild() {
 }
 function placeBuild() {
   const b = BT[BUILD.type];
+  if (btLocked(b)) { toast('Önce engramı öğren: Karakter (L) → ' + b.n, 2.5); return; }
   if (!BUILD.ok) { toast(afford(b.cost) ? 'Buraya yerleştirilemez' : 'Yetersiz malzeme: ' + costTxt(b.cost), 1.5); return; }
   for (const [k, v] of Object.entries(b.cost)) S.inv[k] -= v;
   if (isClient()) { csend({ t: 'act', a: 'build', type: BUILD.type, x: BUILD.x, z: BUILD.z, rot: BUILD.rot }); toast('İnşa ediliyor...', 1); }
@@ -557,6 +564,7 @@ function spawnMon(type, x, z) {
 let lastJump = -99;
 function jumpscare() { lastJump = T; S.jump = .8; AU.screech(1.4, 0); AU.noise(.6, 1, 0, 3000, 500, 1, 'lowpass', .3); shake(1.2); }
 function hurtPlayer(dmg, m) {
+  if (isDino()) { dmg *= 1 - stK('hp') * .04; if (P.ride) { const rm = rideMon(); if (rm) { hostDo('dhit', { id: rm.id, d: dmg * .8 }); dmg *= .2; } } }
   if (P.zmb || CS.on || performance.now() < (CS.grace || 0)) return;
   if (isDino() && S.flags.armor) dmg *= S.flags.armor === 2 ? .55 : .75;
   if (P.hidden) unhide(true);
@@ -670,7 +678,7 @@ function updateMonsters(dt) {
   if (CS.on && CS.freeze) return;
   for (const m of MONS) updateMon(m, dt);
   for (let i = 0; i < MONS.length; i++) { const a = MONS[i]; if (!a.alive) continue; for (let j = i + 1; j < MONS.length; j++) { const b = MONS[j]; if (!b.alive) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = .7 * (a.sc + b.sc) * .5; if (d < r && d > .001) { const p = (r - d) / 2 / d; a.x -= dx * p; a.z -= dz * p; b.x += dx * p; b.z += dz * p; } } }
-  MONS = MONS.filter(m => (m.alive || m.dead < 25) && (m.type === 'boss' || S.phase === 'siege' || nearestHumanDist(m.x, m.z) < 110));
+  MONS = MONS.filter(m => (m.alive || m.dead < 25) && (m.type === 'boss' || m.tamed || m.boss || S.phase === 'siege' || nearestHumanDist(m.x, m.z) < 110));
 }
 function director(dt) {
   if (isClient() || S.phase !== 'day') return;

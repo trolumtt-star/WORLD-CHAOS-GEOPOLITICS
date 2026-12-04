@@ -221,7 +221,7 @@ class DinoChar {
   }
   update(dt, s) {
     const d = this.D; this.t += dt; const r = this.root; r.visible = true; this.lastUse = T;
-    r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0);
+    r.position.set(s.x, s.y || 0, s.z); r.rotation.set(0, s.yaw, 0); r.scale.setScalar(s.g || 1);
     if (s.lod) { this.lodA = (this.lodA || 0) + dt; if (this.lodA < s.lod) return; dt = this.lodA; this.lodA = 0; }
     if (d.b === 'ptero') { // flap or glide
       const fly = (s.y || 0) > .5, f = fly ? (s.state === 'attack' ? 14 : 5) : 0, a = fly ? Math.sin(this.t * f) * .55 : -1.2;

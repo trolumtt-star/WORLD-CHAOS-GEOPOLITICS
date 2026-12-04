@@ -87,7 +87,7 @@ function portalOpen() {
   if (PORTAL.on) return; PORTAL.on = 1; S.flags.portalOpen = 1; NET.dirty = true;
   setTimeout(() => { say('Dr. Elif Arslan', 'ÇEKİRDEK YÜZDE YÜZ! PORTAL AÇIK! KAMPA KOŞUN, DAKİKALARINIZ VAR!', 6, 'radio'); AU.speak('Çekirdek yüzde yüz. Portal açık. Kampa koşun.', { pitch: 1.1, rate: 1.1 }); }, 1500);
   locBig('PORTAL AÇIK');
-  if (!isClient()) setTimeout(() => { const d = DKEY.trex; let m = null; for (let k = 0; k < 40 && !m; k++) { const a = R() * TAU, r = 55 + k; m = spawnDino(d.i, CAMP.x + Math.cos(a) * r, CAMP.z + Math.sin(a) * r); } if (m) m.boss = 1; if (m) { m.target = P; m.state = 'roar'; m.t = 2; } noise(CAMP.x, CAMP.z, 120, null, 1); btoast('Portalın uğultusu her şeyi uyandırdı. Bir şey geliyor!', 4); }, 9000);
+  if (!isClient()) setTimeout(() => { const d = DKEY.trex; let m = null; for (let k = 0; k < 40 && !m; k++) { const a = R() * TAU, r = 55 + k; m = spawnDino(d.i, CAMP.x + Math.cos(a) * r, CAMP.z + Math.sin(a) * r); } if (m) { m.boss = 1; makeAlpha(m); } if (m) { m.target = P; m.state = 'roar'; m.t = 2; } noise(CAMP.x, CAMP.z, 120, null, 1); btoast('Portalın uğultusu her şeyi uyandırdı. Bir şey geliyor!', 4); }, 9000);
 }
 function enterPortal() {
   if (!PORTAL.on) return;
@@ -165,9 +165,9 @@ CINES.d_apex = {
 
 /* ---------- starting a Cretaceous game ---------- */
 function dinoNewGame() {
-  S.flags.dino = 1; setModeNames(true); dinoWeapons();
+  S.flags.dino = 1; P.ride = 0; arkS(); setModeNames(true); dinoWeapons();
   const i = S.inv; Object.assign(i, { food: 6, water: 6, med: 2, flares: 2, batt: 2, cloth: 2, wood: 0, metal: 0, hide: 0, bone: 0, meat: 0, dirty: 0 });
-  i.w.pistol = 1; i.mag.pistol = 12; i.ammo.p = 6; i.w.axe = 0;
+  i.w.pistol = 1; i.mag.pistol = 12; i.ammo.p = 6; i.w.axe = 0; Object.assign(i, { berry: 0, narko: 0, seed: 2, saddle: 0 }); Object.assign(i.w, { club: 0, tbow: 0, bola: 0 }); Object.assign(i.mag, { tbow: 0, bola: 0 }); Object.assign(i.ammo, { a: 0, t: 0, b: 0 });
   S.phase = 'intro'; CARS = []; MONS = []; CAMPF.length = 0;
   toast('Kretase yükleniyor…', 3);
   ensureDino().then(() => { if (S.phase !== 'intro') return; cineStart('dino_intro'); });
@@ -178,6 +178,9 @@ function dinoMapDraw(g, W, H) {
   g.strokeStyle = '#2b5a6a'; g.lineCap = 'round'; g.beginPath(); for (let x = x0; x <= x0 + sz; x += 5) { const z = riverZ(x); x === x0 ? g.moveTo(X(x), Z(z)) : g.lineTo(X(x), Z(z)); } g.lineWidth = 10 * sx; g.stroke();
   g.fillStyle = '#2b5a6a'; g.beginPath(); g.arc(X(LAKE.x), Z(LAKE.z), LAKE.r * sx, 0, TAU); g.fill();
   const pin = (x, z, c, t) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Z(z), 6 * devicePixelRatio, 0, TAU); g.fill(); g.fillStyle = '#e6e1d7'; g.font = `${12 * devicePixelRatio}px system-ui`; g.fillText(t, X(x) + 9 * devicePixelRatio, Z(z) + 4 * devicePixelRatio); };
+  for (const b of (S.flags.bags || [])) pin(b.x, b.z, '#ff5040', '☠ çanta');
+  for (const m of MONS) if (m.tamed && m.alive) { g.fillStyle = '#40ff80'; g.fillRect(X(m.x) - 3, Z(m.z) - 3, 6, 6); }
+  if (S.day >= 50) for (const m of MONS) if (m.bossN && m.alive) pin(m.x, m.z, '#ff2020', m.bossN);
   pin(CAMP.x, CAMP.z, '#3aa0ff', 'Kamp · Portal'); pin(OLDCAMP.x, OLDCAMP.z, '#c9a23a', 'Ekip 0 kampı');
   if (S.flags.dex_trex || S.day >= 3) pin(REXNEST.x, REXNEST.z, '#c0392b', 'Büyük yuva (UZAK DUR)');
   for (const c of (S.dcaps || [])) if (!c.open) pin(c.x, c.z, '#9ad0ff', 'Kapsül');
