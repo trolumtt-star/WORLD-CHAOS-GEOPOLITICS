@@ -43,7 +43,7 @@ const db = {
   prune() { return this.on ? this.req(`sifir_rooms?updated_at=lt.${new Date(Date.now() - 60 * 864e5).toISOString()}`, { method: 'DELETE' }).catch(() => { }) : Promise.resolve(); }
 };
 if (db.on) { console.log('[sifir] oda kaydı AÇIK (Supabase)'); db.prune(); } else console.log('[sifir] Supabase yok: odalar sadece bellekte');
-const MAX_PLAYERS = 6;
+const MAX_PLAYERS = 10;
 const clean = (s) => String(s ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Oyuncu';
 const clampInt = (v, a, b, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 
@@ -135,7 +135,7 @@ export function attachSifir(io) {
       if (!online(r)) { r.host = null; r.sleep = 0; }
       let p = r.players.get(pid);
       if (!p) {
-        if (r.players.size >= MAX_PLAYERS) return cb({ ok: false, err: 'Oda dolu (en fazla 6 kişi).' });
+        if (r.players.size >= MAX_PLAYERS) return cb({ ok: false, err: 'Oda dolu (en fazla 10 kişi).' });
         const used = new Set([...r.players.values()].map((x) => x.slot));
         let slot = 0; while (used.has(slot)) slot++;
         p = { pid, name, slot };

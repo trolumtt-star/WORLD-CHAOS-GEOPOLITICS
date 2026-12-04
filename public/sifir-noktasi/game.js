@@ -1107,12 +1107,14 @@ function buildRigs() {
   RIG.friends = [
     { name: 'Kerem', model: HM, cloth: 0xffffff }, { name: 'Selin', model: WM, cloth: 0xb04a4a },
     { name: 'Burak', model: HM, cloth: 0x8d9a74 }, { name: 'Deniz', model: WM, cloth: 0x4a6a9a }, { name: 'Mert', model: HM, cloth: 0x7c7c88 }];
-  RIG.players = [{ model: HM, cloth: 0xd8c08a }, { model: WM, cloth: 0xc06060 }, { model: HM, cloth: 0x7aa8b8 }, { model: WM, cloth: 0x60a070 }, { model: HM, cloth: 0xc08a7a }, { model: HM, cloth: 0x9a9ae8 }];
+  RIG.players = [{ model: HM, cloth: 0xd8c08a }, { model: WM, cloth: 0xc06060 }, { model: HM, cloth: 0x7aa8b8 }, { model: WM, cloth: 0x60a070 }, { model: HM, cloth: 0xc08a7a }, { model: HM, cloth: 0x9a9ae8 }, { model: WM, cloth: 0xa070c0 }, { model: HM, cloth: 0x6a6a6a }, { model: WM, cloth: 0x50a0a0 }, { model: HM, cloth: 0xc0a050 }];
   RIG.soldier = { name: 'Asker', model: HM, cloth: 0x5a6848, gun: 'rifle' };
   RIG.trader = { model: HM, cloth: 0xa07a56 }; RIG.doctor = { model: WM, cloth: 0xe8e8e8 };
   RIG.man = { model: HM }; RIG.woman = { model: WM };
   if (MODELS.human) { RIG.stalkerH = { model: 'human', mut: 'stalker' }; RIG.crawlerH = { model: 'human', mut: 'crawler' }; RIG.screamerH = { model: 'human', mut: 'screamer' }; RIG.jumperH = { model: 'human', mut: 'jumper' }; }
   if (MODELS.woman) { RIG.crawlerW = { model: 'woman', mut: 'crawler' }; RIG.stalkerW = { model: 'woman', mut: 'stalker' }; RIG.jumperW = { model: 'woman', mut: 'jumper' }; RIG.helperW = { model: 'woman', mut: 'stalker', scale: 1.02 }; }
+  // light versions for the weakest setting: one low-poly body (2 draw calls) for every zombie
+  RIG.jumper = { model: 'soldier', mut: 'jumper' }; RIG.crawlerS = { model: 'soldier', mut: 'crawler' }; RIG.helperS = { model: 'soldier', mut: 'stalker' }; RIG.jumperS = RIG.jumper;
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
   RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.butcher = { model: 'soldier', mut: 'brute', scale: 1.45, butcher: 1 }; RIG.pz = { model: 'soldier', mut: 'stalker', scale: 1.02 }; RIG.pzT = { model: 'soldier', mut: 'brute', scale: 1.5 }; RIG.stalkerX = { model: 'xbot', mut: 'stalker' }; RIG.crawlerX = { model: 'xbot', mut: 'crawler' }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
@@ -1175,6 +1177,7 @@ class Char {
         const mn = (o.material && o.material.name) || '';
         if (M.human) {
           if (/Headwear/.test(mn) && !desc.hat && (!desc.mut || Math.random() < .55)) o.visible = false;
+          if (/Teeth/.test(mn)) o.visible = false; // never seen, costs a draw call per person
           if (/Eye/.test(mn)) { o.material = this.mut ? new THREE.MeshStandardMaterial({ color: 0xd8dcd6, roughness: .15, emissive: 0x30352f }) : o.material.clone(); }
           else if (this.mut && /Skin|Body/.test(mn)) { const bb = o.geometry.boundingBox, h = bb ? bb.max.y - bb.min.y : 1.8; o.material = mutantMat(o.material, this.mut, 1.8 / Math.max(.5, h)); this.mats.push(o.material); }
           else if (this.mut) { o.material = o.material.clone(); o.material.color.multiplyScalar(/Teeth/.test(mn) ? .55 : .42); o.material.color.r *= 1.15; o.material.roughness = 1; }
@@ -1225,6 +1228,8 @@ class Char {
       return;
     }
     this.deadT = -1; if (this.rd) this.ragdollReset();
+    // far away: animate a few times a second instead of every frame (big saving on weak phones)
+    if (s.lod) { this.lodA = (this.lodA || 0) + dt; if (this.lodA < s.lod) { r.updateMatrixWorld(); return; } dt = this.lodA; this.lodA = 0; }
     // locomotion weights
     const sp = (s.spd || 0) / sc, wRun = smooth(2.6, 4.2, sp), wWalk = smooth(.15, 1.2, sp) * (1 - wRun), wIdle = Math.max(0, 1 - wRun - wWalk);
     const slow = this.mut === 'brute' || this.mut === 'boss' ? .75 : 1;
@@ -1609,7 +1614,7 @@ const QUALS = [
   { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
   { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 },
   // for weak or hot phones: half resolution, short view distance, nothing extra
-  { name: 'Aşırı düşük', scale: .5, mon: 8, ash: 0, dpr: 1, grit: 0, fogk: 1.35, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 0, shafts: 0, ao: 0, gore: 1, far: 170 }];
+  { name: 'Aşırı düşük', scale: .45, mon: 6, ash: 0, dpr: 1, grit: 0, fogk: 1.5, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 0, shafts: 0, ao: 0, gore: 1, far: 120, cd: 55, lite: 1 }];
 const PRESET_ORDER = [4, 0, 1, 2, 3];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
 const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr', 'rag', 'shafts', 'ao', 'gore'];
@@ -1622,7 +1627,7 @@ if (SET.cap == null) SET.cap = IS_TOUCH ? 30 : 0;
 if (SET.cool == null) SET.cool = IS_TOUCH;
 if (SET.aim == null) SET.aim = IS_TOUCH ? 'manual' : 'off';
 const ADAPT = { k: 1, lo: 0, hi: 0 };
-const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450 }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
+const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450, cd: b.cd || 130, lite: !!b.lite }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
 const gfxSig = () => GFX_KEYS.map(k => SET['g_' + k]).join('|');
 const $ = id => document.getElementById(id);
 
@@ -1930,7 +1935,7 @@ function startNewGame() {
   const n = isMP() ? (isClient() ? 0 : clamp(NET.ai, 0, 5)) : clamp(SET.team - 1, 1, 5);
   const s0 = isMP() ? RP.size + 1 : 1;
   for (let i = 0; i < n; i++) { const s = SEATS[(s0 + i) % SEATS.length]; ALLY.push(mkAlly(i, false, s[0], s[1])); }
-  if (isMP()) { const s0 = SEATS[NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; for (const r of RP.values()) { const s = SEATS[r.slot % 6]; r.x = r.tx = s[0]; r.z = r.tz = s[1]; r.zone = 'house'; r.alive = true; } }
+  if (isMP()) { const s0 = SEATS[NET.slot % SEATS.length]; P.x = s0[0]; P.z = s0[1]; for (const r of RP.values()) { const s = SEATS[r.slot % SEATS.length]; r.x = r.tx = s[0]; r.z = r.tz = s[1]; r.zone = 'house'; r.alive = true; } }
   closePanel();
   S.phase = 'intro'; S.cine = 0; S.cineStep = 0;
   $('menu').hidden = true; $('hud').hidden = false; setLetterbox(true);
@@ -2017,7 +2022,7 @@ function startDay(first) {
   S.clock = 7; MONS = []; BOSS = null; S.radioOn = false; S.drops = [];
   for (const a of ALLY) a.zone = 'bunker';
   placeAllies([[496, -3.2, Math.PI], [501, 3.2, 0], [498.5, 3.2, 0], [496, 3.2, 0], [498.5, -3.2, Math.PI]]);
-  if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8]][NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; }
+  if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8], [500.2, -.9], [503.5, -.6], [496.6, -.4], [501.6, 1.1]][NET.slot % 10]; P.x = s0[0]; P.z = s0[1]; }
   if (!isClient()) {
     if (S.day > 100) { ending('terk'); return; }
     if ((S.day >= 100 || S.flags.bossDead) && !HELI && !S.flags.heliGone) HELI = { t: 0 };
@@ -3578,7 +3583,7 @@ function updateFeatures(dt) {
 }
 function renderFeatures(zone) {
   if (zone !== 'out') return;
-  for (const s of STRANGERS) { const ch = charFor(s, RIG.players[s.model % 6]); ch.setGun(null); ch.update(DT, { x: s.x, z: s.z, yaw: s.yaw, spd: s.spd || 0, crouch: false, stun: s.kind === 'mimic' ? .15 + .15 * Math.sin(T * 13) : 0, blood: s.kind === 'good' ? .2 : 0 }); }
+  for (const s of STRANGERS) { const ch = charFor(s, RIG.players[s.model % RIG.players.length]); ch.setGun(null); ch.update(DT, { x: s.x, z: s.z, yaw: s.yaw, spd: s.spd || 0, crouch: false, stun: s.kind === 'mimic' ? .15 + .15 * Math.sin(T * 13) : 0, blood: s.kind === 'good' ? .2 : 0 }); }
   const q = S.flags.q;
   if (q && q.x != null && !q.have && q.k === 'child') { if (!QCH) QCH = { s: 1 }; const ch = charFor(QCH, RIG.child); ch.setGun(null); ch.update(DT, { x: q.x, z: q.z, yaw: T * .2, spd: 0, crouch: true }); }
   if (q && q.x != null && !q.have && q.k === 'fetch') { if (!S._qm) { S._qm = new THREE.Mesh(MESH.crate, worldMat({ rough: .6, glow: true })); G.town.add(S._qm); } S._qm.visible = true; S._qm.position.set(q.x, 0, q.z); S._qm.material.userData.glow.value = .5 + .4 * Math.sin(T * 4); }
@@ -4320,7 +4325,7 @@ function cineRenderHook(zone) {
 }
 
 /* ================= PROLOGUE: the last evening ================= */
-const SEATS = [[-3.5, 2.8, 's'], [-3.5, 1.95, 's'], [-3.5, 3.65, 's'], [-5.25, 1.45, 'f'], [-5.25, 4.2, 'f'], [-2.5, 4.9, 'w'], [-2.5, .9, 'w'], [-6.8, 5.0, 'w']];
+const SEATS = [[-3.5, 2.8, 's'], [-3.5, 1.95, 's'], [-3.5, 3.65, 's'], [-5.25, 1.45, 'f'], [-5.25, 4.2, 'f'], [-2.5, 4.9, 'w'], [-2.5, .9, 'w'], [-6.8, 5.0, 'w'], [-6.9, 1.0, 'w'], [-1.7, 2.9, 'w']];
 function seatPose(x, z, k) { if (k == null) k = 1; if (k <= 0) return null; for (const s of SEATS) if (Math.hypot(s[0] - x, s[1] - z) < .35) return s[2] === 's' ? poseSit(k) : s[2] === 'f' ? poseFloorSit(k) : poseLean(); return null; }
 const HAKAN = { x: -5.5, z: 5.05, yaw: Math.PI, ent: {}, on: false };
 CINES.intro = {
@@ -5235,10 +5240,15 @@ function pickLights(zone, cx, cz) {
     L.position.set(l.x, l.y, l.z); L.color.setRGB(l.c[0], l.c[1], l.c[2]); L.intensity = k * (zone === 'out' ? 14 : 9); L.distance = zone === 'out' ? 20 : 14;
   }
   for (; n < 4; n++) PTL[n].intensity = 0;
+  lightBudget();
 }
 
 /* ---------- character state builders ---------- */
 const BOSS_SACS = [];
+// how often a character's animation runs, by distance (0 = every frame)
+function charLod(x, z) { const d = Math.hypot(x - P.x, z - P.z), lite = Q().lite; return d > (lite ? 22 : 45) ? .12 : d > (lite ? 11 : 25) ? .066 : 0; }
+// fewer lamp lights on the weakest setting (every light costs on every pixel)
+function lightBudget() { const lite = Q().lite; PTL.forEach((l, i) => { l.visible = !lite || i < 1; }); }
 function syncChars(zone) {
   const humans = (zone === 'out' || zone === 'house' || zone === 'bunker' || zone === 'market');
   for (const a of ALLY) {
@@ -5246,7 +5256,7 @@ function syncChars(zone) {
     if (!a.alive && a.deadT > 120) continue;
     const ch = charFor(a, a.rig);
     ch.setGun(zone === 'out' ? (a.sold ? 'rifle' : 'pistol') : null);
-    ch.update(DT, { x: a.x, z: a.z, yaw: a.yaw, spd: a.spd || 0, aim: a.shootT > 0, pitch: 0, crouch: P.crouch && zone === 'out' && (a.spd || 0) < 2, stun: a.hurtT > 0 ? a.hurtT * .5 : 0, dead: a.alive ? null : a.deadT, pose: S.phase === 'intro' && zone === 'house' ? seatPose(a.x, a.z, 1 - (CS.standK || 0)) : null });
+    ch.update(DT, { lod: charLod(a.x, a.z), x: a.x, z: a.z, yaw: a.yaw, spd: a.spd || 0, aim: a.shootT > 0, pitch: 0, crouch: P.crouch && zone === 'out' && (a.spd || 0) < 2, stun: a.hurtT > 0 ? a.hurtT * .5 : 0, dead: a.alive ? null : a.deadT, pose: S.phase === 'intro' && zone === 'house' ? seatPose(a.x, a.z, 1 - (CS.standK || 0)) : null });
   }
   for (const r of RP.values()) {
     if (r.zone !== zone || r.car >= 0 || r.hd) continue;
@@ -5254,16 +5264,20 @@ function syncChars(zone) {
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
-    ch.update(DT, { pose: S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
+    ch.update(DT, { lod: charLod(r.x, r.z) * .5, pose: S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
   renderCineActors(zone); renderHakan(zone);
+  // weakest setting: draw only the nearest few monsters (each one is thousands of triangles)
+  let near = null;
+  if (Q().lite && zone === 'out') { near = new Set(MONS.filter(m => m.alive || Math.hypot(m.x - P.x, m.z - P.z) < 20).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 7)); }
   if (zone === 'out') for (const m of MONS) {
-    const dx = m.x - P.x, dz = m.z - P.z; if (dx * dx + dz * dz > 130 * 130) continue;
+    if (near && !near.has(m)) continue;
+    const dx = m.x - P.x, dz = m.z - P.z, cd = Q().cd; if (dx * dx + dz * dz > cd * cd) continue;
     if (m.hideCh) continue;
-    const ch = charFor(m, (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
-    const lh = m.lastHit, st = { y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
+    const ch = charFor(m, Q().lite ? (RIG[m.type + 'S'] || RIG[m.type]) : (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
+    const lh = m.lastHit, st = { lod: m.state === 'attack' || m.state === 'leap' ? 0 : charLod(m.x, m.z), y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
     if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
     // wounded mutants leave a trail
     if (m.alive && (m.hitN || 0) > 1 && m.spd > .5) { m.trail = (m.trail || 0) + DT * m.spd; if (m.trail > 1.3) { m.trail = 0; bloodSplat(m.x + rr(-.2, .2), m.z + rr(-.2, .2), rr(.06, .13)); } }

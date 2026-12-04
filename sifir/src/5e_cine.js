@@ -291,7 +291,7 @@ function cineRenderHook(zone) {
 }
 
 /* ================= PROLOGUE: the last evening ================= */
-const SEATS = [[-3.5, 2.8, 's'], [-3.5, 1.95, 's'], [-3.5, 3.65, 's'], [-5.25, 1.45, 'f'], [-5.25, 4.2, 'f'], [-2.5, 4.9, 'w'], [-2.5, .9, 'w'], [-6.8, 5.0, 'w']];
+const SEATS = [[-3.5, 2.8, 's'], [-3.5, 1.95, 's'], [-3.5, 3.65, 's'], [-5.25, 1.45, 'f'], [-5.25, 4.2, 'f'], [-2.5, 4.9, 'w'], [-2.5, .9, 'w'], [-6.8, 5.0, 'w'], [-6.9, 1.0, 'w'], [-1.7, 2.9, 'w']];
 function seatPose(x, z, k) { if (k == null) k = 1; if (k <= 0) return null; for (const s of SEATS) if (Math.hypot(s[0] - x, s[1] - z) < .35) return s[2] === 's' ? poseSit(k) : s[2] === 'f' ? poseFloorSit(k) : poseLean(); return null; }
 const HAKAN = { x: -5.5, z: 5.05, yaw: Math.PI, ent: {}, on: false };
 CINES.intro = {

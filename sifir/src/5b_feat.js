@@ -323,7 +323,7 @@ function updateFeatures(dt) {
 }
 function renderFeatures(zone) {
   if (zone !== 'out') return;
-  for (const s of STRANGERS) { const ch = charFor(s, RIG.players[s.model % 6]); ch.setGun(null); ch.update(DT, { x: s.x, z: s.z, yaw: s.yaw, spd: s.spd || 0, crouch: false, stun: s.kind === 'mimic' ? .15 + .15 * Math.sin(T * 13) : 0, blood: s.kind === 'good' ? .2 : 0 }); }
+  for (const s of STRANGERS) { const ch = charFor(s, RIG.players[s.model % RIG.players.length]); ch.setGun(null); ch.update(DT, { x: s.x, z: s.z, yaw: s.yaw, spd: s.spd || 0, crouch: false, stun: s.kind === 'mimic' ? .15 + .15 * Math.sin(T * 13) : 0, blood: s.kind === 'good' ? .2 : 0 }); }
   const q = S.flags.q;
   if (q && q.x != null && !q.have && q.k === 'child') { if (!QCH) QCH = { s: 1 }; const ch = charFor(QCH, RIG.child); ch.setGun(null); ch.update(DT, { x: q.x, z: q.z, yaw: T * .2, spd: 0, crouch: true }); }
   if (q && q.x != null && !q.have && q.k === 'fetch') { if (!S._qm) { S._qm = new THREE.Mesh(MESH.crate, worldMat({ rough: .6, glow: true })); G.town.add(S._qm); } S._qm.visible = true; S._qm.position.set(q.x, 0, q.z); S._qm.material.userData.glow.value = .5 + .4 * Math.sin(T * 4); }

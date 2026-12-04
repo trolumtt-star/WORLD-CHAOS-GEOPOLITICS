@@ -9,7 +9,7 @@ const QUALS = [
   { name: 'Yüksek', scale: 1, mon: 22, ash: 420, dpr: 1.5, grit: 1, fogk: 1, shadow: 2, post: 1, bloom: 0, msaa: 0, rag: 1, shafts: 1, ao: 0, gore: 1 },
   { name: 'Ultra', scale: 1, mon: 28, ash: 650, dpr: 2, grit: 1, fogk: .92, shadow: 2, post: 1, bloom: 1, msaa: 4, rag: 1, shafts: 1, ao: 1, gore: 1 },
   // for weak or hot phones: half resolution, short view distance, nothing extra
-  { name: 'Aşırı düşük', scale: .5, mon: 8, ash: 0, dpr: 1, grit: 0, fogk: 1.35, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 0, shafts: 0, ao: 0, gore: 1, far: 170 }];
+  { name: 'Aşırı düşük', scale: .45, mon: 6, ash: 0, dpr: 1, grit: 0, fogk: 1.5, shadow: 0, post: 0, bloom: 0, msaa: 0, rag: 0, shafts: 0, ao: 0, gore: 1, far: 120, cd: 55, lite: 1 }];
 const PRESET_ORDER = [4, 0, 1, 2, 3];
 // Oyuncunun tek tek değiştirebildiği grafik ayarları (hazır ayar seçince hepsi o ayara göre dolar)
 const GFX_KEYS = ['scale', 'shadow', 'post', 'bloom', 'grit', 'ash', 'fogk', 'dpr', 'rag', 'shafts', 'ao', 'gore'];
@@ -22,7 +22,7 @@ if (SET.cap == null) SET.cap = IS_TOUCH ? 30 : 0;
 if (SET.cool == null) SET.cool = IS_TOUCH;
 if (SET.aim == null) SET.aim = IS_TOUCH ? 'manual' : 'off';
 const ADAPT = { k: 1, lo: 0, hi: 0 };
-const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450 }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
+const Q = () => { const b = QUALS[SET.q] || QUALS[1], o = { name: SET.custom ? 'Özel' : b.name, mon: b.mon, msaa: b.msaa, far: b.far || 450, cd: b.cd || 130, lite: !!b.lite }; for (const k of GFX_KEYS) o[k] = SET['g_' + k] != null ? SET['g_' + k] : b[k]; o.msaa = o.bloom && o.post ? b.msaa : 0; return o; };
 const gfxSig = () => GFX_KEYS.map(k => SET['g_' + k]).join('|');
 const $ = id => document.getElementById(id);
 
@@ -330,7 +330,7 @@ function startNewGame() {
   const n = isMP() ? (isClient() ? 0 : clamp(NET.ai, 0, 5)) : clamp(SET.team - 1, 1, 5);
   const s0 = isMP() ? RP.size + 1 : 1;
   for (let i = 0; i < n; i++) { const s = SEATS[(s0 + i) % SEATS.length]; ALLY.push(mkAlly(i, false, s[0], s[1])); }
-  if (isMP()) { const s0 = SEATS[NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; for (const r of RP.values()) { const s = SEATS[r.slot % 6]; r.x = r.tx = s[0]; r.z = r.tz = s[1]; r.zone = 'house'; r.alive = true; } }
+  if (isMP()) { const s0 = SEATS[NET.slot % SEATS.length]; P.x = s0[0]; P.z = s0[1]; for (const r of RP.values()) { const s = SEATS[r.slot % SEATS.length]; r.x = r.tx = s[0]; r.z = r.tz = s[1]; r.zone = 'house'; r.alive = true; } }
   closePanel();
   S.phase = 'intro'; S.cine = 0; S.cineStep = 0;
   $('menu').hidden = true; $('hud').hidden = false; setLetterbox(true);
@@ -417,7 +417,7 @@ function startDay(first) {
   S.clock = 7; MONS = []; BOSS = null; S.radioOn = false; S.drops = [];
   for (const a of ALLY) a.zone = 'bunker';
   placeAllies([[496, -3.2, Math.PI], [501, 3.2, 0], [498.5, 3.2, 0], [496, 3.2, 0], [498.5, -3.2, Math.PI]]);
-  if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8]][NET.slot % 6]; P.x = s0[0]; P.z = s0[1]; }
+  if (isMP()) { const s0 = [[497.5, -2.6], [498.5, 2.4], [501, -2.4], [496, 2.4], [502, 2.4], [499, 0.8], [500.2, -.9], [503.5, -.6], [496.6, -.4], [501.6, 1.1]][NET.slot % 10]; P.x = s0[0]; P.z = s0[1]; }
   if (!isClient()) {
     if (S.day > 100) { ending('terk'); return; }
     if ((S.day >= 100 || S.flags.bossDead) && !HELI && !S.flags.heliGone) HELI = { t: 0 };

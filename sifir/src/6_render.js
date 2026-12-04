@@ -314,10 +314,15 @@ function pickLights(zone, cx, cz) {
     L.position.set(l.x, l.y, l.z); L.color.setRGB(l.c[0], l.c[1], l.c[2]); L.intensity = k * (zone === 'out' ? 14 : 9); L.distance = zone === 'out' ? 20 : 14;
   }
   for (; n < 4; n++) PTL[n].intensity = 0;
+  lightBudget();
 }
 
 /* ---------- character state builders ---------- */
 const BOSS_SACS = [];
+// how often a character's animation runs, by distance (0 = every frame)
+function charLod(x, z) { const d = Math.hypot(x - P.x, z - P.z), lite = Q().lite; return d > (lite ? 22 : 45) ? .12 : d > (lite ? 11 : 25) ? .066 : 0; }
+// fewer lamp lights on the weakest setting (every light costs on every pixel)
+function lightBudget() { const lite = Q().lite; PTL.forEach((l, i) => { l.visible = !lite || i < 1; }); }
 function syncChars(zone) {
   const humans = (zone === 'out' || zone === 'house' || zone === 'bunker' || zone === 'market');
   for (const a of ALLY) {
@@ -325,7 +330,7 @@ function syncChars(zone) {
     if (!a.alive && a.deadT > 120) continue;
     const ch = charFor(a, a.rig);
     ch.setGun(zone === 'out' ? (a.sold ? 'rifle' : 'pistol') : null);
-    ch.update(DT, { x: a.x, z: a.z, yaw: a.yaw, spd: a.spd || 0, aim: a.shootT > 0, pitch: 0, crouch: P.crouch && zone === 'out' && (a.spd || 0) < 2, stun: a.hurtT > 0 ? a.hurtT * .5 : 0, dead: a.alive ? null : a.deadT, pose: S.phase === 'intro' && zone === 'house' ? seatPose(a.x, a.z, 1 - (CS.standK || 0)) : null });
+    ch.update(DT, { lod: charLod(a.x, a.z), x: a.x, z: a.z, yaw: a.yaw, spd: a.spd || 0, aim: a.shootT > 0, pitch: 0, crouch: P.crouch && zone === 'out' && (a.spd || 0) < 2, stun: a.hurtT > 0 ? a.hurtT * .5 : 0, dead: a.alive ? null : a.deadT, pose: S.phase === 'intro' && zone === 'house' ? seatPose(a.x, a.z, 1 - (CS.standK || 0)) : null });
   }
   for (const r of RP.values()) {
     if (r.zone !== zone || r.car >= 0 || r.hd) continue;
@@ -333,16 +338,20 @@ function syncChars(zone) {
     const ch = charFor(r, RIG.players[r.slot % RIG.players.length]);
     ch.setGun(r.w !== 'fist' ? r.w : null);
     if (!r.alive && r.deadAt == null) r.deadAt = T; if (r.alive) r.deadAt = null;
-    ch.update(DT, { pose: S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
+    ch.update(DT, { lod: charLod(r.x, r.z) * .5, pose: S.phase === 'intro' && zone === 'house' ? seatPose(r.x, r.z, 1 - (CS.standK || 0)) : null, x: r.x, z: r.z, yaw: r.yaw, spd: r.down ? 0 : r.spd || 0, aim: !r.down && r.w !== 'fist' && r.w !== 'axe', pitch: r.pitch, crouch: !!r.cr, dead: r.down ? .9 + .03 * Math.sin(T * 2) : r.alive ? null : T - r.deadAt, blood: r.down ? .8 : 0 });
   }
   if (zone === 'market') MARKET_NPC.forEach((n, i) => { if (!n.ent) n.ent = { i }; const ch = charFor(n.ent, RIG[n[0]]); ch.setGun(n[0] === 'soldier' ? 'rifle' : null); ch.update(DT, { x: n[1], z: n[2], yaw: n[3], spd: 0, aim: false }); });
   if (zone === 'out' && HELI && !S.flags.heliGone && Math.hypot(P.x - 10, P.z + 165) < 140) STAD_NPC.forEach(n => { if (!n.ent) n.ent = { s: 1 }; const ch = charFor(n.ent, RIG.soldier); ch.setGun('rifle'); ch.update(DT, { x: n[0], z: n[1], yaw: n[2], spd: 0, aim: n[3] }); });
   renderCineActors(zone); renderHakan(zone);
+  // weakest setting: draw only the nearest few monsters (each one is thousands of triangles)
+  let near = null;
+  if (Q().lite && zone === 'out') { near = new Set(MONS.filter(m => m.alive || Math.hypot(m.x - P.x, m.z - P.z) < 20).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 7)); }
   if (zone === 'out') for (const m of MONS) {
-    const dx = m.x - P.x, dz = m.z - P.z; if (dx * dx + dz * dz > 130 * 130) continue;
+    if (near && !near.has(m)) continue;
+    const dx = m.x - P.x, dz = m.z - P.z, cd = Q().cd; if (dx * dx + dz * dz > cd * cd) continue;
     if (m.hideCh) continue;
-    const ch = charFor(m, (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
-    const lh = m.lastHit, st = { y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
+    const ch = charFor(m, Q().lite ? (RIG[m.type + 'S'] || RIG[m.type]) : (m.id % 4 === 1 && RIG[m.type + 'W']) || (m.id % 4 !== 0 && RIG[m.type + 'H']) || RIG[m.type + 'W'] || RIG[m.type]);
+    const lh = m.lastHit, st = { lod: m.state === 'attack' || m.state === 'leap' ? 0 : charLod(m.x, m.z), y: m.y || 0, leap: m.state === 'leap' ? (m.leapK != null ? m.leapK : .4) : null, x: m.x, z: m.z, yaw: m.yaw, spd: m.spd || 0, stun: m.stun > 0 ? .3 : 0, sniff: m.state === 'sniff', blood: .15 + (m.hitN || 0) * .08 + (m.maxhp ? (1 - m.hp / m.maxhp) * .5 : 0), sacs: m.sacs, ph: m.ph, dead: m.alive ? null : m.dead, limp: m.limp && m.alive, hit: lh };
     if (!m.alive) { if (lh && T - lh.t < 1) { st.imp = lh.imp; st.hitBone = lh.bone; st.gore = Q().gore && lh.gore ? lh.gore : null; } else st.imp = [rr(-1, 1), 0, rr(-1, 1)]; }
     // wounded mutants leave a trail
     if (m.alive && (m.hitN || 0) > 1 && m.spd > .5) { m.trail = (m.trail || 0) + DT * m.spd; if (m.trail > 1.3) { m.trail = 0; bloodSplat(m.x + rr(-.2, .2), m.z + rr(-.2, .2), rr(.06, .13)); } }

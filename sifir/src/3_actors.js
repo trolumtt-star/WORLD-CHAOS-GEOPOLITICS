@@ -72,12 +72,14 @@ function buildRigs() {
   RIG.friends = [
     { name: 'Kerem', model: HM, cloth: 0xffffff }, { name: 'Selin', model: WM, cloth: 0xb04a4a },
     { name: 'Burak', model: HM, cloth: 0x8d9a74 }, { name: 'Deniz', model: WM, cloth: 0x4a6a9a }, { name: 'Mert', model: HM, cloth: 0x7c7c88 }];
-  RIG.players = [{ model: HM, cloth: 0xd8c08a }, { model: WM, cloth: 0xc06060 }, { model: HM, cloth: 0x7aa8b8 }, { model: WM, cloth: 0x60a070 }, { model: HM, cloth: 0xc08a7a }, { model: HM, cloth: 0x9a9ae8 }];
+  RIG.players = [{ model: HM, cloth: 0xd8c08a }, { model: WM, cloth: 0xc06060 }, { model: HM, cloth: 0x7aa8b8 }, { model: WM, cloth: 0x60a070 }, { model: HM, cloth: 0xc08a7a }, { model: HM, cloth: 0x9a9ae8 }, { model: WM, cloth: 0xa070c0 }, { model: HM, cloth: 0x6a6a6a }, { model: WM, cloth: 0x50a0a0 }, { model: HM, cloth: 0xc0a050 }];
   RIG.soldier = { name: 'Asker', model: HM, cloth: 0x5a6848, gun: 'rifle' };
   RIG.trader = { model: HM, cloth: 0xa07a56 }; RIG.doctor = { model: WM, cloth: 0xe8e8e8 };
   RIG.man = { model: HM }; RIG.woman = { model: WM };
   if (MODELS.human) { RIG.stalkerH = { model: 'human', mut: 'stalker' }; RIG.crawlerH = { model: 'human', mut: 'crawler' }; RIG.screamerH = { model: 'human', mut: 'screamer' }; RIG.jumperH = { model: 'human', mut: 'jumper' }; }
   if (MODELS.woman) { RIG.crawlerW = { model: 'woman', mut: 'crawler' }; RIG.stalkerW = { model: 'woman', mut: 'stalker' }; RIG.jumperW = { model: 'woman', mut: 'jumper' }; RIG.helperW = { model: 'woman', mut: 'stalker', scale: 1.02 }; }
+  // light versions for the weakest setting: one low-poly body (2 draw calls) for every zombie
+  RIG.jumper = { model: 'soldier', mut: 'jumper' }; RIG.crawlerS = { model: 'soldier', mut: 'crawler' }; RIG.helperS = { model: 'soldier', mut: 'stalker' }; RIG.jumperS = RIG.jumper;
   RIG.stalker = { model: 'soldier', mut: 'stalker' }; RIG.crawler = { model: 'michelle', mut: 'crawler' };
   RIG.screamer = { model: 'soldier', mut: 'screamer' }; RIG.brute = { model: 'soldier', mut: 'brute', scale: 2.3 }; RIG.butcher = { model: 'soldier', mut: 'brute', scale: 1.45, butcher: 1 }; RIG.pz = { model: 'soldier', mut: 'stalker', scale: 1.02 }; RIG.pzT = { model: 'soldier', mut: 'brute', scale: 1.5 }; RIG.stalkerX = { model: 'xbot', mut: 'stalker' }; RIG.crawlerX = { model: 'xbot', mut: 'crawler' }; RIG.helper = { model: 'michelle', mut: 'stalker', scale: 1.04 }; RIG.child = { model: 'michelle', tint: 0xffe0d0, scale: .66 }; RIG.boss = { model: 'soldier', mut: 'boss', scale: 3.4 };
 }
@@ -140,6 +142,7 @@ class Char {
         const mn = (o.material && o.material.name) || '';
         if (M.human) {
           if (/Headwear/.test(mn) && !desc.hat && (!desc.mut || Math.random() < .55)) o.visible = false;
+          if (/Teeth/.test(mn)) o.visible = false; // never seen, costs a draw call per person
           if (/Eye/.test(mn)) { o.material = this.mut ? new THREE.MeshStandardMaterial({ color: 0xd8dcd6, roughness: .15, emissive: 0x30352f }) : o.material.clone(); }
           else if (this.mut && /Skin|Body/.test(mn)) { const bb = o.geometry.boundingBox, h = bb ? bb.max.y - bb.min.y : 1.8; o.material = mutantMat(o.material, this.mut, 1.8 / Math.max(.5, h)); this.mats.push(o.material); }
           else if (this.mut) { o.material = o.material.clone(); o.material.color.multiplyScalar(/Teeth/.test(mn) ? .55 : .42); o.material.color.r *= 1.15; o.material.roughness = 1; }
@@ -190,6 +193,8 @@ class Char {
       return;
     }
     this.deadT = -1; if (this.rd) this.ragdollReset();
+    // far away: animate a few times a second instead of every frame (big saving on weak phones)
+    if (s.lod) { this.lodA = (this.lodA || 0) + dt; if (this.lodA < s.lod) { r.updateMatrixWorld(); return; } dt = this.lodA; this.lodA = 0; }
     // locomotion weights
     const sp = (s.spd || 0) / sc, wRun = smooth(2.6, 4.2, sp), wWalk = smooth(.15, 1.2, sp) * (1 - wRun), wIdle = Math.max(0, 1 - wRun - wWalk);
     const slow = this.mut === 'brute' || this.mut === 'boss' ? .75 : 1;
