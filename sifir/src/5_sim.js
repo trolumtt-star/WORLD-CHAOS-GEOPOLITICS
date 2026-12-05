@@ -723,7 +723,7 @@ function updateSurvival(dt) {
   P.hurtT -= dt;
   if (S.phase === 'day' && (P.zone === 'out' || P.zone === 'market')) S.clock += dt / 45 * (dayK() < .45 ? DK(1.25, 1, .7) : 1);
   if (P.flOn) { P.batt -= dt * .33; if (P.batt <= 0) { if (S.inv.batt > 0) { S.inv.batt--; P.batt = 100; toast('Pil değiştirildi', 1.5); } else { P.flOn = false; P.batt = 0; toast('Fenerin pili bitti!', 2); } } }
-  if (P.zone !== 'out') { P.radLvl = 0; return; }
+  if (P.zone !== 'out' || isDino()) { P.rad = isDino() ? 0 : P.rad; P.radLvl = 0; return; }
   let lvl = Math.max(0, 1.4 - (S.day - 5) * .25);
   for (const r of RAD) { const d = Math.sqrt(dist2(P.x, P.z, r.x, r.z)); if (d < r.r) lvl += r.k * (1 - d / r.r); }
   let prot = 0;

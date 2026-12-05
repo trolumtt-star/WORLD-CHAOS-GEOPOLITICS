@@ -108,7 +108,7 @@ function nightEventsHost() {
 function nightEventsClient(dt) {
   if (S.flags.nevD === S.day && S.flags.nev && S.nevShown !== S.day && S.clock > 19.5) { S.nevShown = S.day; const e = NEV[S.flags.nev]; AU.play('static', .4); setTimeout(() => { locBig(e.n); toast(e.d, 7); AU.stinger(); }, 600); }
   // rain: radiation outside, unless masked
-  if (nevOn('rain') && P.zone === 'out' && !P.maskOn) P.rad = (P.rad || 0) + dt * 1.6;
+  if (nevOn('rain') && !isDino() && P.zone === 'out' && !P.maskOn) P.rad = (P.rad || 0) + dt * 1.6;
   // knocking at the door while you are in the bunker
   if (nevOn('knock') && P.zone === 'bunker' && S.phase === 'day') { S.knockT = (S.knockT || 0) - dt; if (S.knockT <= 0) { S.knockT = rr(3, 8); const n = 1 + (R() * 3 | 0); for (let i = 0; i < n; i++) setTimeout(() => { AU.bang(); AU.play('thud', .9); shake(.5); S.flicker = .3; }, i * 380); if (R() < .3) setTimeout(() => AU.roar(.5), 1300); } }
 }

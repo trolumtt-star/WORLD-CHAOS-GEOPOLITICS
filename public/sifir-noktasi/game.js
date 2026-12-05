@@ -3254,7 +3254,7 @@ function updateSurvival(dt) {
   P.hurtT -= dt;
   if (S.phase === 'day' && (P.zone === 'out' || P.zone === 'market')) S.clock += dt / 45 * (dayK() < .45 ? DK(1.25, 1, .7) : 1);
   if (P.flOn) { P.batt -= dt * .33; if (P.batt <= 0) { if (S.inv.batt > 0) { S.inv.batt--; P.batt = 100; toast('Pil değiştirildi', 1.5); } else { P.flOn = false; P.batt = 0; toast('Fenerin pili bitti!', 2); } } }
-  if (P.zone !== 'out') { P.radLvl = 0; return; }
+  if (P.zone !== 'out' || isDino()) { P.rad = isDino() ? 0 : P.rad; P.radLvl = 0; return; }
   let lvl = Math.max(0, 1.4 - (S.day - 5) * .25);
   for (const r of RAD) { const d = Math.sqrt(dist2(P.x, P.z, r.x, r.z)); if (d < r.r) lvl += r.k * (1 - d / r.r); }
   let prot = 0;
@@ -3424,7 +3424,7 @@ function nightEventsHost() {
 function nightEventsClient(dt) {
   if (S.flags.nevD === S.day && S.flags.nev && S.nevShown !== S.day && S.clock > 19.5) { S.nevShown = S.day; const e = NEV[S.flags.nev]; AU.play('static', .4); setTimeout(() => { locBig(e.n); toast(e.d, 7); AU.stinger(); }, 600); }
   // rain: radiation outside, unless masked
-  if (nevOn('rain') && P.zone === 'out' && !P.maskOn) P.rad = (P.rad || 0) + dt * 1.6;
+  if (nevOn('rain') && !isDino() && P.zone === 'out' && !P.maskOn) P.rad = (P.rad || 0) + dt * 1.6;
   // knocking at the door while you are in the bunker
   if (nevOn('knock') && P.zone === 'bunker' && S.phase === 'day') { S.knockT = (S.knockT || 0) - dt; if (S.knockT <= 0) { S.knockT = rr(3, 8); const n = 1 + (R() * 3 | 0); for (let i = 0; i < n; i++) setTimeout(() => { AU.bang(); AU.play('thud', .9); shake(.5); S.flicker = .3; }, i * 380); if (R() < .3) setTimeout(() => AU.roar(.5), 1300); } }
 }
